@@ -26,6 +26,7 @@ export type ItemLive = {
   precoUnit?: number; // preço por kg/un
   desconto?: number; // desconto em R$ na linha
   pesoRealG?: number; // peso realmente separado (atacado)
+  baixaQtd?: number; // quantidade p/ baixa de estoque (kg p/ peso, un p/ unidade)
 };
 export type PagoStatus = "pendente" | "pago" | "parcial";
 export type EventoHistorico = { em: number; texto: string };

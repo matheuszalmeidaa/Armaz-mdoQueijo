@@ -14,6 +14,8 @@ import {
 } from "@/lib/pedidos-store";
 import { comandaPedidoLive, linkWhatsApp } from "@/lib/pedido-msg";
 import { confirmar } from "@/components/Dialogo";
+import { useLojas } from "@/lib/lojas-store";
+import { baixarEstoqueVenda } from "@/lib/estoque-store";
 import {
   LABEL_STATUS,
   dataHoraCompleta,
@@ -92,6 +94,26 @@ export function PainelPedido({
   const pendente = Math.max(0, total - num(valorPago));
   const zapCliente = (pedido.telefone ?? "").replace(/\D/g, "");
   const proximo = proximoPasso(pedido); // { status, label } | null — respeita o tipo
+
+  // Baixa de estoque: o operador escolhe de qual loja saiu e dá baixa (FEFO).
+  const { lojas } = useLojas();
+  const [lojaBaixa, setLojaBaixa] = useState("");
+  const jaBaixado = (pedido.historico ?? []).some((h) =>
+    h.texto.startsWith("Estoque baixado")
+  );
+  const temBaixa = pedido.itens.some(
+    (it) => it.produtoId && (it.baixaQtd ?? 0) > 0
+  );
+  function darBaixa() {
+    if (!lojaBaixa) return;
+    const itensBaixa = pedido.itens
+      .filter((it) => it.produtoId && (it.baixaQtd ?? 0) > 0)
+      .map((it) => ({ produtoId: it.produtoId, qtd: it.baixaQtd as number }));
+    baixarEstoqueVenda(lojaBaixa, itensBaixa);
+    const nome = lojas.find((l) => l.id === lojaBaixa)?.nome ?? "loja";
+    salvarPedido(pedido.id, {}, `Estoque baixado — ${nome}`);
+    toast("✓ Estoque baixado");
+  }
 
   function updItem(i: number, patch: Partial<ItemEdit>) {
     setItens(itens.map((e, j) => (j === i ? { ...e, ...patch } : e)));
@@ -421,6 +443,48 @@ export function PainelPedido({
                 <span className="material-symbols-outlined text-[20px]">print</span>
                 Imprimir comanda (térmica)
               </button>
+            )}
+
+            {/* Baixa de estoque — operador escolhe de qual loja saiu */}
+            {temBaixa && lojas.length > 0 && (
+              jaBaixado ? (
+                <div className="flex items-center justify-center gap-1 rounded-lg bg-tertiary-container/30 py-2.5 text-label-md text-tertiary">
+                  <span className="material-symbols-outlined text-[20px]">
+                    inventory
+                  </span>
+                  Estoque já baixado
+                </div>
+              ) : (
+                <div className="rounded-lg border border-outline-variant/60 bg-surface-container-low p-sm">
+                  <p className="mb-sm flex items-center gap-1 text-label-md text-on-surface">
+                    <span className="material-symbols-outlined text-[18px] text-secondary">
+                      inventory
+                    </span>
+                    Dar baixa no estoque
+                  </p>
+                  <div className="flex gap-sm">
+                    <select
+                      value={lojaBaixa}
+                      onChange={(e) => setLojaBaixa(e.target.value)}
+                      className="flex-grow rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2 text-body-md outline-none focus:border-primary"
+                    >
+                      <option value="">De qual loja saiu?</option>
+                      {lojas.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.nome}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={darBaixa}
+                      disabled={!lojaBaixa}
+                      className="rounded-lg bg-primary px-md py-2 text-label-md font-semibold text-on-primary disabled:opacity-40"
+                    >
+                      Baixar
+                    </button>
+                  </div>
+                </div>
+              )
             )}
             {zapCliente && (
               <button

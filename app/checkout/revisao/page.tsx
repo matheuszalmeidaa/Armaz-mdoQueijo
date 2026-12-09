@@ -53,6 +53,9 @@ export default function Revisao() {
       qtd: it.pesoG ? gramas(it.pesoG) : `${it.qtd} un`,
       preco: it.precoLinha,
       adicionais: it.adicionais,
+      // Para a baixa de estoque ao aceitar o pedido (kg p/ peso, un p/ unidade).
+      produtoId: it.produtoId,
+      baixaQtd: it.pesoG ? (it.pesoG * it.qtd) / 1000 : it.qtd,
     }));
 
     // Cria o pedido na "espinha temporária" (localStorage) — cai no painel de
