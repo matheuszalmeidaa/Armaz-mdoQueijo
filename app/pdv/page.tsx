@@ -19,6 +19,17 @@ import {
 import { comandaPedidoLive, linkWhatsApp } from "@/lib/pedido-msg";
 import { useCatalogo } from "@/lib/catalogo-store";
 import { useConfig } from "@/lib/config-store";
+import { useLojas } from "@/lib/lojas-store";
+import { useLojaAparelho } from "@/lib/loja-aparelho";
+import { baixarEstoqueVenda } from "@/lib/estoque-store";
+
+// Converte os itens da venda para baixa de estoque (kg p/ peso, un p/ unidade).
+function itensParaBaixa(itens: ItemVenda[]) {
+  return itens.map((it) => ({
+    produtoId: it.produtoId,
+    qtd: it.pesoG ? (it.pesoG * it.qtd) / 1000 : it.qtd,
+  }));
+}
 
 // Máscara de telefone BR (DDD + número), até 11 dígitos.
 function mascararTel(v: string) {
@@ -76,7 +87,10 @@ const caixaZero = (): Record<string, CaixaMetodo> => ({
 });
 
 export default function PDV() {
-  const loja = LOJA_NOME;
+  const { lojas } = useLojas();
+  const [lojaAparelho, setLojaAparelho] = useLojaAparelho();
+  // Nome da loja deste aparelho (para cabeçalho e cupom); cai no padrão sem loja.
+  const loja = lojas.find((l) => l.id === lojaAparelho)?.nome ?? LOJA_NOME;
   const [aberta, setAberta] = useState(true);
   const [busca, setBusca] = useState("");
   const [cat, setCat] = useState("Todos");
@@ -197,6 +211,8 @@ export default function PDV() {
       itens: itensMsg(),
       total,
     });
+    // Baixa do estoque na loja deste aparelho.
+    if (lojaAparelho) baixarEstoqueVenda(lojaAparelho, itensParaBaixa(itens));
     setEntregaOk(pedido);
     setItens([]);
     setAjuste(null);
@@ -231,6 +247,8 @@ export default function PDV() {
       })),
       total,
     });
+    // Baixa do estoque na loja deste aparelho.
+    if (lojaAparelho) baixarEstoqueVenda(lojaAparelho, itensParaBaixa(itens));
     setCupom({
       numero: String(Math.floor(1000 + Math.random() * 9000)),
       hora: new Date().toLocaleTimeString("pt-BR", {
@@ -275,9 +293,29 @@ export default function PDV() {
         </div>
 
         <div className="flex items-center gap-sm">
-          <span className="hidden rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-label-md text-on-surface sm:inline">
-            {loja}
-          </span>
+          {lojas.length > 1 ? (
+            <select
+              value={lojaAparelho}
+              onChange={(e) => setLojaAparelho(e.target.value)}
+              title="Loja deste aparelho (baixa de estoque das vendas)"
+              className={`rounded-lg border bg-surface-container-lowest px-3 py-2 text-label-md outline-none ${
+                lojaAparelho
+                  ? "border-outline-variant text-on-surface"
+                  : "border-danger-red text-danger-red"
+              }`}
+            >
+              <option value="">Escolher loja…</option>
+              {lojas.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.nome}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="hidden rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-label-md text-on-surface sm:inline">
+              {loja}
+            </span>
+          )}
           <button
             onClick={() => setFecharAberto(true)}
             className="hidden items-center gap-1 rounded-lg border border-outline-variant px-3 py-2 text-label-md text-primary sm:flex"

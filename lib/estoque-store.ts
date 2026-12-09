@@ -200,6 +200,59 @@ export function transferirEstoque(
   return { ok: true };
 }
 
+// Baixa de VENDA: consome dos lotes da loja (FEFO, aumentando "usado") a
+// quantidade vendida de cada item. Só mexe em produtos que têm lote nessa loja
+// (sem controle de estoque = ignora). Registra a movimentação. Idempotência
+// fica a cargo de quem chama (chamar uma vez por venda).
+export function baixarEstoqueVenda(
+  lojaId: string | undefined,
+  itens: { produtoId?: string; qtd: number }[]
+) {
+  let lotes = [...cache.lotes];
+  const movs: Movimento[] = [];
+
+  for (const it of itens) {
+    if (!it.produtoId || it.qtd <= 0) continue;
+    const doProduto = lotes
+      .filter(
+        (l) =>
+          l.produtoId === it.produtoId &&
+          (l.lojaId ?? "") === (lojaId ?? "") &&
+          restanteLote(l) > 0
+      )
+      .sort(
+        (a, b) =>
+          (a.validade ?? "9999").localeCompare(b.validade ?? "9999") ||
+          a.entradaEm - b.entradaEm
+      );
+    if (!doProduto.length) continue; // sem controle nessa loja → ignora
+
+    let restante = it.qtd;
+    for (const l of doProduto) {
+      if (restante <= 1e-9) break;
+      const pega = Math.min(restanteLote(l), restante);
+      const idx = lotes.findIndex((x) => x.id === l.id);
+      lotes[idx] = { ...l, usado: l.usado + pega };
+      restante -= pega;
+    }
+    const baixado = it.qtd - Math.max(0, restante);
+    if (baixado > 0) {
+      movs.push({
+        id: crypto.randomUUID(),
+        tipo: "venda",
+        produtoId: it.produtoId,
+        qtd: baixado,
+        origemLojaId: lojaId || undefined,
+        em: Date.now(),
+      });
+    }
+  }
+
+  if (!movs.length) return;
+  cache = { ...cache, lotes, movimentos: [...movs, ...cache.movimentos] };
+  publicar();
+}
+
 export function definirMinimo(produtoId: string, min: number) {
   cache = { ...cache, minimos: { ...cache.minimos, [produtoId]: min } };
   publicar();

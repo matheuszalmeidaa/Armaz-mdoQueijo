@@ -21,7 +21,7 @@ export type Lote = {
 // Movimentação de estoque (histórico): entrada, transferência entre lojas, etc.
 export type Movimento = {
   id: string;
-  tipo: "entrada" | "transferencia";
+  tipo: "entrada" | "transferencia" | "venda";
   produtoId: string;
   qtd: number;
   origemLojaId?: string; // de onde saiu (transferência)
