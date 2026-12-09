@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   // Deploy de demonstração: não bloquear o build por lint/TS.
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
+  // URL limpa /reino para a página de campanha (arquivo em public/reino.html).
+  async rewrites() {
+    return [{ source: "/reino", destination: "/reino.html" }];
+  },
 };
 
 export default nextConfig;

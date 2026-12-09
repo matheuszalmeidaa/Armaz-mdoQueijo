@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Armazém do Queijo · Itabuna</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Queijo do reino da Serra da Canastra por R$ 50 a peça. Garanta o seu pelo WhatsApp. Lojas no Centro e no São Caetano, em Itabuna.">
+<meta property="og:title" content="Queijo do reino · R$ 50 a peça">
+<meta property="og:description" content="Direto da Serra da Canastra. Garanta o seu pelo WhatsApp. Armazém do Queijo, Itabuna.">
+<meta property="og:image" content="/produtos/canastra.png">
+<meta name="theme-color" content="#080605">
+<link rel="preload" as="image" href="/produtos/canastra.png">
+<style>
+/* Página de campanha do Armazém do Queijo: preta, foto como capa de cinema.
+   Tudo que muda (preço, produtos, lojas, links) está em DADOS, no fim.
+   Estoque real vem do sistema por /api/vitrine. */
+:root{--fundo:#080605;--cartao:#141110;--cartao2:#1c1816;--linha:#ffffff17;--tinta:#f6f0e7;--suave:#a79d92;--ouro:#f6b93b;--verm:#ef3a36;--zap:#25d366;--zapt:#03240e;--raio:22px}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{background:var(--fundo);-webkit-text-size-adjust:100%}
+body{font:16px/1.45 "Archivo",system-ui,-apple-system,sans-serif;color:var(--tinta);background:var(--fundo);padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto}
+.in{padding:0 16px}
+h1,h2,h3{font-weight:700;letter-spacing:-.035em;line-height:1.02}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ouro);outline-offset:3px}
+
+/* capa */
+.capa{position:relative;height:min(60svh,500px);min-height:400px;overflow:hidden;background:#1b0d0c}
+.capa>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;animation:aproxima 22s ease-in-out infinite alternate}
+@keyframes aproxima{to{transform:scale(1.09) translateY(-1.5%)}}
+.capa::after{content:"";position:absolute;inset:0 0 -2px;background:linear-gradient(#080605b3 0,#08060500 24%,#08060500 46%,#080605e6 86%,#080605 100%)}
+.topo{position:absolute;z-index:2;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center}
+.topo .marca{font-weight:800;font-size:17px;letter-spacing:-.03em;filter:drop-shadow(0 2px 8px #0009)}
+.pilula{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:7px 12px;border-radius:99px;background:#0b090880;border:1px solid var(--linha);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.pilula i{width:7px;height:7px;border-radius:50%;background:var(--verm)}
+.titulo{position:absolute;z-index:2;left:16px;right:16px;bottom:18px}
+.titulo .pilula{margin-bottom:12px}
+h1{font-size:clamp(38px,12.2vw,58px);white-space:nowrap}
+.titulo p{color:#d9cfc3;margin-top:10px;font-size:17px;max-width:30ch}
+
+/* oferta */
+.oferta{background:linear-gradient(#1b1614,#120f0e);border:1px solid var(--linha);border-radius:var(--raio);padding:16px;margin-top:6px}
+.linha1{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.preco{flex:none;display:flex;align-items:flex-start;gap:6px;font-weight:700;letter-spacing:-.05em;line-height:.86}
+.preco small{font-size:19px;letter-spacing:0;margin-top:5px;color:var(--suave);font-weight:600}
+.preco b{font-size:68px;font-weight:700}
+.preco span{align-self:flex-end;font-size:15px;letter-spacing:0;color:var(--suave);font-weight:500;margin-bottom:5px;white-space:nowrap}
+.vivo{text-align:right;font-size:13.5px;color:var(--suave);line-height:1.35}
+.vivo b{display:flex;justify-content:flex-end;align-items:center;gap:7px;color:var(--tinta);font-size:16px;font-weight:650;white-space:nowrap}
+.vivo b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--zap);box-shadow:0 0 0 0 #25d36680;animation:pulsa 2s infinite}
+.pouco .vivo b::before{background:var(--verm);animation-name:pulsav}
+@keyframes pulsa{to{box-shadow:0 0 0 9px #25d36600}}
+@keyframes pulsav{from{box-shadow:0 0 0 0 #ef3a3680}to{box-shadow:0 0 0 9px #ef3a3600}}
+.barra{height:6px;border-radius:3px;background:#ffffff14;margin-top:14px;overflow:hidden}
+.barra i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#f6b93b,#ffd884);transition:width .7s}
+.pouco .barra i{background:linear-gradient(90deg,#ef3a36,#ff8a6b)}
+.barra[hidden],#porloja[hidden]{display:none}#porloja{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--suave);margin-top:8px}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;border-radius:99px;background:var(--zap);color:var(--zapt);font-weight:750;font-size:18px;letter-spacing:-.01em;padding:8px 22px;text-align:center;transition:transform .12s}
+.cta:active{transform:scale(.975)}
+.cta svg{flex:none;width:24px;height:24px}
+.oferta .cta{margin-top:16px}
+.nota{font-size:13.5px;color:var(--suave);text-align:center;margin-top:10px}
+.fatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.fatos div{background:var(--cartao);border:1px solid var(--linha);border-radius:16px;padding:11px 10px}
+.fatos b{display:block;font-size:14.5px;font-weight:650;letter-spacing:-.02em;line-height:1.15}
+.fatos span{font-size:12.5px;color:var(--suave)}
+
+/* seções */
+.cab{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:36px 0 14px}
+h2{font-size:25px}
+.cab span{font-size:14px;color:var(--suave);white-space:nowrap}
+.trilho{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 6px;scrollbar-width:none;overscroll-behavior-x:contain}
+.trilho::-webkit-scrollbar{display:none}
+.prod{flex:none;width:158px;scroll-snap-align:start;scroll-margin-left:16px;background:var(--cartao);border:1px solid var(--linha);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.prod .f{position:relative;aspect-ratio:1;background:#221c19}
+.prod img{display:block;width:100%;height:100%;object-fit:cover}
+.prod .f em{position:absolute;left:8px;top:8px;font-style:normal;font-size:12.5px;font-weight:750;background:var(--ouro);color:#2b1a00;border-radius:99px;padding:3px 8px}
+.prod .t{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.prod b{font-size:14.5px;font-weight:600;line-height:1.22;letter-spacing:-.015em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.44em}
+.prod .p{display:flex;align-items:baseline;gap:6px;font-weight:700;font-size:17px;letter-spacing:-.02em;margin-top:auto}
+.prod s{color:var(--suave);font-weight:500;font-size:13px}
+.prod .q{margin-top:4px;text-align:center;font-size:13.5px;font-weight:700;border:1px solid #25d36659;color:#5fe495;border-radius:99px;padding:7px 0}
+
+.lojas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.loja{background:var(--cartao);border:1px solid var(--linha);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.mapa{position:relative;height:84px;background:
+  linear-gradient(115deg,transparent 46%,#ffffff12 46% 49%,transparent 49%),
+  linear-gradient(20deg,transparent 58%,#ffffff0d 58% 61%,transparent 61%),
+  repeating-linear-gradient(0deg,#ffffff09 0 1px,transparent 1px 21px),
+  repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px 27px),#1b1715}
+.loja:nth-child(2) .mapa{background:
+  linear-gradient(62deg,transparent 40%,#ffffff12 40% 43%,transparent 43%),
+  linear-gradient(160deg,transparent 62%,#ffffff0d 62% 65%,transparent 65%),
+  repeating-linear-gradient(0deg,#ffffff09 0 1px,transparent 1px 24px),
+  repeating-linear-gradient(90deg,#ffffff09 0 1px,transparent 1px 19px),#1b1715}
+.mapa::after{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-16px 0 0 -9px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:radial-gradient(circle,#fff 0 3.5px,var(--verm) 4px);box-shadow:0 6px 14px #000a}
+.loja .t{padding:12px 12px 10px;flex:1}
+.loja h3{font-size:18px;margin-bottom:4px}
+.loja p{font-size:13.5px;color:var(--suave);line-height:1.35}
+.loja nav{display:grid;border-top:1px solid var(--linha)}
+.loja nav a{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 12px;font-size:14px;font-weight:600}
+.loja nav a+a{border-top:1px solid var(--linha)}
+.loja nav i{font-style:normal;color:var(--suave)}
+.loja nav .e{color:var(--ouro)}
+
+.links a{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--cartao);border:1px solid var(--linha);border-radius:18px;padding:10px 14px 10px 10px;margin-bottom:10px;min-height:64px}
+.links .ic{width:44px;height:44px;border-radius:13px;background:var(--cartao2);display:grid;place-items:center}
+.links svg{width:22px;height:22px;stroke:var(--ouro);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.links b{display:block;font-weight:620;letter-spacing:-.015em}
+.links small{display:block;color:var(--suave);font-size:13.5px}
+.links i{font-style:normal;color:var(--suave);font-size:20px}
+footer{color:#8a8076;font-size:12.5px;text-align:center;margin:30px 16px 0}
+
+/* barra fixa */
+#fixo{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));transform:translateY(120%);transition:transform .35s cubic-bezier(.2,.9,.3,1)}
+#fixo.on{transform:none}
+#fixo div{max-width:456px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#16120fd9;border:1px solid var(--linha);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:99px;padding:7px 7px 7px 20px;box-shadow:0 12px 34px #000c}
+#fixo p{font-size:13px;color:var(--suave);line-height:1.2}#fixo p b{display:block;color:var(--tinta);font-size:17px;font-weight:700;letter-spacing:-.02em}
+#fixo .cta{min-height:48px;font-size:16px;padding:6px 20px}
+/* aviso de venda de verdade */
+#aviso{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));max-width:456px;margin:0 auto;z-index:7;background:#1a1613e6;border:1px solid var(--linha);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:16px;padding:12px 14px;font-size:14.5px;font-weight:550;display:flex;gap:10px;align-items:center;box-shadow:0 12px 30px #000b;transform:translateY(-180%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
+#aviso.on{transform:none}#aviso i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--zap)}
+/* pop-up */
+#veu{position:fixed;inset:0;z-index:8;background:#000000b8;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s}
+#pop{position:fixed;left:0;right:0;bottom:0;z-index:9;max-width:480px;margin:0 auto;background:#171311;border:1px solid var(--linha);border-bottom:0;border-radius:28px 28px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));transform:translateY(105%);visibility:hidden;transition:transform .36s cubic-bezier(.2,.9,.3,1),visibility 0s .36s}
+#pop::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:#ffffff2e;margin:0 auto 16px}
+body.pop #veu{opacity:1;pointer-events:auto}body.pop #pop{transform:none;visibility:visible;transition-delay:0s}
+#pop .linha{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center;margin-bottom:16px}
+#pop img{width:96px;height:96px;border-radius:20px;object-fit:cover}
+#pop h3{font-size:27px;margin-bottom:7px;padding-right:22px}
+#pop p{font-size:15px;color:var(--suave)}#pop p b{color:var(--tinta)}
+#pop button{font:inherit;border:0;background:none;color:var(--suave);cursor:pointer}
+#fecha{position:absolute;right:6px;top:10px;width:44px;height:44px;font-size:24px!important}
+#depois{display:block;width:100%;height:46px;font-size:15px!important;font-weight:550;margin-top:4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div id="aviso" role="status" aria-live="polite"><i></i><span></span></div>
+<main>
+<section class="capa">
+  <img src="/produtos/canastra.png" alt="Queijo do reino cortado, com a casca vermelha" width="1080" height="1180">
+  <div class="topo"><span class="marca">Armazém do Queijo</span><span class="pilula">Itabuna · Bahia</span></div>
+  <div class="titulo"><span class="pilula"><i></i>Natal 2026</span><h1>Queijo do reino</h1><p>Da Serra da Canastra para a sua ceia.</p></div>
+</section>
+
+<div class="in">
+<section class="oferta" id="oferta">
+  <div class="linha1"><div class="preco"><small>R$</small><b id="preco">50</b><span>a peça</span></div>
+    <div class="vivo"><b id="resta">Peça inteira</b><span id="quando">retire ou receba em casa</span></div></div>
+  <div class="barra" id="barra" hidden><i id="nivel"></i></div><div id="porloja" hidden></div>
+  <a class="cta" id="principal" data-zap="reino"><svg viewBox="-56 -56 112 112" aria-hidden="true"><path fill="currentColor" d="M0,-50 A50,50 0 1 1 -26,43 L-54,52 L-45,25 A50,50 0 0 1 0,-50 Z"/><path fill="#25d366" d="M-20,-26 q8,-8 14,4 q4,8 -2,14 q8,16 24,22 q8,-8 16,-2 q12,8 2,16 q-12,12 -34,-2 q-22,-14 -28,-34 q-2,-12 8,-18 Z"/></svg>Garantir o meu agora</a>
+  <p class="nota">Abre o WhatsApp da loja, com a mensagem pronta.</p>
+</section>
+<div class="fatos"><div><b>Serra da Canastra</b><span>origem</span></div><div><b>500 a 550 g</b><span>peça inteira</span></div><div><b>2 lojas</b><span>em Itabuna</span></div></div>
+
+<div class="cab"><h2>Leve junto para a ceia</h2><span>arraste ›</span></div>
+</div>
+<div class="trilho" id="prods"></div>
+
+<div class="in">
+<div class="cab"><h2>Onde estamos</h2></div>
+<div class="lojas" id="lojas"></div>
+<div class="cab"><h2>Mais do Armazém</h2></div>
+<div class="links" id="links"></div>
+</div>
+<footer>Armazém do Queijo · Itabuna, Bahia · (73) 99814-1510</footer>
+</main>
+
+<div id="fixo"><div><p><b>R$ <span class="pr">50</span></b>queijo do reino</p><a class="cta" data-zap="reino">Garantir o meu</a></div></div>
+<div id="veu"></div>
+<div id="pop" role="dialog" aria-modal="true" aria-labelledby="pt"><button id="fecha" aria-label="Fechar">×</button>
+<div class="linha"><img src="/produtos/canastra.png" alt="" width="96" height="96" loading="lazy"><div><h3 id="pt">Garanta o seu antes do dia 24</h3><p id="ptxt"></p></div></div>
+<a class="cta" data-zap="reino">Garantir meu queijo do reino</a><button id="depois">Agora não</button></div>
+
+<script>{
+// ======================= tudo que muda fica aqui =======================
+const DADOS = {
+  zap: '5573998141510',     // WhatsApp da loja (E.164)
+  preco: 50,
+  estoqueInicial: 0,        // peças que chegaram (enche a barra). 0 = por estimativa
+  produtoBusca: 'reino',    // casa com /api/vitrine?q=reino (ou troque por ?produto=<id>)
+  mensagens: { reino: 'Oi! Quero garantir meu queijo do reino de R$ 50.' },
+  produtos: [               // foto, nome, preço, preço antigo (0 = sem)
+    ['/produtos/geleia.png',   'Goiabada e marrom glacê em lata', 25, 37],
+    ['/produtos/meiacura.png', 'Queijo Quilombo casca florida 300 g', 35, 55],
+    ['/produtos/tabua.png',    'Kit 3 queijos J.M. com café 400 g', 52, 0],
+    ['/produtos/figueira.png', 'Fondue de queijo 400 g', 54, 62],
+    ['/produtos/defumados.png','Parmesão defumado, metade', 58, 0],
+  ],
+  lojas: [                  // nome, endereço, horário ('' = não mostra), place_id do Google
+    ['Centro', 'Rua Almirante Barroso, 179', 'Seg a sex, 9h às 18h30<br>Sáb, 9h às 12h', 'ChIJd_ntdQCrOQcRf5aI-vsYi2c'],
+    ['São Caetano', 'Rua Floresta, 16', '', 'ChIJvVj9AB-rOQcRbgbTklxt8fg'],
+  ],
+  links: [
+    ['catalogo', 'Catálogo completo', 'Todos os queijos, doces e salames', '/loja'],
+    ['insta', 'Instagram', '@armazemdoqueijo_ba', 'https://www.instagram.com/armazemdoqueijo_ba/'],
+  ],
+};
+// ========================================================================
+const $ = s => document.querySelector(s), R = v => 'R$ ' + v.toFixed(2).replace('.', ',').replace(',00', '');
+const anuncio = (new URLSearchParams(location.search).get('a') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
+const cod = anuncio ? ` (cód. ${anuncio})` : '';
+const zap = txt => 'https://wa.me/' + DADOS.zap + '?text=' + encodeURIComponent(txt + cod);
+const ICONE = { catalogo: '<path d="M4 7h16l-1.2 12H5.2L4 7Z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/>', insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.2 6.8h.01"/>' };
+const frase = () => `Queijo do reino da Serra da Canastra, <b>R$ ${DADOS.preco} a peça</b>.`;
+
+$('#preco').textContent = $('.pr').textContent = DADOS.preco; $('#ptxt').innerHTML = frase();
+$('#prods').innerHTML = DADOS.produtos.map(([img, nome, por, de]) => `<a class="prod" data-msg="Oi! Quero este: ${nome} (${R(por)})."><div class="f"><img src="${img}" alt="" width="158" height="158" loading="lazy">${de ? `<em>−${Math.round((1 - por / de) * 100)}%</em>` : ''}</div><div class="t"><b>${nome}</b><div class="p">${R(por)}${de ? `<s>${R(de)}</s>` : ''}</div><span class="q">Quero este</span></div></a>`).join('');
+$('#lojas').innerHTML = DADOS.lojas.map(([nome, rua, hora, id]) => `<div class="loja"><div class="mapa"></div><div class="t"><h3>${nome}</h3><p>${rua}${hora ? '<br>' + hora : ''}</p></div><nav><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Armazém do Queijo ' + nome + ' Itabuna')}&query_place_id=${id}" target="_blank" rel="noopener">Como chegar<i>›</i></a><a href="https://search.google.com/local/writereview?placeid=${id}" target="_blank" rel="noopener">Avaliar<i class="e">★★★★★</i></a></nav></div>`).join('');
+$('#links').innerHTML = DADOS.links.map(([ic, t, s, u]) => `<a href="${u}" target="_blank" rel="noopener"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[ic]}</svg></span><span><b>${t}</b><small>${s}</small></span><i>›</i></a>`).join('');
+for (const a of document.querySelectorAll('[data-zap]')) a.href = zap(DADOS.mensagens[a.dataset.zap]);
+for (const a of document.querySelectorAll('[data-msg]')) a.href = zap(a.dataset.msg);
+for (const a of document.querySelectorAll('.cta,.prod')) { a.target = '_blank'; a.rel = 'noopener'; a.addEventListener('click', () => { guarda('clicou', 1); fechar(); }); }
+
+// ---- sessão: o pop-up aparece uma vez só
+const le = k => { try { return sessionStorage.getItem('aq-' + k); } catch (e) { return null; } }, guarda = (k, v) => { try { sessionStorage.setItem('aq-' + k, v); } catch (e) {} };
+
+// ---- pop-up "garantir agora": depois de 8 s ou de rolar metade da página
+const abrir = () => { if (le('pop') || le('clicou')) return; guarda('pop', 1); document.body.classList.add('pop'); $('#pop .cta').focus({ preventScroll: true }); };
+function fechar() { document.body.classList.remove('pop'); }
+$('#fecha').onclick = $('#depois').onclick = $('#veu').onclick = fechar;
+addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+setTimeout(abrir, 8000);
+addEventListener('scroll', () => { if (scrollY > (document.documentElement.scrollHeight - innerHeight) * .5) abrir(); }, { passive: true });
+
+// ---- barra fixa: aparece quando o botão principal sai da tela
+new IntersectionObserver(([e]) => $('#fixo').classList.toggle('on', !e.isIntersecting)).observe($('#principal'));
+
+// ---- estoque e vendas: só o que a loja registrou (vem do sistema por /api/vitrine).
+//      Sem controle de estoque (total null), a página segue vendendo sem esses números.
+const ha = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'agora mesmo' : m < 60 ? `há ${m} min` : `há ${Math.round(m / 60)} h`; };
+let vistos = new Set((le('vistos') || '').split(',')), primeira = true;
+async function estado() {
+  let d; try { const r = await fetch('/api/vitrine?q=' + encodeURIComponent(DADOS.produtoBusca), { cache: 'no-store' }); if (!r.ok) throw 0; d = await r.json(); } catch (e) { return; }
+  if (d.error || d.semBanco || d.total == null) return;
+  const agora = Date.now(), total = d.total, pouco = total <= 10;
+  const vendas = (d.ultimasVendas || []).map(v => ({ id: v.loja + '-' + v.em, loja: v.loja, qtd: v.qtd, t: v.em }));
+  const u = vendas[0];
+  $('#oferta').classList.toggle('pouco', pouco);
+  $('#resta').textContent = total === 0 ? 'Esgotou por hoje' : pouco ? `Últimas ${total} peças` : `Restam ${total} peças`;
+  $('#quando').textContent = u ? 'última venda ' + ha(agora - u.t) : 'atualizado agora';
+  $('#porloja').hidden = false; $('#porloja').innerHTML = (d.porLoja || []).map(x => `<span>${x.loja}: ${x.saldo === 0 ? 'esgotado' : x.saldo}</span>`).join('');
+  $('#barra').hidden = false; $('#nivel').style.width = (DADOS.estoqueInicial ? Math.min(100, 100 * total / DADOS.estoqueInicial) : Math.min(100, total * 2.5)) + '%';
+  $('#ptxt').innerHTML = frase() + (total > 0 ? ` ${pouco ? 'Só restam' : 'Restam'} <b>${total} peças</b>.` : '');
+  const novas = vendas.filter(v => !vistos.has(v.id)); for (const v of novas) vistos.add(v.id);
+  if (novas.length) guarda('vistos', [...vistos].slice(-30).join(','));
+  const v = novas.find(v => agora - v.t < (primeira ? 45 : 5) * 60000);
+  if (v) { $('#aviso span').textContent = `Alguém levou ${v.qtd} ${v.qtd > 1 ? 'peças' : 'peça'} no ${v.loja} · ${ha(agora - v.t)}`; $('#aviso').classList.add('on'); setTimeout(() => $('#aviso').classList.remove('on'), 6000); }
+  primeira = false;
+}
+estado(); setInterval(() => { if (!document.hidden) estado(); }, 20000);
+}</script></body></html>

@@ -79,7 +79,9 @@ export async function GET(request: Request) {
   const lotes = saldos.lotes ?? [];
   const movimentos = saldos.movimentos ?? [];
 
-  // Saldo por loja
+  // Saldo por loja. Sem nenhum lote do produto = sem controle de estoque →
+  // total null (a página de campanha segue vendendo sem os números).
+  const temControle = lotes.some((l) => l.produtoId === alvo);
   const porLojaMapa = new Map<string, number>();
   for (const l of lotes) {
     if (l.produtoId !== alvo) continue;
@@ -92,7 +94,9 @@ export async function GET(request: Request) {
     loja: nomeLoja(lojaId),
     saldo,
   }));
-  const total = porLoja.reduce((s, x) => s + x.saldo, 0);
+  const total = temControle
+    ? porLoja.reduce((s, x) => s + x.saldo, 0)
+    : null;
 
   // Últimas vendas (sem cliente)
   const ultimasVendas = movimentos
