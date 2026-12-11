@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Armazém do Queijo · Itabuna</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Armazém do Queijo · Itabuna-BA. Queijos artesanais, doces, mel e charcutaria. Peça pelo WhatsApp ou pela loja online.">
+<meta property="og:title" content="Armazém do Queijo · Itabuna">
+<meta property="og:description" content="Queijos artesanais & iguarias selecionadas. Escolha por onde começar.">
+<meta property="og:image" content="/produtos/canastra.png">
+<meta name="theme-color" content="#f6eedd">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,600&family=Inter:wght@300;400;500;600;700;800&display=swap">
+<style>
+/* Hub de "link na bio" do Armazém do Queijo — clima artesanal: creme, terracota e oliva.
+   Cards de seção com foto que se funde no cartão. Tudo que muda está em DADOS, no fim. */
+:root{
+  --fundo:#f6eedd;--cartao:#fffdf8;--cartao2:#f1e7d3;--linha:#3a271634;--linha2:#3a27161f;
+  --tinta:#2c2017;--suave:#7c6a57;--terra:#b05a28;--terra2:#9a3f17;--areia:#dcc7a3;
+  --oliva:#5e6e36;--ouro:#c0831d;--verm:#bb4535;--zap:#1f9d57;--zapt:#fffdf8;--raio:22px;
+  --sombra:0 14px 34px -18px #5a3c1f4d,0 2px 6px -2px #5a3c1f26}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{background:var(--fundo);-webkit-text-size-adjust:100%}
+body{font:16px/1.5 "Inter",system-ui,-apple-system,sans-serif;color:var(--tinta);background:var(--fundo);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");padding:0 0 calc(30px + env(safe-area-inset-bottom,0px));-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent}
+main{max-width:480px;margin:0 auto;padding:0 16px}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:700;letter-spacing:-.005em;line-height:1.05}
+a:focus-visible{outline:2px solid var(--terra);outline-offset:3px}
+
+/* cabeçalho */
+.topo{text-align:center;padding:calc(30px + env(safe-area-inset-top,0px)) 8px 10px}
+.selo{width:72px;height:72px;margin:0 auto 14px;border-radius:50%;background:radial-gradient(120% 120% at 30% 25%,#c9742f,#9a3f17);color:#fff5e6;font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:38px;display:grid;place-items:center;box-shadow:0 10px 26px -10px #9a3f1799,inset 0 2px 1px #ffffff40;border:1px solid #ffffff2e}
+.topo h1{font-size:31px;color:var(--tinta)}
+.topo .sub{color:var(--suave);font-size:14.5px;margin-top:4px}
+.selos{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:13px}
+.selos span{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--terra2);background:var(--cartao);border:1px solid var(--linha2);border-radius:99px;padding:6px 11px;box-shadow:0 3px 8px -6px #5a3c1f55}
+.selos .st{color:var(--ouro);letter-spacing:.5px}
+.aberto{display:inline-flex;align-items:center;gap:6px;color:var(--oliva)}
+.aberto i{width:7px;height:7px;border-radius:50%;background:var(--oliva);box-shadow:0 0 0 0 #5e6e3680;animation:pulsa 2.2s infinite}
+@keyframes pulsa{to{box-shadow:0 0 0 7px #5e6e3600}}
+
+/* cards de seção */
+.cards{display:flex;flex-direction:column;gap:13px;margin-top:20px}
+.card{position:relative;display:block;overflow:hidden;border-radius:22px;background:var(--cartao);border:1px solid var(--linha2);box-shadow:var(--sombra);min-height:118px;isolation:isolate;transition:transform .14s,box-shadow .2s}
+.card:active{transform:scale(.985)}
+@media(hover:hover){.card:hover{transform:translateY(-2px);box-shadow:0 20px 40px -18px #5a3c1f66,0 3px 8px -2px #5a3c1f2e}}
+.card .foto{position:absolute;top:0;right:0;bottom:0;width:54%;z-index:1}
+.card .foto img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;-webkit-mask-image:linear-gradient(to right,transparent 0,#000 46%);mask-image:linear-gradient(to right,transparent 0,#000 46%)}
+.card .foto::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,var(--cartao) 4%,#fffdf800 48%)}
+.card .txt{position:relative;z-index:2;padding:17px 18px;max-width:63%}
+.card .tag{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--oliva);margin-bottom:7px}
+.card h2{font-size:20.5px;color:var(--tinta);letter-spacing:-.01em}
+.card .txt p{font-size:13px;color:var(--suave);margin-top:4px;line-height:1.35;max-width:21ch}
+.card .cta{display:inline-flex;align-items:center;gap:6px;margin-top:12px;font-size:12.5px;font-weight:700;color:var(--terra2);background:#b05a281f;border-radius:99px;padding:7px 13px;transition:background .2s,gap .2s}
+.card .cta i{font-style:normal;font-size:15px;line-height:1;transition:transform .2s}
+@media(hover:hover){.card:hover .cta{background:#b05a2e33}.card:hover .cta i{transform:translateX(2px)}}
+
+/* card em destaque (campanha) */
+.card.destaque{min-height:172px;border:1.5px solid #e3a85c;background:linear-gradient(#fffdf8,#fff7e9);box-shadow:0 18px 40px -16px #b05a2866,0 2px 6px -2px #5a3c1f26}
+.card.destaque .foto{width:58%}
+.card.destaque .tag{color:var(--terra)}
+.card.destaque h2{font-size:26px;line-height:1}
+.card.destaque .txt{max-width:66%}
+.card .selo-preco{position:absolute;z-index:3;right:15px;top:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;width:58px;height:58px;border-radius:50%;background:var(--terra);color:#fff6e9;box-shadow:0 8px 18px -6px #9a3f17b3,inset 0 1px 1px #ffffff4d;font-family:"Playfair Display",Georgia,serif}
+.card .selo-preco small{font-size:10px;letter-spacing:.04em;opacity:.85;margin-bottom:-2px}
+.card .selo-preco b{font-size:23px;font-weight:700;line-height:1}
+
+/* lojas (card duplo) */
+.lojas{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:13px}
+.loja{position:relative;overflow:hidden;background:var(--cartao);border:1px solid var(--linha2);border-radius:20px;box-shadow:var(--sombra);display:flex;flex-direction:column;transition:transform .14s}
+.loja:active{transform:scale(.985)}
+.mapa{height:74px;background:
+  linear-gradient(115deg,transparent 46%,#3a271614 46% 49%,transparent 49%),
+  repeating-linear-gradient(0deg,#3a27160d 0 1px,transparent 1px 20px),
+  repeating-linear-gradient(90deg,#3a27160d 0 1px,transparent 1px 26px),#ece0ca}
+.loja:nth-child(2) .mapa{background:
+  linear-gradient(62deg,transparent 42%,#3a271614 42% 45%,transparent 45%),
+  repeating-linear-gradient(0deg,#3a27160d 0 1px,transparent 1px 23px),
+  repeating-linear-gradient(90deg,#3a27160d 0 1px,transparent 1px 18px),#ece0ca}
+.mapa::after{content:"";position:absolute;left:50%;top:37px;width:16px;height:16px;margin:-15px 0 0 -8px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:radial-gradient(circle,#fff 0 3px,var(--terra) 3.5px);box-shadow:0 5px 12px #5a3c1f66}
+.loja .ct{padding:11px 12px 12px;flex:1;display:flex;flex-direction:column;gap:4px}
+.loja h3{font-size:16px}
+.loja .ct p{font-size:12px;color:var(--suave);line-height:1.3}
+.loja .ir{margin-top:auto;padding-top:8px;font-size:12.5px;font-weight:700;color:var(--terra2);display:inline-flex;align-items:center;gap:5px}
+
+/* social */
+.social{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.social a{display:flex;align-items:center;justify-content:center;gap:9px;min-height:54px;border-radius:99px;font-weight:700;font-size:15.5px;box-shadow:var(--sombra);transition:transform .14s}
+.social a:active{transform:scale(.97)}
+.social svg{width:22px;height:22px;flex:none}
+.zapbtn{background:var(--zap);color:#fff}
+.instabtn{background:var(--cartao);color:var(--tinta);border:1px solid var(--linha2)}
+.instabtn svg{stroke:var(--terra);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+footer{text-align:center;color:var(--suave);font-size:12.5px;margin-top:26px;line-height:1.6}
+footer a{color:var(--terra2);font-weight:600}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<main>
+<header class="topo">
+  <div class="selo">A</div>
+  <h1>Armazém do Queijo</h1>
+  <p class="sub">Queijos artesanais &amp; iguarias selecionadas · Itabuna-BA</p>
+  <div class="selos">
+    <span class="aberto"><i></i>Atende hoje</span>
+    <span><b class="st">★</b> 5,0 no Google</span>
+    <span>📍 2 lojas</span>
+  </div>
+</header>
+
+<nav class="cards" id="cards" aria-label="Seções do Armazém"></nav>
+
+<div class="lojas" id="lojas"></div>
+
+<div class="social">
+  <a class="zapbtn" id="zapbtn"><svg viewBox="-56 -56 112 112" aria-hidden="true"><path fill="currentColor" d="M0,-50 A50,50 0 1 1 -26,43 L-54,52 L-45,25 A50,50 0 0 1 0,-50 Z"/><path fill="#1f9d57" d="M-20,-26 q8,-8 14,4 q4,8 -2,14 q8,16 24,22 q8,-8 16,-2 q12,8 2,16 q-12,12 -34,-2 q-22,-14 -28,-34 q-2,-12 8,-18 Z"/></svg>WhatsApp</a>
+  <a class="instabtn" href="https://www.instagram.com/armazemdoqueijo_ba/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.2 6.8h.01"/></svg>Instagram</a>
+</div>
+
+<footer>
+  Armazém do Queijo · Itabuna, Bahia<br>
+  <a href="tel:+5573998141510">(73) 99814-1510</a> · atendimento de seg a sáb
+</footer>
+</main>
+
+<script>{
+// ======================= tudo que muda fica aqui =======================
+const DADOS = {
+  zap: '5573998141510',
+  // tag, título, subtítulo, texto do botão, imagem, link, destaque?
+  cards: [
+    ['Oferta de Natal', 'Queijo do reino', 'Direto da Serra da Canastra · R$ 50 a peça', 'Garantir o meu', '/produtos/canastra.png', '/reino', true, 50],
+    ['Queijos', 'Queijos artesanais', 'Da Canastra à sua tábua, curados com tempo', 'Ver os queijos', '/produtos/meiacura.png', '/loja?categoria=Queijos'],
+    ['Doces', 'Doces & geleias', 'Goiabada, doce de leite e compotas', 'Ver os doces', '/produtos/geleia.png', '/loja?categoria=Doces'],
+    ['Mel', 'Mel puro', 'Direto do produtor, sem mistura', 'Ver o mel', '/produtos/mel.png', '/loja?categoria=Mel'],
+    ['Charcutaria', 'Salames & defumados', 'Embutidos curados para a sua tábua', 'Ver charcutaria', '/produtos/defumados.png', '/loja?categoria=Charcutaria'],
+    ['Para o seu negócio', 'Compre no atacado', 'Preços por volume para revenda e eventos', 'Pedir no atacado', '/produtos/figueira.png', '/pedidos-atacado'],
+  ],
+  lojas: [
+    ['Centro', 'Rua Almirante Barroso, 179', 'ChIJd_ntdQCrOQcRf5aI-vsYi2c'],
+    ['São Caetano', 'Rua Floresta, 16', 'ChIJvVj9AB-rOQcRbgbTklxt8fg'],
+  ],
+  zapMsg: 'Oi! Vim pela bio do Instagram e quero fazer um pedido.',
+};
+// ========================================================================
+const $ = s => document.querySelector(s);
+const anuncio = (new URLSearchParams(location.search).get('a') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
+const cod = anuncio ? ` (cód. ${anuncio})` : '';
+const zap = txt => 'https://wa.me/' + DADOS.zap + '?text=' + encodeURIComponent(txt + cod);
+const ext = u => /^https?:|^tel:/.test(u);
+
+$('#cards').innerHTML = DADOS.cards.map(([tag, titulo, sub, cta, img, href, destaque, preco]) =>
+  `<a class="card${destaque ? ' destaque' : ''}" href="${href}"${ext(href) ? ' target="_blank" rel="noopener"' : ''}>
+     <div class="foto"><img src="${img}" alt="" loading="lazy"></div>
+     <div class="txt"><span class="tag">${tag}</span><h2>${titulo}</h2><p>${sub}</p><span class="cta">${cta} <i>›</i></span></div>
+     ${destaque && preco ? `<div class="selo-preco"><small>R$</small><b>${preco}</b></div>` : ''}
+   </a>`).join('');
+
+$('#lojas').innerHTML = DADOS.lojas.map(([nome, rua, id]) =>
+  `<a class="loja" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Armazém do Queijo ' + nome + ' Itabuna')}&query_place_id=${id}" target="_blank" rel="noopener">
+     <div class="mapa"></div>
+     <div class="ct"><h3>${nome}</h3><p>${rua}</p><span class="ir">Como chegar ›</span></div>
+   </a>`).join('');
+
+$('#zapbtn').href = zap(DADOS.zapMsg);
+$('#zapbtn').target = '_blank'; $('#zapbtn').rel = 'noopener';
+}</script>
+</body></html>

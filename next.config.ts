@@ -13,7 +13,10 @@ const nextConfig: NextConfig = {
   typescript: { ignoreBuildErrors: true },
   // URL limpa /reino para a página de campanha (arquivo em public/reino.html).
   async rewrites() {
-    return [{ source: "/reino", destination: "/reino.html" }];
+    return [
+      { source: "/reino", destination: "/reino.html" },
+      { source: "/bio", destination: "/bio.html" },
+    ];
   },
 };
 
