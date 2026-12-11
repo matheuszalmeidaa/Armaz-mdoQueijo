@@ -1,44 +1,52 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { ehAdmin, exigirAdmin, SEM_CACHE, UUID_RE } from "@/lib/guarda";
+import { montarAlteracao, pedidoPublico } from "@/lib/pedido-servidor";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/pedidos/[id] — um pedido (acompanhamento do cliente).
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+type Ctx = { params: Promise<{ id: string }> };
+
+// GET /api/pedidos/[id] — um pedido.
+// - Painel (com login): o pedido completo.
+// - Qualquer outra pessoa com o link: só o andamento (número, status, modo).
+//   Nome, telefone, endereço, itens e valores NÃO saem daqui.
+export async function GET(request: Request, { params }: Ctx) {
   const { id } = await params;
+  if (!UUID_RE.test(id))
+    return NextResponse.json({ error: "pedido não encontrado" }, { status: 404 });
+
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ pedido: null, semBanco: true });
 
-  const { data, error } = await db.from("pedidos").select("*").eq("id", id).single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 404 });
-  return NextResponse.json({ pedido: data });
+  const { data, error } = await db.from("pedidos").select("*").eq("id", id).maybeSingle();
+  if (error || !data)
+    return NextResponse.json({ error: "pedido não encontrado" }, { status: 404 });
+
+  if (await ehAdmin(request))
+    return NextResponse.json({ pedido: data }, { headers: SEM_CACHE });
+  return NextResponse.json(
+    { pedido: pedidoPublico(data), publico: true },
+    { headers: SEM_CACHE }
+  );
 }
 
-// PATCH /api/pedidos/[id] — muda o status (gestão/recebimento avança).
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+// PATCH /api/pedidos/[id] — o painel altera status, pagamento, itens...
+export async function PATCH(request: Request, { params }: Ctx) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const { id } = await params;
+  if (!UUID_RE.test(id))
+    return NextResponse.json({ error: "pedido não encontrado" }, { status: 404 });
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: "sem banco" }, { status: 503 });
 
   const b = await request.json().catch(() => null);
-  if (!b) return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
+  if (!b || typeof b !== "object")
+    return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
 
-  const patch: Record<string, unknown> = {};
-  if (typeof b.status === "string") patch.status = b.status;
-  if (typeof b.pago === "boolean") patch.pago = b.pago;
-  if (typeof b.pago_status === "string") patch.pago_status = b.pago_status;
-  if (b.valor_pago !== undefined) patch.valor_pago = Number(b.valor_pago) || 0;
-  if (typeof b.observacao === "string") patch.observacao = b.observacao;
-  if (Array.isArray(b.itens)) patch.itens = b.itens;
-  if (b.total !== undefined) patch.total = Number(b.total) || 0;
-  if (typeof b.pagamento === "string") patch.pagamento = b.pagamento;
-  if (Array.isArray(b.historico)) patch.historico = b.historico;
+  const patch = montarAlteracao(b as Record<string, unknown>);
   if (!Object.keys(patch).length)
     return NextResponse.json({ error: "nada para atualizar" }, { status: 400 });
 
@@ -49,15 +57,17 @@ export async function PATCH(
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ pedido: data });
+  return NextResponse.json({ pedido: data }, { headers: SEM_CACHE });
 }
 
-// DELETE /api/pedidos/[id] — exclui/cancela um pedido.
-export async function DELETE(
-  _req: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+// DELETE /api/pedidos/[id] — o painel exclui/cancela um pedido.
+export async function DELETE(request: Request, { params }: Ctx) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const { id } = await params;
+  if (!UUID_RE.test(id))
+    return NextResponse.json({ error: "pedido não encontrado" }, { status: 404 });
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: "sem banco" }, { status: 503 });
 

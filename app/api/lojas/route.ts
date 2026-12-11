@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { exigirAdmin, texto } from "@/lib/guarda";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +21,14 @@ export async function GET() {
 
 // POST /api/lojas — cria uma loja.
 export async function POST(request: Request) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: "sem banco" }, { status: 503 });
 
   const b = await request.json().catch(() => null);
-  const nome = (b?.nome ?? "").trim();
+  const nome = texto(b?.nome, 80);
   if (!nome) return NextResponse.json({ error: "nome ausente" }, { status: 400 });
 
   const { data, error } = await db

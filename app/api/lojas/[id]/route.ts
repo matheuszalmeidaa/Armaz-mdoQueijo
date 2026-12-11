@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { exigirAdmin, texto, UUID_RE } from "@/lib/guarda";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,12 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const { id } = await params;
+  if (!UUID_RE.test(id))
+    return NextResponse.json({ error: "loja não encontrada" }, { status: 404 });
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: "sem banco" }, { status: 503 });
 
@@ -16,7 +22,7 @@ export async function PATCH(
   if (!b) return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
 
   const patch: Record<string, unknown> = {};
-  if (typeof b.nome === "string" && b.nome.trim()) patch.nome = b.nome.trim();
+  if (typeof b.nome === "string" && texto(b.nome, 80)) patch.nome = texto(b.nome, 80);
   if (typeof b.aberta === "boolean") patch.aberta = b.aberta;
   if (typeof b.ativa === "boolean") {
     patch.ativa = b.ativa;

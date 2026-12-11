@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { exigirAdmin } from "@/lib/guarda";
 
 export const dynamic = "force-dynamic";
 
@@ -109,13 +110,18 @@ async function buscar(url: string): Promise<string | null> {
 
 // GET /api/importar-ola?url=https://loja.ola.click/products
 export async function GET(request: Request) {
-  const u = new URL(request.url).searchParams.get("url") ?? "";
-  if (!/ola\.click/.test(u))
-    return NextResponse.json({ error: "Informe um link do OlaClick (ola.click)." }, { status: 400 });
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
 
+  const u = new URL(request.url).searchParams.get("url") ?? "";
+  // Só busca em endereços https do próprio ola.click (nunca em outro servidor).
   let base: string;
   try {
-    base = new URL(u).origin;
+    const alvo = new URL(u);
+    const host = alvo.hostname.toLowerCase();
+    if (alvo.protocol !== "https:" || !(host === "ola.click" || host.endsWith(".ola.click")))
+      return NextResponse.json({ error: "Informe um link do OlaClick (ola.click)." }, { status: 400 });
+    base = alvo.origin;
   } catch {
     return NextResponse.json({ error: "Link inválido." }, { status: 400 });
   }

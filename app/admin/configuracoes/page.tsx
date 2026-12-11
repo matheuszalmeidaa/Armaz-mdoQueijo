@@ -62,6 +62,7 @@ export default function Configuracoes() {
     String(CONFIG_PADRAO.pedidoMinimo)
   );
   const [salvo, setSalvo] = useState(false);
+  const [erroSalvar, setErroSalvar] = useState(false);
 
   // Carrega o config atual do servidor (Supabase) ao abrir a tela.
   useEffect(() => {
@@ -137,7 +138,12 @@ export default function Configuracoes() {
       categorias: categorias.map((s) => s.trim()).filter(Boolean),
       categoriasOcultas,
     };
-    salvarConfig(c);
+    // Só confirma "Salvo!" quando a config realmente pôde ser enviada.
+    if (!salvarConfig(c)) {
+      setErroSalvar(true);
+      return;
+    }
+    setErroSalvar(false);
     setSalvo(true);
     setTimeout(() => setSalvo(false), 2000);
   }
@@ -578,20 +584,24 @@ export default function Configuracoes() {
           {ZONAS.map((z) => (
             <div key={z.id} className="flex items-center justify-between px-md py-2.5">
               <span className="text-body-md text-on-surface">
-                {z.nome}{" "}
-                <span className="text-label-sm text-on-surface-variant">
-                  · {z.prazo}
-                </span>
+                {z.nome}
+                {(z.descricao || z.prazo) && (
+                  <span className="text-label-sm text-on-surface-variant">
+                    {" "}
+                    · {[z.descricao, z.prazo].filter(Boolean).join(" · ")}
+                  </span>
+                )}
               </span>
               <span className="font-label-md text-label-md text-primary">
-                {brl(z.taxa)}
+                {z.taxa === null ? "taxa de entrega acima" : brl(z.taxa)}
               </span>
             </div>
           ))}
         </div>
         <p className="text-label-sm text-on-surface-variant">
-          O cliente escolhe a zona no checkout e a taxa é aplicada. Retirada na
-          loja é sempre grátis. (Edição das zonas entra com o Supabase.)
+          O cliente escolhe a região no checkout e a taxa é aplicada. São as
+          mesmas áreas do cardápio do ola.click. Retirada na loja é sempre
+          grátis.
         </p>
       </Secao>
 
@@ -843,11 +853,17 @@ export default function Configuracoes() {
             Salvo!
           </span>
         )}
+        {erroSalvar && (
+          <span className="flex items-center gap-1 text-label-md text-danger-red">
+            <span className="material-symbols-outlined">error</span>
+            Não foi possível salvar: sem conexão com o banco de dados. Recarregue
+            a página e tente de novo.
+          </span>
+        )}
       </div>
       <p className="text-caption text-on-surface-variant">
-        * Salvo neste aparelho e já vale para o delivery (taxa, Pix, tempo,
-        cashback). Ao ligar o Supabase, passa a valer por loja em todos os
-        aparelhos.
+        * Vale para o delivery (taxa, Pix, tempo, cashback) em todos os
+        aparelhos assim que salvo.
       </p>
     </div>
   );

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "@/lib/cart";
+import { useConfig } from "@/lib/config-store";
+import { ZONAS } from "@/lib/regras";
+import { brl } from "@/lib/catalogo";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
 import {
@@ -30,10 +33,18 @@ export default function Endereco() {
   const [bairro, setBairro] = useState(dados.bairro ?? "");
   const [referencia, setReferencia] = useState(dados.referencia ?? "");
   const [selId, setSelId] = useState<string | null>(null);
+  // Região da entrega (define a taxa). Com uma região só, já vem escolhida.
+  const [zonaId, setZonaId] = useState<string>(
+    dados.zonaId ?? (ZONAS.length === 1 ? ZONAS[0].id : "")
+  );
+  const cfg = useConfig();
   const enderecos = useEnderecos();
 
   const valido =
-    rua.trim().length > 2 && numero.trim().length > 0 && bairro.trim().length > 1;
+    rua.trim().length > 2 &&
+    numero.trim().length > 0 &&
+    bairro.trim().length > 1 &&
+    ZONAS.some((z) => z.id === zonaId);
 
   function escolher(e: EnderecoSalvo) {
     setSelId(e.id);
@@ -42,6 +53,7 @@ export default function Endereco() {
     setComplemento(e.complemento ?? "");
     setBairro(e.bairro);
     setReferencia(e.referencia ?? "");
+    if (e.zonaId && ZONAS.some((z) => z.id === e.zonaId)) setZonaId(e.zonaId);
     if (e.geoLink) setDados({ geoLink: e.geoLink });
   }
   function novoEndereco() {
@@ -109,6 +121,7 @@ export default function Endereco() {
       bairro: bairro.trim(),
       referencia: referencia.trim(),
       endereco: enderecoStr,
+      zonaId,
     });
     // Guarda/atualiza no catálogo de endereços deste aparelho.
     salvarEndereco({
@@ -118,6 +131,7 @@ export default function Endereco() {
       bairro: bairro.trim(),
       referencia: referencia.trim() || undefined,
       geoLink: dados.geoLink,
+      zonaId,
     });
     router.push("/checkout/revisao");
   }
@@ -163,6 +177,49 @@ export default function Endereco() {
               Mudar
             </Link>
           </div>
+        </div>
+
+        {/* Região da entrega — define a taxa */}
+        <h2 className="mt-lg font-headline-md text-headline-md text-on-surface">
+          Onde vamos entregar?
+        </h2>
+        <div role="radiogroup" aria-label="Região da entrega" className="mt-sm space-y-sm">
+          {ZONAS.map((z) => {
+            const ativa = zonaId === z.id;
+            return (
+              <button
+                key={z.id}
+                type="button"
+                role="radio"
+                aria-checked={ativa}
+                onClick={() => setZonaId(z.id)}
+                className={`flex w-full items-center gap-sm rounded-xl border px-md py-3 text-left transition-colors ${
+                  ativa
+                    ? "border-primary bg-primary-container/5"
+                    : "border-outline-variant bg-surface-container-lowest"
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 ${
+                    ativa ? "border-primary" : "border-outline-variant"
+                  }`}
+                >
+                  {ativa && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+                </span>
+                <span className="min-w-0 flex-grow">
+                  <span className="block text-label-md text-on-surface">{z.nome}</span>
+                  {z.descricao && (
+                    <span className="block text-caption text-on-surface-variant">
+                      {z.descricao}
+                    </span>
+                  )}
+                </span>
+                <span className="num text-label-md font-semibold text-primary">
+                  {brl(z.taxa ?? cfg.frete)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Endereço de entrega */}

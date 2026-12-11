@@ -8,9 +8,44 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(__dirname),
   },
-  // Deploy de demonstração: não bloquear o build por lint/TS.
-  eslint: { ignoreDuringBuilds: true },
+  // Não bloquear o build por erro de tipo (nesta versão do Next o build já não
+  // roda o lint).
   typescript: { ignoreBuildErrors: true },
+  // Não anuncia a tecnologia do servidor.
+  poweredByHeader: false,
+  // Cabeçalhos de segurança em todas as respostas.
+  async headers() {
+    const base = [
+      // O navegador não "adivinha" tipo de arquivo (evita executar o que não é script).
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      // O site não abre dentro de página de terceiros (evita clique enganado).
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      // Ao sair para outro site, não leva o endereço completo da página.
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      // Só a localização é usada (endereço de entrega); câmera, microfone etc. ficam desligados.
+      {
+        key: "Permissions-Policy",
+        value: "geolocation=(self), camera=(), microphone=(), payment=(), usb=()",
+      },
+    ];
+    // Telas internas e com dado do cliente: fora dos buscadores e sem cache.
+    const privado = [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "Cache-Control", value: "no-store" },
+    ];
+    return [
+      { source: "/:path*", headers: base },
+      { source: "/admin", headers: privado },
+      { source: "/admin/:path*", headers: privado },
+      { source: "/pdv", headers: privado },
+      { source: "/pdv/:path*", headers: privado },
+      { source: "/entrar", headers: privado },
+      { source: "/checkout/:path*", headers: privado },
+      { source: "/pedido", headers: privado },
+      { source: "/pedido/:path*", headers: privado },
+      { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+    ];
+  },
   // URL limpa /reino para a página de campanha (arquivo em public/reino.html).
   async rewrites() {
     return [

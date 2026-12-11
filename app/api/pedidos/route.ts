@@ -1,12 +1,24 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import {
+  ehAdmin,
+  exigirAdmin,
+  ipDe,
+  limitar,
+  muitasTentativas,
+  SEM_CACHE,
+} from "@/lib/guarda";
+import { montarPedido } from "@/lib/pedido-servidor";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/pedidos — lista os pedidos (gestão/recebimento).
-// Com ?telefone=<digitos> retorna só os pedidos daquele número (cliente vê os
-// seus em qualquer aparelho). Compara por dígitos, tolerante a formatação.
+// GET /api/pedidos — lista dos pedidos. SÓ o painel (com login).
+// Não existe mais consulta por telefone: saber o número de alguém não dá
+// acesso aos pedidos nem ao endereço dessa pessoa.
 export async function GET(request: Request) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ pedidos: [], semBanco: true });
 
@@ -17,54 +29,34 @@ export async function GET(request: Request) {
     .limit(300);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const tel = new URL(request.url).searchParams.get("telefone");
-  if (tel) {
-    const dig = tel.replace(/\D/g, "");
-    if (dig.length < 10) return NextResponse.json({ pedidos: [] });
-    const meus = (data ?? []).filter(
-      (p: { telefone?: string | null }) =>
-        (p.telefone ?? "").replace(/\D/g, "") === dig
-    );
-    return NextResponse.json({ pedidos: meus });
-  }
-
-  return NextResponse.json({ pedidos: data });
+  return NextResponse.json({ pedidos: data }, { headers: SEM_CACHE });
 }
 
-// POST /api/pedidos — cria um pedido (checkout do delivery / venda do PDV).
+// POST /api/pedidos — cria um pedido (checkout da loja ou venda do PDV).
+// Aberto ao cliente, por isso: limite por aparelho/rede, tamanho máximo e
+// todos os campos limpos. Pedido de cliente sempre nasce "Novo" e não pago.
 export async function POST(request: Request) {
+  const admin = await ehAdmin(request);
+
+  if (!admin) {
+    const l = limitar(`pedido:${ipDe(request)}`, 10, 10 * 60 * 1000);
+    if (!l.ok) return muitasTentativas(l.esperaSeg);
+  }
+  const tamanho = Number(request.headers.get("content-length") ?? 0);
+  if (tamanho > 300_000)
+    return NextResponse.json({ error: "pedido grande demais" }, { status: 413 });
+
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: "sem banco" }, { status: 503 });
 
   const b = await request.json().catch(() => null);
-  if (!b) return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
+  if (!b || typeof b !== "object")
+    return NextResponse.json({ error: "corpo inválido" }, { status: 400 });
 
-  const numero =
-    typeof b.numero === "string" && b.numero
-      ? b.numero
-      : String(8400 + Math.floor(Math.random() * 600));
-  const registro: Record<string, unknown> = {
-    numero,
-    cliente: b.cliente ?? "Cliente",
-    telefone: b.telefone ?? null,
-    canal: b.canal ?? "Delivery",
-    modo: b.modo ?? "entrega",
-    entrega: b.entrega ?? null,
-    pagamento: b.pagamento ?? null,
-    itens: Array.isArray(b.itens) ? b.itens : [],
-    total: Number(b.total) || 0,
-    status: b.status ?? "Novo",
-    agendado: Boolean(b.agendado),
-    pago: Boolean(b.pago),
-    pago_status: b.pago_status ?? "pendente",
-    valor_pago: Number(b.valor_pago) || 0,
-    observacao: b.observacao ?? null,
-    historico: Array.isArray(b.historico) ? b.historico : [],
-  };
-  // O cliente pode enviar o mesmo id (uuid) que usou localmente, para o número
-  // do pedido casar no WhatsApp, no acompanhamento e no banco.
-  if (typeof b.id === "string" && b.id) registro.id = b.id;
+  const montado = montarPedido(b as Record<string, unknown>, admin);
+  if ("erro" in montado)
+    return NextResponse.json({ error: montado.erro }, { status: 400 });
+  const registro = montado.registro;
 
   let { data, error } = await db.from("pedidos").insert(registro).select().single();
 
@@ -87,6 +79,17 @@ export async function POST(request: Request) {
     ({ data, error } = await db.from("pedidos").insert(core).select().single());
   }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ pedido: data });
+  if (error) {
+    // Mesmo id enviado duas vezes (reenvio do aparelho): não é erro do cliente.
+    const duplicado = /duplicate key|already exists/i.test(error.message);
+    return NextResponse.json(
+      { error: duplicado ? "pedido já registrado" : error.message },
+      { status: duplicado ? 409 : 500 }
+    );
+  }
+  // Quem não é do painel recebe só a confirmação (sem devolver os dados).
+  return NextResponse.json(
+    admin ? { pedido: data } : { ok: true, id: data?.id, numero: data?.numero },
+    { headers: SEM_CACHE }
+  );
 }

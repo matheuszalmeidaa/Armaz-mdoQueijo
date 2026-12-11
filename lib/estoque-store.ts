@@ -16,7 +16,15 @@ import {
 const EVT = "estoque-change";
 
 let modoServidor: boolean | null = null;
+// O estoque COMPLETO (lotes, validades, histórico) já chegou do servidor? Só o
+// painel/PDV recebe; a loja do cliente recebe apenas o saldo por produto.
+let completo = false;
 let cache: EstoqueDados = { lotes: [], minimos: {}, movimentos: [] };
+
+function telaInterna(): boolean {
+  if (typeof window === "undefined") return false;
+  return /^\/(admin|pdv)(\/|$)/.test(window.location.pathname);
+}
 let timer: ReturnType<typeof setInterval> | null = null;
 let assinantes = 0;
 
@@ -56,17 +64,26 @@ function normalizar(bruto: unknown): EstoqueDados {
 }
 
 async function refetch() {
+  const interna = telaInterna();
   try {
-    const res = await fetch("/api/estoque", { cache: "no-store" });
+    const res = await fetch(interna ? "/api/estoque?completo=1" : "/api/estoque", {
+      cache: "no-store",
+    });
     const j = await res.json();
-    if (j.semBanco || j.error) {
+    if (j.semBanco) {
       modoServidor = false;
+      completo = false;
+    } else if (j.error || !res.ok) {
+      // Falha do servidor ou sessão vencida: mantém o que a tela já tinha e
+      // não libera salvar por cima.
+      completo = false;
     } else {
       modoServidor = true;
+      completo = interna && j.completo === true;
       cache = normalizar(j.saldos);
     }
   } catch {
-    modoServidor = false;
+    completo = false;
   }
   setEstoqueLive(cache);
   notificar();
@@ -75,6 +92,14 @@ async function refetch() {
 function publicar() {
   setEstoqueLive(cache);
   notificar();
+  if (modoServidor === false) return; // sem banco: vale só nesta tela
+  // Nunca grava por cima do banco sem ter o estoque completo carregado (a
+  // versão da loja do cliente é só um resumo — gravá-la apagaria lotes e histórico).
+  if (!completo) {
+    console.warn("Estoque não salvo: o estoque completo ainda não foi carregado do servidor.");
+    refetch();
+    return;
+  }
   fetch("/api/estoque", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -282,10 +307,10 @@ export function useEstoque(): EstoqueDados {
       refetch();
       timer = setInterval(refetch, 15000);
     }
-    const h = () => setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos } });
+    const h = () => setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos }, movimentos: [...cache.movimentos] });
     window.addEventListener(EVT, h);
     window.addEventListener("storage", h);
-    setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos } });
+    setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos }, movimentos: [...cache.movimentos] });
     return () => {
       window.removeEventListener(EVT, h);
       window.removeEventListener("storage", h);

@@ -2,6 +2,7 @@
 // É assim que o pedido "chega na loja" hoje (sem backend).
 
 import type { DadosCheckout } from "./cart";
+import { getZona } from "./regras";
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -24,7 +25,9 @@ export function formatarEndereco(d: DadosCheckout): string {
   const linha1 = [d.rua, d.numero].filter(Boolean).join(", ");
   const base = [linha1, d.complemento, d.bairro].filter(Boolean).join(" — ");
   const ref = d.referencia ? ` (ref: ${d.referencia})` : "";
-  return (base + ref).trim() || (d.endereco ?? "");
+  const zona = getZona(d.zonaId);
+  const regiao = zona ? ` — ${zona.nome}` : "";
+  return ((base + ref).trim() || (d.endereco ?? "")) + regiao;
 }
 
 type ItemMsg = {

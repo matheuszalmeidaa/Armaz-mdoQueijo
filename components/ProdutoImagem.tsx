@@ -39,6 +39,8 @@ export function ProdutoImagem({
     <img
       src={src}
       alt={alt}
+      loading="lazy"
+      decoding="async"
       onError={() => setErro(true)}
       className={`object-cover ${className}`}
     />

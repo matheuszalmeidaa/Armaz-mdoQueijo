@@ -8,31 +8,53 @@ export default function EntrarPage() {
   const [email, setEmail] = useState(""); // validado contra a tabela usuarios do Supabase
   const [senha, setSenha] = useState("");
   const [lembrar, setLembrar] = useState(false);
-  const [erro, setErro] = useState(false);
+  const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [destino, setDestino] = useState("/admin");
 
   // Lê ?next= sem useSearchParams (evita exigência de Suspense no build).
   useEffect(() => {
+    // Só caminhos internos ("/admin/..."): nunca um endereço de outro site.
     const p = new URLSearchParams(window.location.search).get("next");
-    if (p && p.startsWith("/")) setDestino(p);
+    if (p && /^\/(?![\/\\])/.test(p)) setDestino(p);
   }, []);
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
     setEnviando(true);
-    setErro(false);
-    const r = await fetch("/api/entrar", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, senha, lembrar }),
-    });
+    setErro("");
+    let r: Response;
+    try {
+      r = await fetch("/api/entrar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, senha, lembrar }),
+      });
+    } catch {
+      setEnviando(false);
+      setErro("Sem conexão. Tente de novo.");
+      return;
+    }
     setEnviando(false);
     if (r.ok) {
       router.replace(destino);
+      return;
+    }
+    const j = await r.json().catch(() => null);
+    setSenha("");
+    if (r.status === 429) {
+      const min = Math.max(1, Math.ceil((j?.esperaSeg ?? 60) / 60));
+      setErro(`Muitas tentativas. Aguarde ${min} min e tente de novo.`);
+    } else if (j?.motivo === "senha_padrao") {
+      setErro("Essa senha antiga foi desativada por segurança. Use a senha nova do painel.");
+    } else if (j?.motivo === "sem_senha") {
+      setErro("O painel ainda não tem senha definida. Crie a variável ADMIN_SENHA (12 caracteres ou mais) na Vercel e publique de novo.");
+    } else if (j?.motivo === "senha_curta") {
+      setErro("A senha do painel configurada é curta demais. Defina uma ADMIN_SENHA com 12 caracteres ou mais na Vercel e publique de novo.");
+    } else if (j?.motivo === "indisponivel") {
+      setErro("Login indisponível: o servidor ainda não está configurado.");
     } else {
-      setErro(true);
-      setSenha("");
+      setErro("Email ou senha incorretos.");
     }
   }
 
@@ -127,9 +149,9 @@ export default function EntrarPage() {
             </div>
 
             {erro && (
-              <p className="flex items-center gap-1 text-label-md text-danger-red">
+              <p role="alert" className="flex items-start gap-1 text-label-md text-danger-red">
                 <span className="material-symbols-outlined text-[18px]">error</span>
-                Email ou senha incorretos.
+                {erro}
               </p>
             )}
 

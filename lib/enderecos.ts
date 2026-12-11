@@ -13,6 +13,7 @@ export type EnderecoSalvo = {
   bairro: string;
   referencia?: string;
   geoLink?: string;
+  zonaId?: string; // região de entrega escolhida para este endereço
 };
 
 const KEY = "armazem-enderecos";

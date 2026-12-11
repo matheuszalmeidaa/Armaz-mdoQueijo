@@ -1,46 +1,94 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { COOKIE_ADMIN, COOKIE_USER, verificarSessao } from "./lib/sessao";
 
-// Portão de acesso:
-// - /admin e /pdv exigem sessão (cookie httpOnly setado por /api/entrar).
-// - API: leituras (GET) seguem abertas (a loja/cliente precisam delas) e o
-//   checkout pode criar pedido (POST /api/pedidos); login/logout livres.
-//   Qualquer outra escrita (config, catálogo, estoque, lojas, upload, status
-//   do pedido) exige sessão — evita alteração anônima dos dados da loja.
-// Quando entrar o Supabase Auth, troca-se por verificação real (dono × operador).
-const COOKIE = "armazem_sessao";
+// Portão de acesso do sistema.
+//
+// - /admin e /pdv: só com sessão ASSINADA pelo servidor (cookie httpOnly criado
+//   em /api/entrar). Cookie escrito à mão, vencido ou adulterado não passa.
+// - /api: tudo é FECHADO por padrão. Só passa sem login o que está na lista
+//   abaixo (o que a loja do cliente precisa). Rota nova nasce fechada.
+// - Escritas vindas de outro site são recusadas (proteção contra CSRF).
+//
+// Cada rota sensível confere a sessão de novo por conta própria (lib/guarda).
 
-function apiLivreSemLogin(request: NextRequest): boolean {
-  const p = request.nextUrl.pathname;
-  if (p === "/api/entrar" || p === "/api/sair") return true;
-  if (request.method === "GET") {
-    // A lista COMPLETA de pedidos é só do painel (contém telefone/endereço de
-    // todos). O cliente vê os seus por telefone (?telefone=) ou por id
-    // (/api/pedidos/<id>); as demais leituras (loja, config) seguem abertas.
-    if (p === "/api/pedidos" && !request.nextUrl.searchParams.has("telefone"))
-      return false;
-    return true;
+const UUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
+const PEDIDO_POR_ID = new RegExp(`^/api/pedidos/${UUID}$`);
+
+const LEITURAS_PUBLICAS = new Set([
+  "/api/catalogo", // vitrine
+  "/api/config", // regras da loja (a rota devolve só a parte pública)
+  "/api/lojas", // nomes das lojas
+  "/api/estoque", // disponibilidade (a rota devolve só o saldo)
+  "/api/vitrine", // página de campanha
+]);
+
+function apiPublica(metodo: string, caminho: string): boolean {
+  // Conta do cliente: cada rota confere a sessão do próprio cliente.
+  if (caminho.startsWith("/api/conta/")) return true;
+
+  if (metodo === "GET" || metodo === "HEAD") {
+    if (LEITURAS_PUBLICAS.has(caminho)) return true;
+    // Acompanhamento do pedido pelo link (id impossível de adivinhar); a rota
+    // devolve só o que não identifica o cliente.
+    if (PEDIDO_POR_ID.test(caminho)) return true;
+    return false;
   }
-  if (request.method === "POST" && p === "/api/pedidos") return true; // checkout
+  if (metodo === "OPTIONS") return caminho === "/api/vitrine";
+  if (metodo === "POST") {
+    return (
+      caminho === "/api/entrar" ||
+      caminho === "/api/sair" ||
+      caminho === "/api/pedidos" || // checkout cria o pedido
+      caminho === "/api/cupom" // conferir um cupom digitado
+    );
+  }
   return false;
 }
 
-export function proxy(request: NextRequest) {
-  const logado = request.cookies.has(COOKIE);
+// Escrita (POST/PUT/PATCH/DELETE) só é aceita vinda do próprio site.
+function mesmaOrigem(request: NextRequest): boolean {
+  const m = request.method;
+  if (m === "GET" || m === "HEAD" || m === "OPTIONS") return true;
+  const origem = request.headers.get("origin");
+  if (!origem) return true; // chamada sem navegador (não é CSRF)
+  try {
+    const host = new URL(origem).host;
+    return (
+      host === request.headers.get("host") ||
+      host === request.headers.get("x-forwarded-host") ||
+      host === request.nextUrl.host
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const token = request.cookies.get(COOKIE_ADMIN)?.value;
+  const sessao = await verificarSessao("admin", token);
 
   // Rotas de API
   if (pathname.startsWith("/api/")) {
-    if (apiLivreSemLogin(request) || logado) return NextResponse.next();
+    if (!mesmaOrigem(request))
+      return NextResponse.json({ error: "origem não permitida" }, { status: 403 });
+    if (sessao || apiPublica(request.method, pathname)) return NextResponse.next();
     return NextResponse.json({ error: "não autorizado" }, { status: 401 });
   }
 
   // Páginas protegidas (painel e PDV)
-  if (logado) return NextResponse.next();
+  if (sessao) return NextResponse.next();
   const url = request.nextUrl.clone();
   url.pathname = "/entrar";
   url.search = `?next=${encodeURIComponent(pathname + search)}`;
-  return NextResponse.redirect(url);
+  const resposta = NextResponse.redirect(url);
+  // Cookie inválido/vencido: limpa para não ficar reenviando.
+  if (token) {
+    resposta.cookies.delete(COOKIE_ADMIN);
+    resposta.cookies.delete(COOKIE_USER);
+  }
+  return resposta;
 }
 
 export const config = {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { exigirAdmin } from "@/lib/guarda";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,11 @@ async function contar(
   return { tabela, count: count ?? 0, erro: error?.message ?? null };
 }
 
-// GET /api/diagnostico — contagem de linhas por tabela (via service_role).
-export async function GET() {
+// GET /api/diagnostico — contagem de linhas por tabela. Só o painel.
+export async function GET(request: Request) {
+  const g = await exigirAdmin(request);
+  if (!g.ok) return g.resposta;
+
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ semBanco: true });
 

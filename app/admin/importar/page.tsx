@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Produto, ProdutoCfg } from "@/lib/catalogo";
 import { brl } from "@/lib/catalogo";
-import { importarProdutos } from "@/lib/catalogo-store";
-import { lerConfig, salvarConfig } from "@/lib/config-store";
+import { importarProdutos, useCatalogo } from "@/lib/catalogo-store";
+import { atualizarConfig } from "@/lib/config-store";
 
 const ICONE: Record<string, string> = {
   queijo: "nutrition",
@@ -162,11 +162,11 @@ export default function ImportarPage() {
   function importar() {
     if (preview.length === 0) return;
     // Registra as categorias novas na config (senão não aparecem na loja).
-    const cfg = lerConfig();
     const novas = [...new Set(preview.map((p) => p.produto.categoria))];
-    const faltam = novas.filter((c) => c && !cfg.categorias.includes(c));
-    if (faltam.length)
-      salvarConfig({ ...cfg, categorias: [...cfg.categorias, ...faltam] });
+    atualizarConfig((cfg) => {
+      const faltam = novas.filter((c) => c && !cfg.categorias.includes(c));
+      return faltam.length ? { categorias: [...cfg.categorias, ...faltam] } : {};
+    });
     importarProdutos(preview);
     setMsg(`✓ ${preview.length} produto(s) importados!`);
     setTimeout(() => router.push("/admin/produtos"), 1000);
@@ -176,6 +176,7 @@ export default function ImportarPage() {
 
   return (
     <div className="mx-auto max-w-[52rem] space-y-lg">
+      <CatalogoOla />
       <div>
         <h1 className="font-headline-lg text-headline-lg text-primary">
           Importar produtos
@@ -289,5 +290,117 @@ export default function ImportarPage() {
         </section>
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo trazido do ola.click (cardápio de hoje), já limpo e com as fotos
+// convertidas. Fica em /dados/catalogo-ola.json; aqui o dono importa em 1 clique.
+type ItemOla = { produto: Produto; cfg?: ProdutoCfg };
+type ArquivoOla = { coletadoEm: string; categorias: string[]; itens: ItemOla[] };
+
+function CatalogoOla() {
+  const [arquivo, setArquivo] = useState<ArquivoOla | null>(null);
+  const [estado, setEstado] = useState<"carregando" | "pronto" | "importando" | "ok" | "erro" | "ausente">(
+    "carregando"
+  );
+  const [erro, setErro] = useState("");
+  const atuais = useCatalogo(); // produtos que já estão no sistema
+
+  useEffect(() => {
+    let vivo = true;
+    fetch("/dados/catalogo-ola.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: ArquivoOla | null) => {
+        if (!vivo) return;
+        if (j?.itens?.length) {
+          setArquivo(j);
+          setEstado("pronto");
+        } else setEstado("ausente");
+      })
+      .catch(() => vivo && setEstado("ausente"));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  async function importar() {
+    if (!arquivo) return;
+    setEstado("importando");
+    setErro("");
+    const r = await importarProdutos(arquivo.itens);
+    if (!r.ok) {
+      setErro(r.erro ?? "Não foi possível importar.");
+      setEstado("erro");
+      return;
+    }
+    // Categorias na ordem do cardápio. As que já existiam continuam (no fim)
+    // quando algum produto do sistema ainda está nelas; as vazias saem.
+    const emUso = new Set(atuais.map((p) => p.categoria));
+    await atualizarConfig((cfg) => ({
+      categorias: [
+        ...arquivo.categorias,
+        ...cfg.categorias.filter(
+          (c) => !arquivo.categorias.includes(c) && emUso.has(c)
+        ),
+      ],
+    }));
+    setEstado("ok");
+  }
+
+  if (estado === "carregando" || estado === "ausente" || !arquivo) return null;
+
+  const total = arquivo.itens.length;
+  const esgotados = arquivo.itens.filter((i) => i.produto.esgotado).length;
+  const [ano, mes, dia] = arquivo.coletadoEm.split("-");
+
+  return (
+    <section className="space-y-md rounded-xl border border-primary-container/25 bg-primary-container/5 p-md">
+      <div className="flex items-start gap-md">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-container text-on-primary">
+          <span className="material-symbols-outlined">inventory_2</span>
+        </span>
+        <div>
+          <h2 className="font-headline-md text-headline-md text-on-surface">
+            Catálogo do ola.click pronto para importar
+          </h2>
+          <p className="mt-1 text-body-md text-on-surface-variant">
+            {total} produtos em {arquivo.categorias.length} categorias, com foto,
+            descrição, preço e variações — o cardápio que estava no ar em{" "}
+            {dia}/{mes}/{ano}. {esgotados} entram marcados como esgotados, como
+            estavam lá. Produtos que já existem com o mesmo nome são atualizados;
+            nada é apagado.
+          </p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-md">
+        <button
+          onClick={importar}
+          disabled={estado === "importando" || estado === "ok"}
+          className="rounded-lg bg-primary px-lg py-2.5 text-label-lg font-semibold text-on-primary shadow-lg disabled:opacity-50"
+        >
+          {estado === "importando"
+            ? "Importando…"
+            : estado === "ok"
+              ? "Importado"
+              : `Importar os ${total} produtos`}
+        </button>
+        {estado === "ok" && (
+          <span className="flex items-center gap-1 text-label-md text-tertiary">
+            <span className="material-symbols-outlined">check_circle</span>
+            {total} produtos gravados.{" "}
+            <a href="/admin/produtos" className="underline">
+              Ver produtos
+            </a>
+          </span>
+        )}
+        {estado === "erro" && (
+          <span role="alert" className="flex items-center gap-1 text-label-md text-danger-red">
+            <span className="material-symbols-outlined">error</span>
+            {erro}
+          </span>
+        )}
+      </div>
+    </section>
   );
 }

@@ -9,6 +9,10 @@ type Base = {
   nome: string;
   produtor?: string;
   categoria: string;
+  // Outras categorias em que o produto também aparece (ex.: um creme de brie
+  // que é "Trufados e patês" e também "Zero lactose"). É UM produto só — nada
+  // de cadastro repetido por categoria.
+  categoriasExtras?: string[];
   icone: string; // fallback quando a imagem falha
   img: string;
   descricao?: string;
@@ -91,6 +95,10 @@ export function setLive(l: Produto[]) {
 }
 
 export const getProduto = (id: string) => LIVE.find((p) => p.id === id);
+
+// O produto aparece nesta categoria? (principal ou extra)
+export const naCategoria = (p: Produto, categoria: string) =>
+  p.categoria === categoria || (p.categoriasExtras?.includes(categoria) ?? false);
 
 // "Vai bem com": o produto que o lojista vinculou a este (sugerido no carrinho).
 export const getVinculado = (id: string) => {

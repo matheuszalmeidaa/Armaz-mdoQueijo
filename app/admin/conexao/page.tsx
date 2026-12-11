@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 import { supabase, supabaseConfigurado } from "@/lib/supabase";
 
+// Tabelas conferidas no teste de proteção (com a chave PÚBLICA do navegador).
 const TABELAS = [
-  "lojas",
-  "produtos",
-  "variantes",
-  "configuracoes_loja",
-  "vendas",
+  "pedidos",
   "clientes",
+  "produtos",
+  "lojas",
+  "usuarios",
+  "config_app",
+  "estoque_app",
+  "vendas",
 ];
 
 type Resultado = { tabela: string; ok: boolean; detalhe: string };
@@ -46,12 +49,22 @@ export default function Conexao() {
     if (!supabase) return;
     setTestando(true);
     const out: Resultado[] = [];
+    // Aqui o CERTO é dar erro: a chave pública (a que qualquer visitante tem)
+    // não pode ler tabela nenhuma direto. Todo acesso passa pelo servidor.
     for (const t of TABELAS) {
-      const { error } = await supabase.from(t).select("*").limit(1);
+      const { data, error } = await supabase.from(t).select("*").limit(1);
+      const negado = Boolean(error) && /permission denied|not authorized|42501/i.test(error?.message ?? "");
+      const semLinhas = !error && Array.isArray(data) && data.length === 0;
       out.push({
         tabela: t,
-        ok: !error,
-        detalhe: error ? error.message : "acessível",
+        ok: negado,
+        detalhe: negado
+          ? "protegida"
+          : semLinhas
+            ? "não conclusivo (nenhuma linha visível) — rode o script de segurança"
+            : error
+              ? `não conferida: ${error.message}`
+              : "EXPOSTA — a chave pública consegue ler",
       });
     }
     setResultados(out);
@@ -113,9 +126,17 @@ export default function Conexao() {
       {supabaseConfigurado && (
         <div className="rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-md shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
           <div className="mb-sm flex items-center justify-between">
-            <h2 className="font-headline-md text-headline-md text-on-surface">
-              Tabelas
-            </h2>
+            <div>
+              <h2 className="font-headline-md text-headline-md text-on-surface">
+                Proteção do banco
+              </h2>
+              <p className="text-label-sm text-on-surface-variant">
+                Teste com a chave pública: nenhuma tabela pode ser lida por fora
+                do sistema. Se aparecer “EXPOSTA”, rode o arquivo{" "}
+                <span className="font-mono">supabase/schema-seguranca.sql</span>{" "}
+                no SQL Editor do Supabase.
+              </p>
+            </div>
             <button
               onClick={testar}
               disabled={testando}

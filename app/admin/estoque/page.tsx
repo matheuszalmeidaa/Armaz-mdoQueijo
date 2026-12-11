@@ -171,6 +171,7 @@ function LinhaProduto({
   produtoId,
   nome,
   pesoMedioG,
+  lojasNome,
 }: {
   produtoId: string;
   nome: string;

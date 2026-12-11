@@ -7,21 +7,38 @@
 
 import type { DadosCheckout } from "./cart";
 
+// Só valem enquanto o lojista não salva as dele em Configurações. Nada de
+// benefício "de fábrica": sem desconto no Pix e sem cashback até ele ligar.
 export const REGRAS = {
-  frete: 15.0, // taxa padrão (usada se nenhuma zona for escolhida)
-  descontoPix: 0.05, // 5% no Pix
+  frete: 7.0, // taxa de entrega em Itabuna (a mesma do cardápio do ola.click)
+  descontoPix: 0, // sem desconto no Pix por padrão
   tempoEntregaMin: 45, // minutos
   tempoEntregaMax: 60,
-  cashback: { ativo: true, percent: 0.03 }, // 3% de volta em créditos
+  cashback: { ativo: false, percent: 0 }, // desligado por padrão
 };
 
-// Zonas de entrega — taxa e prazo por região
-export type Zona = { id: string; nome: string; taxa: number; prazo: string };
+// Regiões de entrega — as mesmas áreas e taxas do cardápio do ola.click:
+// Itabuna (R$ 7) e Ilhéus/Salobrinho/Banco da Vitória (R$ 10).
+//  - taxa null  = usa a "taxa de entrega" que o lojista define em Configurações.
+//  - prazo ""   = usa o tempo de entrega que o lojista define em Configurações.
+export type Zona = {
+  id: string;
+  nome: string;
+  descricao?: string;
+  taxa: number | null;
+  prazo: string;
+};
 export const ZONAS: Zona[] = [
-  { id: "centro", nome: "Centro", taxa: 8.0, prazo: "25–35 min" },
-  { id: "proximo", nome: "Bairros próximos", taxa: 12.0, prazo: "35–50 min" },
-  { id: "distante", nome: "Bairros distantes", taxa: 18.0, prazo: "50–70 min" },
+  { id: "itabuna", nome: "Itabuna", taxa: null, prazo: "" },
+  {
+    id: "ilheus",
+    nome: "Ilhéus e região",
+    descricao: "Ilhéus, Salobrinho e Banco da Vitória",
+    taxa: 10.0,
+    prazo: "a combinar",
+  },
 ];
+export const getZona = (id?: string) => ZONAS.find((z) => z.id === id);
 
 // Lojas para retirada no balcão
 export type LojaRetirada = {
@@ -54,10 +71,9 @@ export type Cupom = {
   valor: number;
   descricao: string;
 };
-export const CUPONS: Cupom[] = [
-  { codigo: "BEMVINDO10", tipo: "percent", valor: 10, descricao: "10% de desconto" },
-  { codigo: "ROCA20", tipo: "reais", valor: 20, descricao: "R$ 20 de desconto" },
-];
+// Não existem cupons "de fábrica": só vale cupom criado pelo lojista em
+// Configurações. (Antes havia dois cupons de exemplo que valiam por padrão.)
+export const CUPONS: Cupom[] = [];
 
 // Cupom já com regra de mínimo e estado (o config-store passa uma lista destes).
 export type CupomAplicavel = {
@@ -69,21 +85,20 @@ export type CupomAplicavel = {
   ativo: boolean;
 };
 
-// Procura um cupom ATIVO pelo código, na lista fornecida (config da loja) ou nos
-// padrões. A validade por VALOR MÍNIMO é checada no cálculo (calcularResumo).
+// Procura um cupom ATIVO pelo código na lista fornecida. A validade por VALOR
+// MÍNIMO é checada no cálculo (calcularResumo).
 export function buscarCupom(
   codigo?: string,
   cupons?: CupomAplicavel[]
 ): CupomAplicavel | null {
   if (!codigo) return null;
   const alvo = codigo.trim().toUpperCase();
-  const lista: CupomAplicavel[] =
-    cupons ?? CUPONS.map((c) => ({ ...c, minimo: 0, ativo: true }));
-  return lista.find((c) => c.ativo && c.codigo.toUpperCase() === alvo) ?? null;
+  return (cupons ?? []).find((c) => c.ativo && c.codigo.toUpperCase() === alvo) ?? null;
 }
 
-// Resolve o cupom do pedido: prioriza o cupom AUTOMÁTICO (quando o código
-// aplicado é o dele); senão procura o código manual na lista da loja.
+// Resolve o cupom do pedido: usa o cupom já CONFERIDO guardado no checkout
+// (automático, ou manual confirmado pelo servidor) quando o código bate; senão
+// procura na lista fornecida (modo local).
 export function resolverCupom(
   dados: DadosCheckout,
   cupons?: CupomAplicavel[]
@@ -111,14 +126,14 @@ export type RegrasCalculo = {
 
 export function freteDe(dados: DadosCheckout, cfg: RegrasCalculo = REGRAS): number {
   if (dados.modo === "retirada") return 0;
-  const z = ZONAS.find((z) => z.id === dados.zonaId);
-  return z ? z.taxa : cfg.frete;
+  const z = getZona(dados.zonaId);
+  return z?.taxa ?? cfg.frete;
 }
 
 export function prazoDe(dados: DadosCheckout, cfg: RegrasCalculo = REGRAS): string {
   if (dados.modo === "retirada") return "pronto para retirada";
-  const z = ZONAS.find((z) => z.id === dados.zonaId);
-  return z ? z.prazo : `${cfg.tempoEntregaMin}–${cfg.tempoEntregaMax} min`;
+  const z = getZona(dados.zonaId);
+  return z?.prazo || `${cfg.tempoEntregaMin}–${cfg.tempoEntregaMax} min`;
 }
 
 // Cálculo único do resumo — usado no carrinho E na revisão (sempre iguais)

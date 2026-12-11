@@ -11,6 +11,7 @@ import {
   temPrecoAtacado,
   minimoAtacado,
   CATEGORIAS,
+  naCategoria,
   type Produto,
   type Atacado,
 } from "@/lib/catalogo";
@@ -69,7 +70,7 @@ export default function Atacado() {
   const lista =
     cat === "Todos"
       ? produtos
-      : produtos.filter((x) => x.produto.categoria === cat);
+      : produtos.filter((x) => naCategoria(x.produto, cat));
 
   const itens = useMemo(() => {
     const out: {
@@ -244,7 +245,7 @@ export default function Atacado() {
             <section className="mt-lg">
               <div className="no-scrollbar flex gap-sm overflow-x-auto px-md lg:flex-wrap">
                 {["Todos", ...(cfg.categorias?.length ? cfg.categorias : CATEGORIAS).filter((c) =>
-                  produtos.some((x) => x.produto.categoria === c)
+                  produtos.some((x) => naCategoria(x.produto, c))
                 )].map((c) => (
                   <button
                     key={c}

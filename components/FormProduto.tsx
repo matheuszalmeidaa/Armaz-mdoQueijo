@@ -10,7 +10,7 @@ import {
   type Produto,
   type FaixaAtacado,
 } from "@/lib/catalogo";
-import { useConfig, lerConfig, salvarConfig } from "@/lib/config-store";
+import { useConfig, atualizarConfig } from "@/lib/config-store";
 import { perguntar } from "@/components/Dialogo";
 import {
   useCatalogo,
@@ -169,9 +169,9 @@ export function FormProduto({
       })
     )?.trim();
     if (!nome) return;
-    const c = lerConfig();
-    if (!c.categorias.includes(nome))
-      salvarConfig({ ...c, categorias: [...c.categorias, nome] });
+    atualizarConfig((c) =>
+      c.categorias.includes(nome) ? {} : { categorias: [...c.categorias, nome] }
+    );
     setCategoria(nome);
   }
 
@@ -292,6 +292,7 @@ export function FormProduto({
       nome: nome.trim(),
       produtor: produtor.trim() || undefined,
       categoria,
+      categoriasExtras: inicial?.categoriasExtras?.filter((c) => c !== categoria),
       icone: iconeSel || ICONE_CATEGORIA[categoria] || "nutrition",
       img: fotos[0]?.url ?? "",
       descricao: descricao.trim() || undefined,

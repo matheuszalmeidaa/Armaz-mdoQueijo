@@ -1,10 +1,9 @@
 "use client";
 
-// Fonte única de pedidos ao vivo. Agora ligada ao Supabase pelas rotas de
-// servidor (/api/pedidos, service_role) — é o que faz o pedido do celular do
-// cliente cair na loja em OUTRO aparelho. O localStorage segue como cache/reserva
-// (aparelho que fez o pedido vê na hora; e se o servidor não tiver banco ainda,
-// tudo continua funcionando localmente).
+// Fonte única de pedidos ao vivo, ligada ao Supabase pelas rotas de servidor
+// (/api/pedidos) — é o que faz o pedido do celular do cliente cair na loja em
+// OUTRO aparelho. A lista completa só existe no painel/PDV (com login); o
+// aparelho do cliente guarda apenas os pedidos que ele mesmo fez.
 //
 // As telas NÃO mudam: continuam usando usePedidosLive / useUltimoPedido /
 // useClientes / adicionarPedido / registrarVendaPDV / avancarStatus.
@@ -154,8 +153,17 @@ function rowParaLive(r: Row): PedidoLive {
   };
 }
 
+// Telas internas (painel e PDV, com login) enxergam a lista de pedidos da loja.
+// Na loja do cliente não existe lista: cada aparelho conhece só os pedidos que
+// ele mesmo fez, e acompanha cada um pelo link do pedido.
+function telaInterna(): boolean {
+  if (typeof window === "undefined") return false;
+  return /^\/(admin|pdv)(\/|$)/.test(window.location.pathname);
+}
+
 // Retorna a lista do servidor, ou null quando não há banco (modo local).
 async function buscarServidor(): Promise<PedidoLive[] | null> {
+  if (!telaInterna()) return null;
   try {
     const res = await fetch("/api/pedidos", { cache: "no-store" });
     const j = await res.json();
@@ -166,32 +174,49 @@ async function buscarServidor(): Promise<PedidoLive[] | null> {
   }
 }
 
-function enviarServidor(p: PedidoLive) {
-  fetch("/api/pedidos", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      id: p.id,
-      numero: p.numero,
-      cliente: p.cliente,
-      telefone: p.telefone ?? null,
-      canal: p.canal,
-      modo: p.modo,
-      entrega: p.entrega,
-      pagamento: p.pagamento,
-      itens: p.itens,
-      total: p.total,
-      status: p.status,
-      agendado: p.agendado ?? false,
-      pago: p.pago ?? false,
-      pago_status: p.pagoStatus ?? "pendente",
-      valor_pago: p.valorPago ?? 0,
-      observacao: p.observacao ?? null,
-      historico: p.historico ?? [],
-    }),
-  })
-    .then(() => refetch())
-    .catch(() => {});
+// Envia o pedido ao servidor. Se a rede oscilar, tenta de novo (o id do pedido
+// é o mesmo, então repetir nunca duplica: o servidor responde "já registrado").
+const ESPERAS_REENVIO = [0, 2000, 6000, 15000];
+
+async function enviarServidor(p: PedidoLive) {
+  const corpo = JSON.stringify({
+    id: p.id,
+    numero: p.numero,
+    cliente: p.cliente,
+    telefone: p.telefone ?? null,
+    canal: p.canal,
+    modo: p.modo,
+    entrega: p.entrega,
+    pagamento: p.pagamento,
+    itens: p.itens,
+    total: p.total,
+    status: p.status,
+    agendado: p.agendado ?? false,
+    pago: p.pago ?? false,
+    pago_status: p.pagoStatus ?? "pendente",
+    valor_pago: p.valorPago ?? 0,
+    observacao: p.observacao ?? null,
+    historico: p.historico ?? [],
+  });
+  for (const espera of ESPERAS_REENVIO) {
+    if (espera) await new Promise((r) => setTimeout(r, espera));
+    try {
+      const res = await fetch("/api/pedidos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: corpo,
+        // conclui mesmo se a página mudar (ex.: abre o WhatsApp); o navegador só
+        // aceita isso para envios pequenos
+        keepalive: corpo.length < 50_000,
+      });
+      // 409 = já registrado (reenvio). 4xx = recusado: repetir não adianta.
+      if (res.ok || res.status === 409 || (res.status >= 400 && res.status < 500 && res.status !== 429))
+        break;
+    } catch {
+      // sem rede: tenta de novo
+    }
+  }
+  refetch();
 }
 
 // --- Estado compartilhado + polling (quase tempo real) ---
@@ -468,7 +493,17 @@ export function usePedidoPorId(id: string): {
         const res = await fetch(`/api/pedidos/${id}`, { cache: "no-store" });
         const j = await res.json();
         if (!vivo) return;
-        if (j.pedido) setPedido(rowParaLive(j.pedido));
+        if (j.pedido) {
+          const doServidor = rowParaLive(j.pedido);
+          // Fora do painel o servidor manda só o andamento (sem dados
+          // pessoais). Se este aparelho fez o pedido, completa com a cópia dele.
+          const meu = j.publico ? local() ?? ler().find((p) => p.id === id) : undefined;
+          setPedido(
+            meu
+              ? { ...meu, status: doServidor.status, numero: doServidor.numero || meu.numero }
+              : doServidor
+          );
+        }
       } catch {
         // mantém o que tiver do cache local
       }
@@ -489,47 +524,6 @@ export function usePedidoPorId(id: string): {
   }, [id]);
 
   return { pedido, carregando };
-}
-
-// Pedidos de um cliente pelo TELEFONE — "Meus pedidos" em qualquer aparelho.
-export function usePedidosPorTelefone(telefone?: string): {
-  pedidos: PedidoLive[];
-  carregando: boolean;
-} {
-  const [pedidos, setPedidos] = useState<PedidoLive[]>([]);
-  const [carregando, setCarregando] = useState(false);
-  const dig = (telefone ?? "").replace(/\D/g, "");
-
-  useEffect(() => {
-    if (dig.length < 10) {
-      setPedidos([]);
-      setCarregando(false);
-      return;
-    }
-    let vivo = true;
-    setCarregando(true);
-    async function buscar() {
-      try {
-        const res = await fetch(`/api/pedidos?telefone=${dig}`, {
-          cache: "no-store",
-        });
-        const j = await res.json();
-        if (!vivo) return;
-        setPedidos((j.pedidos ?? []).map(rowParaLive));
-      } catch {
-        // mantém o que tiver
-      }
-      if (vivo) setCarregando(false);
-    }
-    buscar();
-    const t = setInterval(buscar, 20000);
-    return () => {
-      vivo = false;
-      clearInterval(t);
-    };
-  }, [dig]);
-
-  return { pedidos, carregando };
 }
 
 // --- Clientes derivados dos pedidos ---

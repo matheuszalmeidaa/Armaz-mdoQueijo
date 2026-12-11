@@ -26,11 +26,16 @@ as $$
   limit 1;
 $$;
 
--- Usuário admin inicial (TROQUE a senha depois): admin@armazem / armazem
-insert into usuarios (id, nome, email, senha_hash, perfil_id)
-select gen_random_uuid(), 'Administrador', 'admin@armazem',
-       crypt('armazem', gen_salt('bf')),
-       (select id from perfis where nome = 'Administrador' limit 1)
-where not exists (
-  select 1 from usuarios where lower(email) = 'admin@armazem'
-);
+-- NÃO existe usuário nem senha de fábrica. Para criar o primeiro usuário do
+-- painel, rode (trocando o e-mail e a senha por valores seus, senha com 12+
+-- caracteres):
+--
+--   insert into usuarios (id, nome, email, senha_hash, perfil_id)
+--   values (gen_random_uuid(), 'Seu nome', 'voce@exemplo.com',
+--           crypt('UMA-SENHA-FORTE-SUA', gen_salt('bf', 12)),
+--           (select id from perfis where nome = 'Administrador' limit 1));
+--
+-- Para trocar a senha de um usuário:
+--
+--   update usuarios set senha_hash = crypt('NOVA-SENHA-FORTE', gen_salt('bf', 12))
+--   where lower(email) = 'voce@exemplo.com';

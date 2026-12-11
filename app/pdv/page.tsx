@@ -8,6 +8,7 @@ import {
   precoBase,
   brl,
   gramas,
+  naCategoria,
   type Produto,
 } from "@/lib/catalogo";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
@@ -119,7 +120,7 @@ export default function PDV() {
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase();
     return CATALOGO.filter((p) => {
-      const okCat = cat === "Todos" || p.categoria === cat;
+      const okCat = cat === "Todos" || naCategoria(p, cat);
       const okBusca = !q || p.nome.toLowerCase().includes(q);
       return okCat && okBusca;
     });

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CATEGORIAS, brl, precoBase, type Produto } from "@/lib/catalogo";
+import { CATEGORIAS, brl, precoBase, naCategoria, type Produto } from "@/lib/catalogo";
 import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
 import { useCart } from "@/lib/cart";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
@@ -60,7 +60,7 @@ export default function LojaHome() {
     (p) => !cfgMapa[p.id]?.oculto && !ocultas.includes(p.categoria)
   );
   const lista =
-    cat === "Todos" ? visiveis : visiveis.filter((p) => p.categoria === cat);
+    cat === "Todos" ? visiveis : visiveis.filter((p) => naCategoria(p, cat));
 
   const tituloHero =
     cfg.heroTitulo || "Queijos artesanais e iguarias selecionadas";
@@ -189,9 +189,11 @@ export default function LojaHome() {
               </p>
             </div>
           )}
-          {CATS.filter((c) => lista.some((p) => p.categoria === c)).map(
+          {/* Com filtro: só a categoria escolhida. Em "Todos": cada categoria
+              que tem produto (um produto pode aparecer em mais de uma). */}
+          {(cat === "Todos" ? CATS : [cat]).filter((c) => lista.some((p) => naCategoria(p, c))).map(
             (c) => {
-              const itens = lista.filter((p) => p.categoria === c);
+              const itens = lista.filter((p) => naCategoria(p, c));
               return (
                 <div key={c} className="mb-xl">
                   <div className="mb-3 flex items-baseline justify-between gap-3">

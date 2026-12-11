@@ -13,7 +13,8 @@ import {
 } from "@/lib/catalogo";
 import { useCatalogo } from "@/lib/catalogo-store";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
-import { calcularResumo, buscarCupom, LOJAS_RETIRADA } from "@/lib/regras";
+import { calcularResumo, LOJAS_RETIRADA } from "@/lib/regras";
+import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
 
 export default function Carrinho() {
@@ -71,10 +72,10 @@ export default function Carrinho() {
   const tituloUpsell =
     vinculados.length > 0 ? "Vai bem com" : "Combine com seu pedido";
 
-  function aplicarCupom() {
-    const c = buscarCupom(cupomInput, cfg.cupons);
+  async function aplicarCupom() {
+    const c = await conferirCupom(cupomInput, cfg.cupons);
     if (c) {
-      setDados({ cupom: c.codigo });
+      setDados({ cupom: c.codigo, cupomAuto: c });
       setCupomErro(false);
     } else {
       setCupomErro(true);

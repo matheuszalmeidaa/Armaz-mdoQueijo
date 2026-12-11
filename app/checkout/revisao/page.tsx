@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { brl, gramas, getProduto } from "@/lib/catalogo";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
-import { calcularResumo, prazoDe, buscarCupom, LOJAS_RETIRADA } from "@/lib/regras";
+import { calcularResumo, prazoDe, getZona, LOJAS_RETIRADA } from "@/lib/regras";
+import { conferirCupom } from "@/lib/cupom-cliente";
+import { CODIGOS_AUTO } from "@/lib/promocoes";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
 import { adicionarPedido } from "@/lib/pedidos-store";
 import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg";
@@ -28,15 +30,38 @@ export default function Revisao() {
   const [cupomErro, setCupomErro] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
-  function aplicarCupom() {
-    const c = buscarCupom(cupomInput, cfg.cupons);
+  // Último código já conferido com a loja nesta tela (evita conferir em dobro).
+  const conferido = useRef("");
+
+  async function aplicarCupom() {
+    const c = await conferirCupom(cupomInput, cfg.cupons);
     if (c) {
-      setDados({ cupom: c.codigo });
+      conferido.current = c.codigo.toUpperCase();
+      setDados({ cupom: c.codigo, cupomAuto: c });
       setCupomErro(false);
     } else {
       setCupomErro(true);
     }
   }
+
+  // Cupom digitado antes (no carrinho ou em outra visita): confere de novo com
+  // a loja ao abrir a revisão — se foi desativado ou alterado nesse meio tempo,
+  // vale o que está valendo agora.
+  useEffect(() => {
+    const codigo = dados.cupom?.trim().toUpperCase();
+    if (!codigo || CODIGOS_AUTO.includes(codigo) || conferido.current === codigo) return;
+    conferido.current = codigo;
+    let vivo = true;
+    conferirCupom(codigo, cfg.cupons).then((c) => {
+      if (!vivo) return;
+      if (c) setDados({ cupom: c.codigo, cupomAuto: c });
+      else setDados({ cupom: "", cupomAuto: undefined });
+    });
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dados.cupom]);
   const status = lojaAbertaAgora(cfg);
   const agendado = !status.aberta; // fechada → pedido agendado
   const podeAgendar = agendado && cfg.agendamentoAtivo;
@@ -143,7 +168,7 @@ export default function Revisao() {
               <p className="text-label-sm text-on-surface-variant">
                 {modo === "retirada"
                   ? "Retire no balcão quando estiver pronto"
-                  : "Entregamos assim que o pedido estiver pronto"}
+                  : `${getZona(dados.zonaId) ? getZona(dados.zonaId)?.nome + " · " : ""}Entregamos assim que o pedido estiver pronto`}
               </p>
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useConfig, salvarConfig, lojaAbertaAgora } from "@/lib/config-store";
+import { useConfig, atualizarConfig, lojaAbertaAgora } from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
 import { usePedidosLive } from "@/lib/pedidos-store";
 
@@ -54,7 +54,7 @@ export default function AdminLayout({
       });
       if (!ok) return;
     }
-    salvarConfig({ ...cfg, aceitaPedidos: !cfg.aceitaPedidos });
+    atualizarConfig({ aceitaPedidos: !cfg.aceitaPedidos });
   };
 
   const ativo = (href: string) =>

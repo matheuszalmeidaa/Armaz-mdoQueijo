@@ -1,9 +1,8 @@
 "use client";
 
-// Regras da loja editáveis pelo lojista, persistidas em localStorage (sem
-// backend ainda). O checkout/carrinho leem daqui via useConfig(); ao ligar o
-// Supabase, troca-se a persistência por uma tabela `configuracoes` por loja,
-// SEM mexer nas telas. regras.ts guarda apenas os PADRÕES (não importa este
+// Regras da loja editáveis pelo lojista, guardadas no Supabase (/api/config).
+// A loja do cliente recebe só a parte pública; o painel recebe e salva a
+// config completa. regras.ts guarda apenas os PADRÕES (não importa este
 // arquivo — evita ciclo).
 
 import { useEffect, useState } from "react";
@@ -92,11 +91,15 @@ export const CONFIG_PADRAO: ConfigLoja = {
   cupons: [], // sem cupons de exemplo — o lojista cria os seus em Configurações
   promoAuto: PROMO_PADRAO,
   aceitaPedidos: true,
-  horarios: Array.from({ length: 7 }, () => ({
-    aberto: true,
-    abre: "08:00",
-    fecha: "18:00",
-  })),
+  // 0=domingo .. 6=sábado. Padrão = horário da loja: seg a sex 9h–18h30,
+  // sábado 9h–12h, domingo fechado. O lojista ajusta em Configurações.
+  horarios: Array.from({ length: 7 }, (_, dia) =>
+    dia === 0
+      ? { aberto: false, abre: "09:00", fecha: "12:00" }
+      : dia === 6
+        ? { aberto: true, abre: "09:00", fecha: "12:00" }
+        : { aberto: true, abre: "09:00", fecha: "18:30" }
+  ),
   excecoes: [],
   redes: { instagram: "", facebook: "", whatsapp: "" },
   heroImg: "",
@@ -165,23 +168,44 @@ export function lojaAbertaAgora(
     : { aberta: false, motivo: `Atendemos hoje das ${dia.abre} às ${dia.fecha}.` };
 }
 
+// Duas cópias no aparelho, que NUNCA se misturam:
+//  - KEY: a parte pública (o que a loja do cliente recebe, sem cupons).
+//  - KEY_PAINEL: a config completa (só nas telas internas, com login).
 const KEY = "armazem-config";
+const KEY_PAINEL = "armazem-config-painel";
 const EVT = "config-change";
 
-export function lerConfig(): ConfigLoja {
-  if (typeof window === "undefined") return CONFIG_PADRAO;
+// Telas internas (painel e PDV) trabalham com a config COMPLETA.
+function telaInterna(): boolean {
+  if (typeof window === "undefined") return false;
+  return /^\/(admin|pdv)(\/|$)/.test(window.location.pathname);
+}
+
+function lerChave(chave: string): ConfigLoja | null {
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? { ...CONFIG_PADRAO, ...JSON.parse(raw) } : CONFIG_PADRAO;
+    const raw = localStorage.getItem(chave);
+    return raw ? { ...CONFIG_PADRAO, ...JSON.parse(raw) } : null;
   } catch {
-    return CONFIG_PADRAO;
+    return null;
   }
 }
 
+export function lerConfig(): ConfigLoja {
+  if (typeof window === "undefined") return CONFIG_PADRAO;
+  if (telaInterna()) {
+    if (completoCarregado && servidorCfg) return servidorCfg;
+    return lerChave(KEY_PAINEL) ?? lerChave(KEY) ?? CONFIG_PADRAO;
+  }
+  return lerChave(KEY) ?? CONFIG_PADRAO;
+}
+
 // --- Ponte com o servidor (Supabase via /api/config) ---
-// modoServidor: null = ainda não sabemos; true = banco ligado; false = só local.
+// modoServidor: null = ainda não sabemos; true = banco ligado; false = o
+// servidor avisou que não há banco (modo local, tudo neste aparelho).
 let modoServidor: boolean | null = null;
 let servidorCfg: ConfigLoja | null = null;
+// A config completa (com cupons) já chegou do servidor nesta tela?
+let completoCarregado = false;
 let cfgTimer: ReturnType<typeof setInterval> | null = null;
 let assinantes = 0;
 
@@ -189,28 +213,43 @@ function notificar() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVT));
 }
 
-// Fonte de verdade para as telas: banco quando há linha; senão localStorage/padrão.
+// Fonte de verdade para as telas: banco quando há linha; senão o aparelho/padrão.
 function snapshotCfg(): ConfigLoja {
   if (modoServidor && servidorCfg) return servidorCfg;
   return lerConfig();
 }
 
 async function refetchCfg() {
+  const interna = telaInterna();
   try {
-    const res = await fetch("/api/config", { cache: "no-store" });
+    const res = await fetch(interna ? "/api/config?completo=1" : "/api/config", {
+      cache: "no-store",
+    });
     const j = await res.json();
-    if (j.semBanco || j.error) {
+    if (j.semBanco) {
       modoServidor = false;
+      completoCarregado = false;
+    } else if (j.error || !res.ok) {
+      // Falha do servidor/banco ou sessão vencida: mantém o que a tela já tinha
+      // e NÃO libera salvar por cima (não sabemos o que está no banco).
+      completoCarregado = false;
     } else {
       modoServidor = true;
+      completoCarregado = interna && j.completo === true;
       if (j.dados) {
         servidorCfg = { ...CONFIG_PADRAO, ...j.dados };
         if (typeof window !== "undefined")
-          localStorage.setItem(KEY, JSON.stringify(servidorCfg));
+          localStorage.setItem(
+            completoCarregado ? KEY_PAINEL : KEY,
+            JSON.stringify(servidorCfg)
+          );
+      } else if (completoCarregado) {
+        // Banco ligado e ainda sem config salva: parte do padrão.
+        servidorCfg = lerChave(KEY_PAINEL) ?? CONFIG_PADRAO;
       }
     }
   } catch {
-    modoServidor = false;
+    completoCarregado = false;
   }
   notificar();
 }
@@ -222,10 +261,22 @@ export async function carregarConfig(): Promise<ConfigLoja> {
   return snapshotCfg();
 }
 
-export function salvarConfig(c: ConfigLoja) {
-  localStorage.setItem(KEY, JSON.stringify(c)); // cache imediato
-  servidorCfg = c; // otimista para o modo servidor
+// Salva a config inteira. Só o painel salva, e só depois de ter recebido a
+// config COMPLETA do servidor — assim uma tela desatualizada (ou a parte
+// pública, que vem sem cupons) nunca sobrescreve o que está no banco.
+// Retorna false quando não pôde salvar.
+export function salvarConfig(c: ConfigLoja): boolean {
+  if (typeof window === "undefined") return false;
+  const local = modoServidor === false; // sem banco: vale só neste aparelho
+  if (!local && !(telaInterna() && completoCarregado)) {
+    console.warn("Config não salva: a versão completa ainda não foi carregada do servidor.");
+    return false;
+  }
+  localStorage.setItem(KEY_PAINEL, JSON.stringify(c)); // cache imediato
+  if (local) localStorage.setItem(KEY, JSON.stringify(c)); // modo local: a loja lê daqui
+  servidorCfg = c; // otimista
   notificar();
+  if (local) return true;
   // Sobe para o Supabase — faz o config bater em qualquer aparelho.
   fetch("/api/config", {
     method: "PUT",
@@ -234,6 +285,18 @@ export function salvarConfig(c: ConfigLoja) {
   })
     .then(() => refetchCfg())
     .catch(() => {});
+  return true;
+}
+
+// Altera só alguns campos, sempre por cima da versão mais nova do servidor.
+// Use este no lugar de montar a config inteira a partir de um valor em tela.
+export async function atualizarConfig(
+  mudar: Partial<ConfigLoja> | ((atual: ConfigLoja) => Partial<ConfigLoja>)
+): Promise<boolean> {
+  if (modoServidor !== false && !completoCarregado) await refetchCfg();
+  const base = snapshotCfg();
+  const parte = typeof mudar === "function" ? mudar(base) : mudar;
+  return salvarConfig({ ...base, ...parte });
 }
 
 export function useConfig(): ConfigLoja {
