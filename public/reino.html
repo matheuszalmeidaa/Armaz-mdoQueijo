@@ -5,12 +5,12 @@
 <meta name="description" content="Queijo do reino da Serra da Canastra por R$ 50 a peça. Garanta o seu pelo WhatsApp. Lojas no Centro e no São Caetano, em Itabuna.">
 <meta property="og:title" content="Queijo do reino · R$ 50 a peça">
 <meta property="og:description" content="Direto da Serra da Canastra. Garanta o seu pelo WhatsApp. Armazém do Queijo, Itabuna.">
-<meta property="og:image" content="/produtos/canastra.png">
+<meta property="og:image" content="/produtos/reino.webp">
 <meta name="theme-color" content="#f6eedd">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,600&family=Inter:wght@300;400;500;600;700;800&display=swap">
-<link rel="preload" as="image" href="/produtos/canastra.png">
+<link rel="preload" as="image" href="/produtos/reino.webp">
 <style>
 /* Página de campanha do Armazém do Queijo — clima artesanal: creme, terracota e oliva.
    Tudo que muda (preço, produtos, lojas, links) está em DADOS, no fim.
@@ -31,7 +31,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--terra);outline-offs
 
 /* capa */
 .capa{position:relative;height:min(62svh,520px);min-height:412px;overflow:hidden;background:#241307}
-.capa>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;animation:aproxima 22s ease-in-out infinite alternate}
+.capa>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 42%;animation:aproxima 22s ease-in-out infinite alternate}
 @keyframes aproxima{to{transform:scale(1.09) translateY(-1.5%)}}
 .capa::after{content:"";position:absolute;inset:0 0 -1px;background:linear-gradient(to bottom,#2c1a0e73 0,#2c1a0e00 23%,#2c1a0e00 40%,#2c1a0ebf 74%,#2a180bf0 90%,var(--fundo) 100%)}
 .topo{position:absolute;z-index:2;left:16px;right:16px;top:calc(14px + env(safe-area-inset-top,0px));display:flex;justify-content:space-between;align-items:center}
@@ -45,7 +45,7 @@ h1{font-size:clamp(44px,13.5vw,66px);color:#fdf6ea;text-shadow:0 2px 24px #2c140
 .titulo p{font-family:"Playfair Display",Georgia,serif;font-style:italic;color:#f0e2cf;margin-top:11px;font-size:18px;max-width:28ch;letter-spacing:0;line-height:1.3}
 
 /* oferta */
-.oferta{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:18px;margin-top:10px;box-shadow:var(--sombra)}
+.oferta{position:relative;overflow:hidden;background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:18px;margin-top:10px;box-shadow:var(--sombra)}
 .linha1{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
 .preco{flex:none;display:flex;align-items:flex-start;gap:6px;color:var(--terra2);font-weight:700;letter-spacing:-.02em;line-height:.86}
 .preco small{font-family:"Playfair Display",Georgia,serif;font-size:21px;margin-top:6px;font-weight:600}
@@ -138,20 +138,26 @@ body.pop #veu{opacity:1;pointer-events:auto}body.pop #pop{transform:none;visibil
 #pop button{font:inherit;border:0;background:none;color:var(--suave);cursor:pointer}
 #fecha{position:absolute;right:6px;top:10px;width:44px;height:44px;font-size:24px!important}
 #depois{display:block;width:100%;height:46px;font-size:15px!important;font-weight:550;margin-top:4px}
+/* Natal */
+.capa::before{content:"";position:absolute;left:0;right:0;top:0;height:160px;z-index:1;pointer-events:none;background:radial-gradient(2px 2px at 18% 26%,#ffffffcc 50%,transparent 55%),radial-gradient(1.5px 1.5px at 62% 16%,#ffffffb3 50%,transparent 55%),radial-gradient(2px 2px at 82% 36%,#ffffff99 50%,transparent 55%),radial-gradient(1.5px 1.5px at 40% 46%,#ffffff8c 50%,transparent 55%),radial-gradient(2px 2px at 30% 58%,#ffffff80 50%,transparent 55%),radial-gradient(1.5px 1.5px at 72% 52%,#ffffff80 50%,transparent 55%);opacity:.8}
+.pilula .holly{width:16px;height:16px;margin:-1px 0}
+.prazo{display:inline-flex;align-items:center;gap:7px;margin-top:14px;font-size:12.5px;font-weight:650;color:#4c5a2c;background:#5e6e361f;border:1px solid #5e6e3636;border-radius:99px;padding:7px 13px}
+.prazo svg{width:16px;height:16px;flex:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <div id="aviso" role="status" aria-live="polite"><i></i><span></span></div>
 <main>
 <section class="capa">
-  <img src="/produtos/canastra.png" alt="Queijo do reino cortado, com a casca vermelha" width="1080" height="1180">
+  <img src="/produtos/reino.webp" alt="Queijo do reino de casca vermelha, cortado em estrela, com uvas e vinho" width="900" height="1000">
   <div class="topo"><span class="marca">Armazém do Queijo</span><span class="pilula">Itabuna · Bahia</span></div>
-  <div class="titulo"><span class="pilula"><i></i>Natal 2026</span><h1>Queijo do reino</h1><p>Da Serra da Canastra para a sua ceia.</p></div>
+  <div class="titulo"><span class="pilula"><svg class="holly" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.8c-2.9 0-4.9-1.9-5.8-4.8C9 7 11 7.9 12 10c1-2.1 3-3 5.8-2-.9 2.9-2.9 4.8-5.8 4.8Z" fill="#e4efce"/><circle cx="12" cy="14.2" r="1.9" fill="#ffd27a"/></svg>Natal 2026</span><h1>Queijo do reino</h1><p>Da Serra da Canastra para a sua ceia.</p></div>
 </section>
 
 <div class="in">
 <section class="oferta" id="oferta">
   <div class="linha1"><div class="preco"><small>R$</small><b id="preco">50</b><span>a peça</span></div>
     <div class="vivo"><b id="resta">Peça inteira</b><span id="quando">retire ou receba em casa</span></div></div>
+  <div class="prazo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12.8c-2.9 0-4.9-1.9-5.8-4.8C9 7 11 7.9 12 10c1-2.1 3-3 5.8-2-.9 2.9-2.9 4.8-5.8 4.8Z" fill="#4c5a2c"/><circle cx="12" cy="14.2" r="1.9" fill="#c0392b"/></svg>Encomende até 24/12 para a ceia</div>
   <div class="barra" id="barra" hidden><i id="nivel"></i></div><div id="porloja" hidden></div>
   <a class="cta" id="principal" data-zap="reino"><svg viewBox="-56 -56 112 112" aria-hidden="true"><path fill="currentColor" d="M0,-50 A50,50 0 1 1 -26,43 L-54,52 L-45,25 A50,50 0 0 1 0,-50 Z"/><path fill="#25d366" d="M-20,-26 q8,-8 14,4 q4,8 -2,14 q8,16 24,22 q8,-8 16,-2 q12,8 2,16 q-12,12 -34,-2 q-22,-14 -28,-34 q-2,-12 8,-18 Z"/></svg>Garantir o meu agora</a>
   <p class="nota">Abre o WhatsApp da loja, com a mensagem pronta.</p>
@@ -174,7 +180,7 @@ body.pop #veu{opacity:1;pointer-events:auto}body.pop #pop{transform:none;visibil
 <div id="fixo"><div><p><b>R$ <span class="pr">50</span></b>queijo do reino</p><a class="cta" data-zap="reino">Garantir o meu</a></div></div>
 <div id="veu"></div>
 <div id="pop" role="dialog" aria-modal="true" aria-labelledby="pt"><button id="fecha" aria-label="Fechar">×</button>
-<div class="linha"><img src="/produtos/canastra.png" alt="" width="96" height="96" loading="lazy"><div><h3 id="pt">Garanta o seu antes do dia 24</h3><p id="ptxt"></p></div></div>
+<div class="linha"><img src="/produtos/reino-pop.webp" alt="" width="96" height="96" loading="lazy"><div><h3 id="pt">Garanta o seu antes do dia 24</h3><p id="ptxt"></p></div></div>
 <a class="cta" data-zap="reino">Garantir meu queijo do reino</a><button id="depois">Agora não</button></div>
 
 <script>{
@@ -185,12 +191,11 @@ const DADOS = {
   estoqueInicial: 0,        // peças que chegaram (enche a barra). 0 = por estimativa
   produtoBusca: 'reino',    // casa com /api/vitrine?q=reino (ou troque por ?produto=<id>)
   mensagens: { reino: 'Oi! Quero garantir meu queijo do reino de R$ 50.' },
-  produtos: [               // foto, nome, preço, preço antigo (0 = sem)
-    ['/produtos/geleia.png',   'Goiabada e marrom glacê em lata', 25, 37],
-    ['/produtos/meiacura.png', 'Queijo Quilombo casca florida 300 g', 35, 55],
-    ['/produtos/tabua.png',    'Kit 3 queijos J.M. com café 400 g', 52, 0],
-    ['/produtos/figueira.png', 'Fondue de queijo 400 g', 54, 62],
-    ['/produtos/defumados.png','Parmesão defumado, metade', 58, 0],
+  produtos: [               // foto, nome, preço, preço antigo (0 = sem). Preços conferidos no ola.click
+    ['/produtos/tetra.webp',          'Queijo Tetra', 50, 0],
+    ['/produtos/kit-provolone.webp',  'Kit Provolone s/ Lombo Defumado', 45, 0],
+    ['/produtos/salame.webp',         'Salame Italiano redinha', 35, 0],
+    ['/produtos/geleia-pimenta.webp', 'Geleia pimenta defumada 280g', 39, 0],
   ],
   lojas: [                  // nome, endereço, horário ('' = não mostra), place_id do Google
     ['Centro', 'Rua Almirante Barroso, 179', 'Seg a sex, 9h às 18h30<br>Sáb, 9h às 12h', 'ChIJd_ntdQCrOQcRf5aI-vsYi2c'],
