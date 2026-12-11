@@ -97,7 +97,7 @@ export default function QrCodePage() {
       <div className="flex justify-center">
         <div
           id="cartaz"
-          className="flex w-full max-w-sm flex-col items-center rounded-2xl border border-outline-variant/30 bg-white px-lg py-xl text-center shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
+          className="flex w-full max-w-[24rem] flex-col items-center rounded-2xl border border-outline-variant/30 bg-white px-lg py-xl text-center shadow-[0_4px_16px_rgba(0,0,0,0.08)]"
         >
           <span className="text-caption font-semibold uppercase tracking-[0.2em] text-secondary">
             🧀 Armazém do Queijo

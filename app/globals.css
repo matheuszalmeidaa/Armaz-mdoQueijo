@@ -5,100 +5,109 @@
 
 /*
   ============================================================
-  ARMAZÉM DO QUEIJO — Design System "Rustic Artisanal Core"
-  Tokens portados 1:1 do export do Stitch (DESIGN.md).
+  ARMAZÉM DO QUEIJO — Design System "Armazém Moderno"
+  Base neutra quente + tinta + terracota. Os nomes dos tokens (Material 3)
+  foram mantidos para todas as telas herdarem o novo visual de uma vez.
   Fonte única de verdade visual para PDV, Delivery e Dashboard.
   ============================================================
 */
 @theme {
-  /* ---------- Cores ---------- */
-  --color-surface: #fcf9f8;
-  --color-surface-dim: #dcd9d9;
-  --color-surface-bright: #fcf9f8;
+  /* ---------- Superfícies (branco quente, sem rosado) ---------- */
+  --color-surface: #faf8f4;
+  --color-surface-dim: #ddd7cc;
+  --color-surface-bright: #fdfcfa;
   --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #f6f3f2;
-  --color-surface-container: #f0eded;
-  --color-surface-container-high: #eae7e7;
-  --color-surface-container-highest: #e5e2e1;
-  --color-surface-variant: #e5e2e1;
+  --color-surface-container-low: #f5f2ec;
+  --color-surface-container: #efebe3;
+  --color-surface-container-high: #e9e4da;
+  --color-surface-container-highest: #e2dcd0;
+  --color-surface-variant: #e9e4da;
 
-  --color-on-surface: #1c1b1b;
-  --color-on-surface-variant: #58413d;
-  --color-inverse-surface: #313030;
-  --color-inverse-on-surface: #f3f0ef;
+  --color-on-surface: #1f1a16;
+  --color-on-surface-variant: #6a5f55;
+  --color-inverse-surface: #2b2520;
+  --color-inverse-on-surface: #f6f2ec;
 
-  --color-outline: #8c716c;
-  --color-outline-variant: #e0bfba;
-  --color-surface-tint: #ab3425;
+  --color-outline: #9c9186;
+  --color-outline-variant: #e4ddd1;
+  --color-surface-tint: #b05a28;
 
-  --color-primary: #5d0100;
+  /* ---------- Primária: tinta (botões, títulos, seleção) ---------- */
+  --color-primary: #211a15;
   --color-on-primary: #ffffff;
-  --color-primary-container: #81140a;
-  --color-on-primary-container: #ff8c7a;
-  --color-inverse-primary: #ffb4a8;
+  /* Terracota profundo: faixas, realces e seleções suaves (/5../30) */
+  --color-primary-container: #8a3a14;
+  --color-on-primary-container: #fbe2cd;
+  --color-inverse-primary: #f0c9a8;
 
-  --color-secondary: #775a24;
+  /* ---------- Secundária: terracota da marca (links e acentos) ---------- */
+  --color-secondary: #a8521f;
   --color-on-secondary: #ffffff;
-  --color-secondary-container: #ffd795;
-  --color-on-secondary-container: #795c26;
+  --color-secondary-container: #fbe4bd;
+  --color-on-secondary-container: #6b4510;
 
-  --color-tertiary: #003120;
+  /* ---------- Terciária: verde (aberto, pago, sucesso) ---------- */
+  --color-tertiary: #1f7a4d;
   --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #004a32;
-  --color-on-tertiary-container: #52bf92;
+  --color-tertiary-container: #bfe6d0;
+  --color-on-tertiary-container: #0f4a2c;
 
-  --color-error: #ba1a1a;
+  --color-error: #c2362b;
   --color-on-error: #ffffff;
-  --color-error-container: #ffdad6;
-  --color-on-error-container: #93000a;
+  --color-error-container: #fde5e1;
+  --color-on-error-container: #8f1d14;
 
-  --color-primary-fixed: #ffdad4;
-  --color-primary-fixed-dim: #ffb4a8;
-  --color-on-primary-fixed: #410100;
-  --color-on-primary-fixed-variant: #8a1b10;
+  --color-primary-fixed: #f7e5d4;
+  --color-primary-fixed-dim: #ecc9a9;
+  --color-on-primary-fixed: #3d1d0b;
+  --color-on-primary-fixed-variant: #7a3413;
 
-  --color-secondary-fixed: #ffdeaa;
-  --color-secondary-fixed-dim: #e7c180;
-  --color-on-secondary-fixed: #271900;
-  --color-on-secondary-fixed-variant: #5c420d;
+  --color-secondary-fixed: #fde2bb;
+  --color-secondary-fixed-dim: #eec489;
+  --color-on-secondary-fixed: #3a2408;
+  --color-on-secondary-fixed-variant: #6b4510;
 
-  --color-tertiary-fixed: #8bf7c6;
-  --color-tertiary-fixed-dim: #6edbab;
-  --color-on-tertiary-fixed: #002114;
-  --color-on-tertiary-fixed-variant: #005138;
+  --color-tertiary-fixed: #bfe6d0;
+  --color-tertiary-fixed-dim: #94d0af;
+  --color-on-tertiary-fixed: #06301b;
+  --color-on-tertiary-fixed-variant: #145c38;
 
-  --color-background: #fcf9f8;
-  --color-on-background: #1c1b1b;
+  --color-background: #faf8f4;
+  --color-on-background: #1f1a16;
 
   /* Extras da marca */
-  --color-cream-surface: #fffcf7;
-  --color-search-track: #eeeeee;
-  --color-danger-red: #dd7774;
-  --color-warning-amber: #dc8f38;
+  --color-cream-surface: #fffdf9;
+  --color-search-track: #f0ece5;
+  --color-danger-red: #c9463c;
+  --color-warning-amber: #d98a2b;
 
-  /* ---------- Tipografia (Be Vietnam Pro para todos os papéis) ---------- */
-  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Be Vietnam Pro", sans-serif;
-  --font-headline-lg: "Be Vietnam Pro", sans-serif;
-  --font-headline-md: "Be Vietnam Pro", sans-serif;
-  --font-body-lg: "Be Vietnam Pro", sans-serif;
-  --font-body-md: "Be Vietnam Pro", sans-serif;
-  --font-label-md: "Be Vietnam Pro", sans-serif;
-  --font-label-sm: "Be Vietnam Pro", sans-serif;
-  --font-caption: "Be Vietnam Pro", sans-serif;
+  /* ---------- Tipografia: Inter na interface, Playfair na marca ---------- */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-headline-lg: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-headline-md: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body-lg: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-body-md: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-label-md: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-label-sm: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-caption: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* font-marca: títulos de marca na loja do cliente (mesma da /bio e /reino) */
+  --font-marca: "Playfair Display", Georgia, "Times New Roman", serif;
 
-  /* ---------- Escala tipográfica ---------- */
+  /* ---------- Escala tipográfica (títulos mais firmes e apertados) ---------- */
   --text-display: 40px;
-  --text-display--line-height: 48px;
-  --text-display--letter-spacing: -0.02em;
-  --text-display--font-weight: 700;
+  --text-display--line-height: 44px;
+  --text-display--letter-spacing: -0.035em;
+  --text-display--font-weight: 650;
 
   --text-headline-lg: 28px;
   --text-headline-lg--line-height: 34px;
-  --text-headline-lg--font-weight: 700;
+  --text-headline-lg--letter-spacing: -0.03em;
+  --text-headline-lg--font-weight: 650;
 
   --text-headline-md: 22px;
   --text-headline-md--line-height: 28px;
+  --text-headline-md--letter-spacing: -0.022em;
   --text-headline-md--font-weight: 600;
 
   --text-body-lg: 16px;
@@ -111,22 +120,39 @@
 
   --text-label-md: 14px;
   --text-label-md--line-height: 18px;
-  --text-label-md--letter-spacing: 0.01em;
+  --text-label-md--letter-spacing: -0.005em;
   --text-label-md--font-weight: 600;
 
   --text-label-sm: 12px;
   --text-label-sm--line-height: 16px;
   --text-label-sm--font-weight: 500;
 
-  --text-caption: 10px;
+  --text-caption: 11px;
   --text-caption--line-height: 14px;
-  --text-caption--font-weight: 400;
+  --text-caption--font-weight: 500;
 
-  /* ---------- Raio (valores do export Stitch) ---------- */
-  --radius-DEFAULT: 0.25rem;
-  --radius-lg: 0.5rem;
-  --radius-xl: 0.75rem;
+  /* ---------- Raio (cantos mais macios) ---------- */
+  --radius-DEFAULT: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
   --radius-full: 9999px;
+
+  /* ---------- Sombras (suaves, em camadas, tom quente) ---------- */
+  --shadow-xs: 0 1px 2px rgb(33 26 21 / 0.05);
+  --shadow-sm: 0 1px 2px rgb(33 26 21 / 0.05), 0 2px 8px -4px rgb(33 26 21 / 0.08);
+  --shadow-md: 0 2px 4px -1px rgb(33 26 21 / 0.06), 0 8px 20px -10px rgb(33 26 21 / 0.14);
+  --shadow-lg: 0 2px 6px -2px rgb(33 26 21 / 0.07), 0 14px 32px -14px rgb(33 26 21 / 0.2);
+  --shadow-xl: 0 4px 10px -4px rgb(33 26 21 / 0.08), 0 24px 48px -18px rgb(33 26 21 / 0.26);
+  --shadow-2xl: 0 30px 70px -22px rgb(33 26 21 / 0.36);
+  --shadow-card: 0 1px 2px rgb(33 26 21 / 0.04), 0 10px 26px -16px rgb(33 26 21 / 0.16);
+
+  /* ---------- Movimento ---------- */
+  --ease-mola: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --animate-surgir: surgir 0.3s ease both;
 
   /* ---------- Espaçamento (ritmo de 4px) ---------- */
   --spacing-xs: 4px;
@@ -138,16 +164,95 @@
   --spacing-container-margin: 16px;
 }
 
-body {
-  background: var(--color-background);
-  color: var(--color-on-surface);
-  font-family: var(--font-sans);
-  -webkit-tap-highlight-color: transparent;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
 }
 
-/* Material Symbols — usados como ícones em todo o app */
-.material-symbols-outlined {
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    color-scheme: light;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-on-surface);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  /* Barras de rolagem discretas (painel no computador) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-on-surface) 16%, transparent) transparent;
+  }
+  /* Foco visível, no tom da marca */
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-secondary) 65%, transparent);
+    outline-offset: 2px;
+  }
+  /* Resposta ao toque em qualquer botão (micro-interação) */
+  button,
+  a,
+  summary,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate, filter;
+    transition-duration: 0.18s;
+    transition-timing-function: var(--ease-mola);
+  }
+  button:not(:disabled):active {
+    scale: 0.97;
+  }
+  input,
+  select,
+  textarea {
+    transition: border-color 0.18s, box-shadow 0.18s, background-color 0.18s;
+  }
+
+  /* Ícones: Material Symbols no traço arredondado. A classe continua sendo
+     .material-symbols-outlined (usada em todo o app); só a fonte mudou. Fica na
+     camada base para os tamanhos das telas (text-[18px] etc.) valerem. */
+  .material-symbols-outlined {
+    font-family: "Material Symbols Rounded";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+    user-select: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Números alinhados (preços, tabelas, totais) */
+@utility num {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Glassmorphism das barras de navegação (padrão do DESIGN.md) */
@@ -181,7 +286,7 @@ body {
     padding: 4mm;
     color: #000;
     background: #fff;
-    font-family: "Be Vietnam Pro", monospace;
+    font-family: "Inter", monospace;
   }
   .no-print {
     display: none !important;

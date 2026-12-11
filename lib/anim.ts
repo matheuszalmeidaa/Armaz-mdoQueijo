@@ -27,7 +27,7 @@ export function flyToCart(fromEl: HTMLElement | null, imgSrc?: string) {
     "pointer-events:none",
     "overflow:hidden",
     "box-shadow:0 8px 20px rgba(0,0,0,.28)",
-    "background:#6b2d2d",
+    "background:#211a15",
     "display:flex",
     "align-items:center",
     "justify-content:center",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConfig, salvarConfig, lojaAbertaAgora } from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
+import { usePedidosLive } from "@/lib/pedidos-store";
 
 const NAV = [
   { href: "/admin", icon: "dashboard", label: "Dashboard" },
@@ -18,6 +19,14 @@ const NAV = [
   { href: "/admin/configuracoes", icon: "settings", label: "Configurações" },
 ];
 
+// Mesmo menu, agrupado por assunto (sidebar do computador).
+const GRUPOS = [
+  { titulo: "Operação", de: 0, ate: 3 },
+  { titulo: "Catálogo", de: 3, ate: 6 },
+  { titulo: "Clientes e números", de: 6, ate: 8 },
+  { titulo: "Loja", de: 8, ate: 10 },
+];
+
 export default function AdminLayout({
   children,
 }: {
@@ -27,6 +36,8 @@ export default function AdminLayout({
   const cfg = useConfig();
   // Mesmo status que o cliente vê (home/loja): horário + toggle mestre.
   const status = lojaAbertaAgora(cfg);
+  // Pedidos aguardando — vira o contador ao lado de "Recebimento".
+  const novos = usePedidosLive().filter((p) => p.status === "Novo").length;
   // Clicar liga/desliga o "aceitar pedidos" (mestre) e salva — reflete em todo
   // o app na hora.
   const alternarLoja = async () => {
@@ -52,96 +63,136 @@ export default function AdminLayout({
   return (
     <div className="flex h-dvh overflow-hidden bg-surface-container-low">
       {/* Sidebar (desktop) */}
-      <aside className="hidden w-64 flex-shrink-0 flex-col border-r border-outline-variant/30 bg-surface lg:flex">
-        <div className="flex items-center gap-sm px-lg py-lg">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
-            <span className="material-symbols-outlined">restaurant</span>
+      <aside className="hidden w-[17rem] flex-shrink-0 flex-col border-r border-outline-variant/70 bg-surface lg:flex">
+        <div className="flex items-center gap-3 px-5 pb-4 pt-5">
+          <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-primary-container font-marca text-[22px] font-bold leading-none text-on-primary shadow-sm">
+            A
           </div>
-          <span className="font-display text-headline-md text-primary">
-            Armazém
-          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate font-marca text-[17px] font-bold text-on-surface">
+              Armazém do Queijo
+            </p>
+            <p className="text-caption text-on-surface-variant">
+              Painel de gestão
+            </p>
+          </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-md">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-sm rounded-lg px-md py-2.5 text-label-md transition-colors ${
-                ativo(item.href)
-                  ? "bg-primary text-on-primary"
-                  : "text-on-surface hover:bg-surface-container"
-              }`}
-            >
-              <span className="material-symbols-outlined">{item.icon}</span>
-              {item.label}
-            </Link>
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+          {GRUPOS.map((g) => (
+            <div key={g.titulo}>
+              <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant/70">
+                {g.titulo}
+              </p>
+              <div className="space-y-0.5">
+                {NAV.slice(g.de, g.ate).map((item) => {
+                  const on = ativo(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={on ? "page" : undefined}
+                      className={`group flex items-center gap-3 rounded-lg px-3 py-2 text-label-md transition-colors ${
+                        on
+                          ? "bg-primary-container/10 font-semibold text-on-surface"
+                          : "font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                      }`}
+                    >
+                      <span
+                        className={`material-symbols-outlined text-[20px] ${
+                          on
+                            ? "text-secondary"
+                            : "text-on-surface-variant group-hover:text-on-surface"
+                        }`}
+                      >
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                      {item.href === "/admin/recebimento" && novos > 0 && (
+                        <span className="num ml-auto rounded-full bg-primary-container px-1.5 py-0.5 text-[11px] font-semibold leading-none text-on-primary">
+                          {novos}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           ))}
         </nav>
 
-        <Link
-          href="/"
-          className="m-md flex items-center gap-sm rounded-lg bg-surface-container px-md py-3 text-label-md text-on-surface-variant hover:bg-surface-container-high"
-        >
-          <span className="material-symbols-outlined">logout</span>
-          Voltar ao início
-        </Link>
+        <div className="border-t border-outline-variant/70 p-3">
+          <Link
+            href="/"
+            className="flex items-center gap-3 rounded-lg px-3 py-2 text-label-md font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-on-surface"
+          >
+            <span className="material-symbols-outlined text-[20px]">logout</span>
+            Voltar ao início
+          </Link>
+        </div>
       </aside>
 
       {/* Área principal */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="sticky top-0 z-40 flex items-center gap-md border-b border-outline-variant/30 bg-surface px-md py-sm lg:px-lg">
-          <div className="flex flex-grow items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2 lg:max-w-[28rem]">
-            <span className="material-symbols-outlined text-on-surface-variant">
+        <header className="glass-nav sticky top-0 z-40 flex items-center gap-sm border-b border-outline-variant/70 bg-surface/85 px-md py-2.5 lg:px-lg">
+          <label className="flex flex-grow items-center gap-2 rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 shadow-xs transition-colors focus-within:border-outline lg:max-w-[26rem]">
+            <span className="material-symbols-outlined text-[20px] text-on-surface-variant">
               search
             </span>
             <input
               placeholder="Buscar pedidos, clientes ou produtos..."
               className="w-full bg-transparent text-body-md outline-none placeholder:text-on-surface-variant/60"
             />
-          </div>
-          <button
-            onClick={alternarLoja}
-            title={
-              status.aberta
-                ? "Aceitando pedidos — clique para pausar"
-                : (status.motivo ?? "Fechada — clique para reabrir")
-            }
-            className={`flex items-center gap-1 rounded-lg px-3 py-2 text-label-md ${
-              status.aberta
-                ? "bg-tertiary-container/40 text-tertiary"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${
-                status.aberta ? "bg-tertiary" : "bg-error"
-              }`}
-            />
-            {status.aberta ? "Loja Aberta" : "Loja Fechada"}
-          </button>
-          <form action="/api/sair" method="post">
+          </label>
+          <div className="ml-auto flex flex-shrink-0 items-center gap-1.5">
             <button
-              type="submit"
-              title="Sair"
-              className="flex items-center gap-1 rounded-lg px-3 py-2 text-label-md text-on-surface-variant hover:bg-surface-container"
+              onClick={alternarLoja}
+              title={
+                status.aberta
+                  ? "Aceitando pedidos — clique para pausar"
+                  : (status.motivo ?? "Fechada — clique para reabrir")
+              }
+              className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-label-md ${
+                status.aberta
+                  ? "border-tertiary/20 bg-tertiary-container/40 text-tertiary"
+                  : "border-error/15 bg-error-container text-on-error-container"
+              }`}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                logout
+              <span className="relative flex h-2 w-2">
+                {status.aberta && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-60" />
+                )}
+                <span
+                  className={`relative h-2 w-2 rounded-full ${
+                    status.aberta ? "bg-tertiary" : "bg-error"
+                  }`}
+                />
               </span>
-              <span className="hidden sm:inline">Sair</span>
+              {status.aberta ? "Loja Aberta" : "Loja Fechada"}
             </button>
-          </form>
+            <form action="/api/sair" method="post">
+              <button
+                type="submit"
+                title="Sair"
+                className="flex items-center gap-1.5 rounded-full px-3 py-2 text-label-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+              >
+                <span className="material-symbols-outlined text-[20px]">
+                  logout
+                </span>
+                <span className="hidden sm:inline">Sair</span>
+              </button>
+            </form>
+          </div>
         </header>
 
         {/* Nav mobile (scroll horizontal) */}
-        <nav className="no-scrollbar flex gap-sm overflow-x-auto border-b border-outline-variant/20 bg-surface px-md py-2 lg:hidden">
+        <nav className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-outline-variant/60 bg-surface px-md py-2 lg:hidden">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-label-sm ${
+              className={`flex flex-shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-label-sm ${
                 ativo(item.href)
                   ? "bg-primary text-on-primary"
                   : "bg-surface-container text-on-surface"
@@ -151,6 +202,11 @@ export default function AdminLayout({
                 {item.icon}
               </span>
               {item.label}
+              {item.href === "/admin/recebimento" && novos > 0 && (
+                <span className="num rounded-full bg-primary-container px-1.5 text-[11px] font-semibold text-on-primary">
+                  {novos}
+                </span>
+              )}
             </Link>
           ))}
         </nav>

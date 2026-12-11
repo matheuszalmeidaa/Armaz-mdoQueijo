@@ -14,7 +14,7 @@ export const BADGE_CLS: Record<Badge["tipo"], string> = {
   esgotado: "bg-error-container text-on-error-container",
   poucos: "bg-warning-amber text-on-secondary-fixed",
   novidade: "bg-tertiary text-on-tertiary",
-  promo: "bg-primary text-on-primary",
+  promo: "bg-primary-container text-on-primary",
 };
 
 function saldoTotal(produtoId: string): number | null {

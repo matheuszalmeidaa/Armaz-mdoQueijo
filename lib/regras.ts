@@ -24,10 +24,27 @@ export const ZONAS: Zona[] = [
 ];
 
 // Lojas para retirada no balcão
-export type LojaRetirada = { id: string; nome: string; endereco: string };
+export type LojaRetirada = {
+  id: string;
+  nome: string;
+  endereco: string;
+  maps?: string; // link "Como chegar" (Google Maps)
+};
+// Endereços reais das duas unidades em Itabuna-BA (os ids não mudam para não
+// quebrar pedidos/checkout já salvos).
 export const LOJAS_RETIRADA: LojaRetirada[] = [
-  { id: "centro", nome: "Loja Centro", endereco: "Rua das Amendoeiras, 124 — Centro" },
-  { id: "bairro", nome: "Loja Bairro", endereco: "Av. da Roça, 890 — Jardim das Flores" },
+  {
+    id: "centro",
+    nome: "Loja Centro",
+    endereco: "Rua Almirante Barroso, 179 — Centro",
+    maps: "https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20Centro%20Itabuna&query_place_id=ChIJd_ntdQCrOQcRf5aI-vsYi2c",
+  },
+  {
+    id: "bairro",
+    nome: "Loja São Caetano",
+    endereco: "Rua Floresta, 16 — São Caetano",
+    maps: "https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20S%C3%A3o%20Caetano%20Itabuna&query_place_id=ChIJvVj9AB-rOQcRbgbTklxt8fg",
+  },
 ];
 
 // Cupons de desconto
