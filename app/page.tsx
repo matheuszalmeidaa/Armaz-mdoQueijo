@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
+import { useConfig, useStatusLoja } from "@/lib/config-store";
 
 export default function Home() {
   const cfg = useConfig();
-  const status = lojaAbertaAgora(cfg);
+  // null = ainda não sei: o selo só aparece quando o aparelho souber a hora e a
+  // configuração (antes vinha gravado na página, do momento da publicação).
+  const status = useStatusLoja();
 
   const zap = cfg.whatsapp.replace(/\D/g, "");
   const ig = cfg.redes.instagram.trim();
@@ -43,17 +45,21 @@ export default function Home() {
           Queijos artesanais e iguarias selecionadas
         </p>
 
+        {/* Enquanto não se sabe, o selo ocupa o lugar sem aparecer (a tela não pula). */}
         <span
+          aria-hidden={status === null}
           className={`mt-md flex items-center gap-1.5 rounded-full px-3 py-1 text-label-md font-semibold ${
-            status.aberta
-              ? "bg-tertiary text-on-tertiary"
-              : "bg-on-primary/15 text-cream-surface"
+            status === null
+              ? "invisible"
+              : status.aberta
+                ? "bg-tertiary text-on-tertiary"
+                : "bg-on-primary/15 text-cream-surface"
           }`}
         >
           <span
-            className={`h-2 w-2 rounded-full ${status.aberta ? "bg-cream-surface" : "bg-warning-amber"}`}
+            className={`h-2 w-2 rounded-full ${status?.aberta ? "bg-cream-surface" : "bg-warning-amber"}`}
           />
-          {status.aberta ? "Aberto agora" : "Fechado no momento"}
+          {status === null ? "\u00a0" : status.aberta ? "Aberto agora" : "Fechado no momento"}
         </span>
 
         {/* Links */}

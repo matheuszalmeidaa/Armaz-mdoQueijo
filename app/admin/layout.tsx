@@ -6,10 +6,10 @@ import { useState } from "react";
 import {
   useConfig,
   atualizarConfig,
-  lojaAbertaAgora,
   modoDaLoja,
   fimDoDia,
   type ModoLoja,
+  useStatusLoja,
 } from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
 import { usePedidosLive } from "@/lib/pedidos-store";
@@ -43,7 +43,9 @@ export default function AdminLayout({
   const pathname = usePathname();
   const cfg = useConfig();
   // Mesmo status que o cliente vê (home/loja): horário + toggle mestre.
-  const status = lojaAbertaAgora(cfg);
+  // null = ainda carregando (o selo fica neutro em vez de mostrar a situação
+  // do momento da publicação).
+  const status = useStatusLoja();
   // Pedidos aguardando — vira o contador ao lado de "Recebimento".
   const novos = usePedidosLive().filter((p) => p.status === "Novo").length;
   // Abre/fecha da loja, na mão: seguir o horário, abrir agora (horário
@@ -190,24 +192,32 @@ export default function AdminLayout({
                 onClick={() => setMenuLoja((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={menuLoja}
-                title={status.aberta ? "Loja aberta" : (status.motivo ?? "Loja fechada")}
+                title={
+                  status === null
+                    ? "Conferindo a situação da loja"
+                    : status.aberta
+                      ? "Loja aberta"
+                      : (status.motivo ?? "Loja fechada")
+                }
                 className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-label-md ${
-                  status.aberta
-                    ? "border-tertiary/20 bg-tertiary-container/40 text-tertiary"
-                    : "border-error/15 bg-error-container text-on-error-container"
+                  status === null
+                    ? "border-outline-variant bg-surface-container text-on-surface-variant"
+                    : status.aberta
+                      ? "border-tertiary/20 bg-tertiary-container/40 text-tertiary"
+                      : "border-error/15 bg-error-container text-on-error-container"
                 }`}
               >
                 <span className="relative flex h-2 w-2">
-                  {status.aberta && (
+                  {status?.aberta && (
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-60" />
                   )}
                   <span
                     className={`relative h-2 w-2 rounded-full ${
-                      status.aberta ? "bg-tertiary" : "bg-error"
+                      status === null ? "bg-outline" : status.aberta ? "bg-tertiary" : "bg-error"
                     }`}
                   />
                 </span>
-                {status.aberta ? "Loja Aberta" : "Loja Fechada"}
+                {status === null ? "Loja" : status.aberta ? "Loja Aberta" : "Loja Fechada"}
                 {modo !== "auto" && (
                   <span className="hidden text-[11px] font-normal opacity-80 sm:inline">
                     · por você

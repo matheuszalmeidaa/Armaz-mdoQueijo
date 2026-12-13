@@ -11,12 +11,7 @@ import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
 import { flyToCart } from "@/lib/anim";
 import { MenuLoja } from "@/components/MenuLoja";
-import {
-  useConfig,
-  lojaAbertaAgora,
-  proximaAbertura,
-  avisoLojaFechada,
-} from "@/lib/config-store";
+import { useConfig, proximaAbertura, avisoLojaFechada, useStatusLoja } from "@/lib/config-store";
 import { linksRedes } from "@/lib/redes";
 import { RodapeLoja } from "@/components/RodapeLoja";
 import { useProdutoCfg } from "@/lib/produto-config-store";
@@ -49,8 +44,11 @@ export default function LojaHome() {
     cat === "Todos"
       ? "Todos"
       : CATS.find((c) => semAcento(c) === semAcento(cat)) ?? cat;
-  const status = lojaAbertaAgora(cfg);
-  const abre = status.aberta ? null : proximaAbertura(cfg);
+  // null = ainda não sei (página recém-aberta): nada de aviso de "fechada" até
+  // o aparelho ter o relógio e a configuração de agora.
+  const status = useStatusLoja();
+  const fechada = status !== null && !status.aberta;
+  const abre = fechada ? proximaAbertura(cfg) : null;
   const [avisoVisto, setAvisoVisto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -161,7 +159,7 @@ export default function LojaHome() {
         </div>
       </header>
 
-      {!status.aberta && (
+      {fechada && (
         <div className="flex items-center justify-center gap-2 border-b border-secondary-container bg-secondary-container/50 px-md py-2 text-center text-label-md font-medium text-on-secondary-container">
           <span className="material-symbols-outlined text-[18px]">schedule</span>
           <span>
@@ -427,7 +425,7 @@ export default function LojaHome() {
       )}
 
       {/* Aviso de loja fechada — X fecha e deixa navegar o catálogo */}
-      {!status.aberta && !avisoVisto && (
+      {fechada && !avisoVisto && (
         <div
           className="animate-surgir fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-md backdrop-blur-[2px] sm:items-center"
           onClick={() => setAvisoVisto(true)}
@@ -454,7 +452,7 @@ export default function LojaHome() {
             <p className="mt-1.5 text-body-md text-on-surface-variant">
               {cfg.agendamentoAtivo
                 ? avisoLojaFechada(cfg)
-                : `${status.motivo ?? ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
+                : `${status?.motivo ?? ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
             </p>
 
             {linksRedes(cfg.redes, cfg.whatsapp).length > 0 && (

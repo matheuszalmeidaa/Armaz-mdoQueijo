@@ -278,6 +278,8 @@ let modoServidor: boolean | null = null;
 let servidorCfg: ConfigLoja | null = null;
 // A config completa (com cupons) já chegou do servidor nesta tela?
 let completoCarregado = false;
+// A primeira consulta da configuração já terminou (com resposta ou com falha)?
+let cfgRespondeu = false;
 let cfgTimer: ReturnType<typeof setInterval> | null = null;
 let assinantes = 0;
 
@@ -323,6 +325,7 @@ async function refetchCfg() {
   } catch {
     completoCarregado = false;
   }
+  cfgRespondeu = true;
   notificar();
 }
 
@@ -396,4 +399,38 @@ export function useConfig(): ConfigLoja {
     };
   }, []);
   return cfg;
+}
+
+// Quanto esperar pela configuração antes de mostrar a situação com o que há.
+const ESPERA_SITUACAO_MS = 5000;
+
+/**
+ * Situação da loja (aberta/fechada) para MOSTRAR na tela.
+ *
+ * Devolve null enquanto ainda não dá para saber: a página foi montada no
+ * servidor — às vezes só uma vez, na publicação — sem o relógio de agora nem a
+ * configuração atual. Antes desta regra, o aviso "Estamos fechados" ficava
+ * gravado no HTML e aparecia por um instante para todo visitante, mesmo com a
+ * loja aberta, até a página "acordar" no aparelho.
+ *
+ * Quem decide algo na hora (carrinho, revisão do pedido) continua usando
+ * lojaAbertaAgora(cfg) direto.
+ */
+export function useStatusLoja(): ReturnType<typeof lojaAbertaAgora> | null {
+  const cfg = useConfig();
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    const conferir = () => {
+      if (cfgRespondeu) setPronto(true);
+    };
+    conferir();
+    window.addEventListener(EVT, conferir);
+    // Configuração demorando demais: mostra a situação com o que este aparelho tem.
+    const limite = setTimeout(() => setPronto(true), ESPERA_SITUACAO_MS);
+    return () => {
+      window.removeEventListener(EVT, conferir);
+      clearTimeout(limite);
+    };
+  }, []);
+  return pronto ? lojaAbertaAgora(cfg) : null;
 }
