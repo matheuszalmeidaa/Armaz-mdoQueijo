@@ -374,18 +374,27 @@ export async function atualizarConfig(
   return salvarConfig({ ...base, ...parte });
 }
 
+// A página chega do servidor desenhada com a configuração padrão. O primeiro
+// desenho no aparelho precisa ser igual; a configuração guardada no aparelho
+// (e depois a do servidor) entra logo após montar. Sem isso, quem já tinha
+// visitado a loja tinha a página inteira redesenhada do zero a cada visita.
+// Depois da primeira montagem, as trocas de tela já começam com a versão certa.
+let primeiraMontagemFeita = false;
+
 export function useConfig(): ConfigLoja {
-  const [cfg, setCfg] = useState<ConfigLoja>(() => snapshotCfg());
+  const [cfg, setCfg] = useState<ConfigLoja>(() =>
+    primeiraMontagemFeita ? snapshotCfg() : CONFIG_PADRAO
+  );
   useEffect(() => {
+    primeiraMontagemFeita = true;
     const recomputar = () => setCfg(snapshotCfg());
     // Assina o polling compartilhado (uma só chamada mesmo com vários useConfig).
     assinantes += 1;
     if (!cfgTimer) {
       refetchCfg();
       cfgTimer = setInterval(refetchCfg, 15000);
-    } else {
-      recomputar();
     }
+    recomputar();
     window.addEventListener(EVT, recomputar);
     window.addEventListener("storage", recomputar);
     return () => {
