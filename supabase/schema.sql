@@ -2,6 +2,8 @@
 -- ARMAZÉM DO QUEIJO — Espinha (fonte única da verdade)
 -- Postgres / Supabase
 --
+-- Pode rodar de novo: o que já existe é mantido como está (nada é apagado).
+--
 -- Princípios:
 --  * Tudo é carimbado por loja (multi-loja desde o dia 1).
 --  * Estoque = saldo por produto POR LOJA, rastreado por lotes com validade.
@@ -25,7 +27,7 @@
 create extension if not exists "pgcrypto";
 
 -- ---------- Lojas ----------
-create table lojas (
+create table if not exists lojas (
   id           uuid primary key default gen_random_uuid(),
   nome         text not null,
   aberta       boolean not null default true,   -- aberta AGORA (operacional)
@@ -39,9 +41,12 @@ create table lojas (
 --   'unidade' -> preço fixo por item (usa preco_venda)
 --   'peso'    -> preço por kg; cliente escolhe um preset (pesos_sugeridos)
 --                e o sistema calcula. Desconto por volume vem de faixas_preco.
-create type tipo_preco as enum ('unidade', 'peso');
+do $$ begin
+  create type tipo_preco as enum ('unidade', 'peso');
+exception when duplicate_object then null;
+end $$;
 
-create table produtos (
+create table if not exists produtos (
   id             uuid primary key default gen_random_uuid(),
   nome           text not null,
   descricao      text,
@@ -62,7 +67,7 @@ create table produtos (
 
 -- ---------- Variantes de produto (kit, tamanho, sabor) ----------
 -- Filho puro do produto: apaga junto (cascade). Preço só vale p/ 'unidade'.
-create table variantes (
+create table if not exists variantes (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete cascade,
   nome         text not null,
@@ -72,23 +77,23 @@ create table variantes (
   ativo        boolean not null default true,
   criado_em    timestamptz not null default now()
 );
-create index idx_variantes_produto on variantes (produto_id);
+create index if not exists idx_variantes_produto on variantes (produto_id);
 
 -- ---------- Faixas de preço por volume (desconto que sobe o ticket) ----------
 -- Poucas faixas por produto. Ex.: 200g→410/kg, 500g→385/kg, 1000g→360/kg.
 -- Filho puro do produto (cascade).
-create table faixas_preco (
+create table if not exists faixas_preco (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete cascade,
   peso_min_g   integer not null,             -- vale a partir deste peso
   preco_por_kg numeric(10,2) not null,
   unique (produto_id, peso_min_g)
 );
-create index idx_faixas_produto on faixas_preco (produto_id, peso_min_g);
+create index if not exists idx_faixas_produto on faixas_preco (produto_id, peso_min_g);
 
 -- ---------- Lotes de estoque (por produto, por loja, com validade) ----------
 -- Guarda histórico de estoque -> RESTRICT (não some por acidente).
-create table lotes (
+create table if not exists lotes (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete restrict,
   loja_id      uuid not null references lojas(id) on delete restrict,
@@ -97,13 +102,16 @@ create table lotes (
   validade     date,                              -- alerta de vencimento
   criado_em    timestamptz not null default now()
 );
-create index idx_lotes_produto_loja on lotes (produto_id, loja_id);
-create index idx_lotes_validade on lotes (validade);
+create index if not exists idx_lotes_produto_loja on lotes (produto_id, loja_id);
+create index if not exists idx_lotes_validade on lotes (validade);
 
 -- ---------- Movimentações (todo entra/sai do estoque) ----------
-create type tipo_movimentacao as enum ('entrada', 'venda', 'perda', 'ajuste', 'transferencia');
+do $$ begin
+  create type tipo_movimentacao as enum ('entrada', 'venda', 'perda', 'ajuste', 'transferencia');
+exception when duplicate_object then null;
+end $$;
 
-create table movimentacoes (
+create table if not exists movimentacoes (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete restrict,
   loja_id      uuid not null references lojas(id) on delete restrict,
@@ -114,11 +122,11 @@ create table movimentacoes (
   venda_id     uuid,                     -- preenchido quando tipo = 'venda'
   criado_em    timestamptz not null default now()
 );
-create index idx_mov_produto_data on movimentacoes (produto_id, criado_em);
-create index idx_mov_loja_tipo on movimentacoes (loja_id, tipo);
+create index if not exists idx_mov_produto_data on movimentacoes (produto_id, criado_em);
+create index if not exists idx_mov_loja_tipo on movimentacoes (loja_id, tipo);
 
 -- ---------- Clientes ----------
-create table clientes (
+create table if not exists clientes (
   id           uuid primary key default gen_random_uuid(),
   nome         text not null,
   telefone     text,
@@ -127,16 +135,25 @@ create table clientes (
   arquivado_em timestamptz,
   criado_em    timestamptz not null default now()
 );
-create index idx_clientes_telefone on clientes (telefone);
+create index if not exists idx_clientes_telefone on clientes (telefone);
 
 -- ---------- Vendas ----------
-create type canal_venda as enum ('pdv', 'delivery');
-create type forma_pagamento as enum ('dinheiro', 'pix', 'debito', 'credito', 'outro');
-create type status_venda as enum (
-  'aberta', 'paga', 'em_preparo', 'em_rota', 'concluida', 'cancelada'
-);
+do $$ begin
+  create type canal_venda as enum ('pdv', 'delivery');
+exception when duplicate_object then null;
+end $$;
+do $$ begin
+  create type forma_pagamento as enum ('dinheiro', 'pix', 'debito', 'credito', 'outro');
+exception when duplicate_object then null;
+end $$;
+do $$ begin
+  create type status_venda as enum (
+    'aberta', 'paga', 'em_preparo', 'em_rota', 'concluida', 'cancelada'
+  );
+exception when duplicate_object then null;
+end $$;
 
-create table vendas (
+create table if not exists vendas (
   id           uuid primary key default gen_random_uuid(),
   loja_id      uuid not null references lojas(id) on delete restrict,
   cliente_id   uuid references clientes(id) on delete restrict,
@@ -150,10 +167,10 @@ create table vendas (
   id_local     text unique,
   criado_em    timestamptz not null default now()
 );
-create index idx_vendas_loja_data on vendas (loja_id, criado_em);
-create index idx_vendas_canal on vendas (canal);
+create index if not exists idx_vendas_loja_data on vendas (loja_id, criado_em);
+create index if not exists idx_vendas_canal on vendas (canal);
 
-create table itens_venda (
+create table if not exists itens_venda (
   id             uuid primary key default gen_random_uuid(),
   venda_id       uuid not null references vendas(id) on delete cascade,
   produto_id     uuid not null references produtos(id) on delete restrict,
@@ -165,14 +182,14 @@ create table itens_venda (
   preco_unit     numeric(10,2) not null,    -- preço/un OU preço/kg congelado na venda
   subtotal       numeric(10,2) not null
 );
-create index idx_itens_venda on itens_venda (venda_id);
-create index idx_itens_produto on itens_venda (produto_id);
+create index if not exists idx_itens_venda on itens_venda (venda_id);
+create index if not exists idx_itens_produto on itens_venda (produto_id);
 
 -- ---------- Configurações da loja (regras editáveis) ----------
 -- Uma linha por loja. Espelha o `lib/config-store.ts` do app; arrays/objetos
 -- (cupons, horários, exceções, redes) ficam em jsonb. Config é filho puro da
 -- loja (cascade).
-create table configuracoes_loja (
+create table if not exists configuracoes_loja (
   loja_id            uuid primary key references lojas(id) on delete cascade,
   taxa_entrega       numeric(10,2) not null default 15,
   desconto_pix       numeric(4,3) not null default 0.05,   -- fração 0..1
@@ -204,7 +221,7 @@ create table configuracoes_loja (
 -- RLS LIGADO e SEM policies anon: leitura/escrita só pelas rotas de servidor
 -- (service_role). A tabela normalizada configuracoes_loja acima fica para a fase
 -- de Auth/multi-loja.
-create table config_app (
+create table if not exists config_app (
   id            text primary key default 'principal',
   dados         jsonb not null default '{}'::jsonb,
   atualizado_em timestamptz not null default now()
@@ -215,7 +232,7 @@ alter table config_app enable row level security;
 -- Produtos + config por produto (vídeo/variantes) numa única linha JSON, para
 -- o lojista editar/adicionar e refletir no delivery e no PDV em qualquer
 -- aparelho. RLS ligado, sem policies anon: só as rotas de servidor acessam.
-create table catalogo_app (
+create table if not exists catalogo_app (
   id            text primary key default 'principal',
   produtos      jsonb not null default '[]'::jsonb,
   cfg           jsonb not null default '{}'::jsonb,
@@ -226,7 +243,7 @@ alter table catalogo_app enable row level security;
 -- ---------- Estoque do app (uma linha, JSON) ----------
 -- Saldo por produto (loja única): produtoId -> {saldo,min,validade}. RLS ligado,
 -- sem policies anon: só as rotas de servidor acessam.
-create table estoque_app (
+create table if not exists estoque_app (
   id            text primary key default 'principal',
   saldos        jsonb not null default '{}'::jsonb,
   atualizado_em timestamptz not null default now()
@@ -239,7 +256,7 @@ alter table estoque_app enable row level security;
 -- financeiro/estoque usa vendas/itens_venda quando ligarmos a baixa de estoque.
 -- RLS LIGADO e SEM policies para anon: todo acesso passa pelas rotas do servidor
 -- (service_role). Assim nenhum dado de cliente fica exposto pela chave pública.
-create table pedidos (
+create table if not exists pedidos (
   id          uuid primary key default gen_random_uuid(),
   numero      text not null,
   cliente     text not null,
@@ -255,7 +272,7 @@ create table pedidos (
   pago        boolean not null default false,
   criado_em   timestamptz not null default now()
 );
-create index idx_pedidos_criado on pedidos (criado_em desc);
+create index if not exists idx_pedidos_criado on pedidos (criado_em desc);
 alter table pedidos enable row level security;
 -- (sem create policy: apenas a service_role, que ignora RLS, acessa)
 
@@ -264,7 +281,7 @@ alter table pedidos enable row level security;
 -- ============================================================
 
 -- Saldo consolidado por produto e loja (resolve "o que tem na outra loja")
-create view estoque_atual as
+create or replace view estoque_atual as
 select
   l.produto_id,
   l.loja_id,
@@ -274,7 +291,7 @@ from lotes l
 group by l.produto_id, l.loja_id;
 
 -- Lotes vencendo nos próximos 7 dias (alerta de validade)
-create view alerta_validade as
+create or replace view alerta_validade as
 select
   lt.id as lote_id, lt.produto_id, p.nome as produto, lt.loja_id,
   lt.quantidade, lt.validade,
