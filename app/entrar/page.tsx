@@ -1,26 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function EntrarPage() {
   const router = useRouter();
-  const [email, setEmail] = useState(""); // validado contra a tabela usuarios do Supabase
+  const [email, setEmail] = useState(""); // conferido na tabela usuarios do Supabase
   const [senha, setSenha] = useState("");
+  const [verSenha, setVerSenha] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [lembrar, setLembrar] = useState(false);
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [destino, setDestino] = useState("/admin");
 
-  // Lê ?next= sem useSearchParams (evita exigência de Suspense no build).
-  useEffect(() => {
-    // Só caminhos internos ("/admin/..."): nunca um endereço de outro site.
+  // Para onde ir depois de entrar: ?next= (sem useSearchParams, que exigiria
+  // Suspense no build). Só caminhos internos ("/admin/..."), nunca outro site.
+  function destino(): string {
     const p = new URLSearchParams(window.location.search).get("next");
-    if (p && /^\/(?![\/\\])/.test(p)) setDestino(p);
-  }, []);
+    return p && /^\/(?![\/\\])/.test(p) ? p : "/admin";
+  }
+
+  function conferirCaps(e: React.KeyboardEvent<HTMLInputElement>) {
+    setCapsLock(Boolean(e.getModifierState?.("CapsLock")));
+  }
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault();
+    if (!senha || enviando) return;
     setEnviando(true);
     setErro("");
     let r: Response;
@@ -32,25 +38,31 @@ export default function EntrarPage() {
       });
     } catch {
       setEnviando(false);
-      setErro("Sem conexão. Tente de novo.");
+      setErro("Sem conexão. Confira a internet e tente de novo.");
+      return;
+    }
+    if (r.ok) {
+      router.replace(destino());
       return;
     }
     setEnviando(false);
-    if (r.ok) {
-      router.replace(destino);
-      return;
-    }
     const j = await r.json().catch(() => null);
     setSenha("");
     if (r.status === 429) {
       const min = Math.max(1, Math.ceil((j?.esperaSeg ?? 60) / 60));
-      setErro(`Muitas tentativas. Aguarde ${min} min e tente de novo.`);
+      setErro(`Muitas tentativas seguidas. Aguarde ${min} min e tente de novo.`);
     } else if (j?.motivo === "senha_padrao") {
-      setErro("Essa senha antiga foi desativada por segurança. Use a senha nova do painel.");
+      setErro(
+        "Essa senha não é mais aceita: senhas fáceis (como “armazem” ou “admin”) foram desligadas por segurança. Use a sua senha da equipe ou a senha mestra definida na Vercel."
+      );
     } else if (j?.motivo === "sem_senha") {
-      setErro("O painel ainda não tem senha definida. Crie a variável ADMIN_SENHA (12 caracteres ou mais) na Vercel e publique de novo.");
+      setErro(
+        "O painel ainda não tem senha mestra. Crie a variável ADMIN_SENHA (12 caracteres ou mais) na Vercel e faça o Redeploy."
+      );
     } else if (j?.motivo === "senha_curta") {
-      setErro("A senha do painel configurada é curta demais. Defina uma ADMIN_SENHA com 12 caracteres ou mais na Vercel e publique de novo.");
+      setErro(
+        "A senha mestra configurada na Vercel é curta demais. Use uma ADMIN_SENHA com 12 caracteres ou mais e faça o Redeploy."
+      );
     } else if (j?.motivo === "indisponivel") {
       setErro("Login indisponível: o servidor ainda não está configurado.");
     } else {
@@ -59,104 +71,97 @@ export default function EntrarPage() {
   }
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-2">
-      {/* Coluna esquerda — hero com foto de queijo (desktop) */}
-      <aside
-        className="relative hidden overflow-hidden lg:flex"
-        style={{
-          backgroundImage: "url('/produtos/tabua.png')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/85 to-primary/50" />
-        <div className="relative z-10 flex w-full flex-col justify-between p-xl text-on-primary">
-          {/* Logo */}
-          <div className="flex items-center gap-sm">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-on-primary/15 backdrop-blur-sm">
-              <span className="material-symbols-outlined text-cream-surface">
-                restaurant
-              </span>
-            </div>
-            <span className="font-display text-headline-md text-cream-surface">
-              Armazém do Queijo
-            </span>
-          </div>
-
-          {/* Frase */}
+    <main className="grid min-h-dvh bg-surface-container-low lg:grid-cols-[1.1fr_1fr]">
+      {/* Esquerda (computador): foto real da loja */}
+      <aside className="relative hidden overflow-hidden lg:block">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/marca/capa.jpg"
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#211a15] via-[#211a15]/70 to-[#211a15]/30" />
+        <div className="relative z-10 flex h-full flex-col justify-between p-xl text-cream-surface">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/marca/logo.svg" alt="Armazém do Queijo" className="h-auto w-[180px]" />
           <div className="max-w-[30rem]">
-            <h1 className="font-display text-[2.75rem] font-bold leading-[1.05] text-cream-surface">
-              Sua queijaria
-              <br />
-              inteira, num
-              <br />
-              só lugar.
+            <p className="text-label-md uppercase tracking-[0.12em] text-[#FFA92E]">Painel da equipe</p>
+            <h1 className="mt-2 font-display text-[2.5rem] font-bold leading-[1.08]">
+              Pedidos, estoque e catálogo das duas lojas.
             </h1>
-            <p className="mt-md text-body-lg text-primary-fixed">
-              PDV, delivery e gestão — a mesma base, sem caderninho.
+            <p className="mt-md text-body-lg text-cream-surface/80">
+              Centro e São Caetano, Itabuna. Acesso só para quem trabalha no Armazém.
             </p>
-            <div className="mt-lg flex gap-2">
-              <span className="h-2 w-6 rounded-full bg-cream-surface" />
-              <span className="h-2 w-2 rounded-full bg-cream-surface/40" />
-              <span className="h-2 w-2 rounded-full bg-cream-surface/40" />
-            </div>
           </div>
         </div>
       </aside>
 
-      {/* Coluna direita — card de login */}
-      <section className="flex items-center justify-center bg-surface-container-low px-md py-xl">
-        <div className="w-full max-w-[26rem] rounded-2xl border border-outline-variant/10 bg-surface-container-lowest p-lg shadow-[0_8px_30px_rgba(0,0,0,0.08)] sm:p-xl">
-          {/* Logo do card */}
-          <div className="flex items-center justify-center gap-sm">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary">
-              <span className="material-symbols-outlined">restaurant</span>
-            </div>
-            <span className="font-display text-headline-md text-primary">
-              Armazém do Queijo
-            </span>
-          </div>
-
-          <h2 className="mt-lg text-center font-headline-md text-headline-md text-on-surface">
-            Entre
-          </h2>
-
-          <form onSubmit={entrar} className="mt-lg space-y-md">
-            {/* Email (visual — validado só quando ligarmos as contas) */}
-            <div>
-              <label className="block text-label-md text-on-surface">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="email@exemplo.com"
-                autoComplete="username"
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
-              />
+      {/* Direita: cartão de entrada */}
+      <section className="flex items-center justify-center px-md py-xl">
+        <div className="w-full max-w-[25rem]">
+          <div className="rounded-2xl border border-outline-variant/15 bg-surface-container-lowest p-lg shadow-[0_8px_30px_rgba(0,0,0,0.08)] sm:p-xl">
+            <div className="flex flex-col items-center text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/marca/icone.svg" alt="" className="h-14 w-14" />
+              <h2 className="mt-md font-headline-md text-headline-md text-on-surface">Painel da equipe</h2>
+              <p className="mt-1 text-body-md text-on-surface-variant">Entre com seu email e senha.</p>
             </div>
 
-            {/* Senha */}
-            <div>
-              <label className="block text-label-md text-on-surface">Senha</label>
-              <input
-                type="password"
-                value={senha}
-                onChange={(e) => setSenha(e.target.value)}
-                placeholder="Insira sua senha"
-                autoComplete="current-password"
-                className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
-              />
-            </div>
+            <form onSubmit={entrar} className="mt-lg space-y-md" noValidate>
+              <div>
+                <label htmlFor="email" className="block text-label-md text-on-surface">
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="voce@email.com"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                />
+              </div>
 
-            {erro && (
-              <p role="alert" className="flex items-start gap-1 text-label-md text-danger-red">
-                <span className="material-symbols-outlined text-[18px]">error</span>
-                {erro}
-              </p>
-            )}
+              <div>
+                <label htmlFor="senha" className="block text-label-md text-on-surface">
+                  Senha
+                </label>
+                <div className="relative mt-1">
+                  <input
+                    id="senha"
+                    type={verSenha ? "text" : "password"}
+                    value={senha}
+                    onChange={(e) => setSenha(e.target.value)}
+                    onKeyUp={conferirCaps}
+                    onKeyDown={conferirCaps}
+                    placeholder="Sua senha"
+                    autoComplete="current-password"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest py-3 pl-md pr-12 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setVerSenha((v) => !v)}
+                    aria-label={verSenha ? "Esconder senha" : "Mostrar senha"}
+                    aria-pressed={verSenha}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-on-surface-variant hover:bg-surface-container"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">
+                      {verSenha ? "visibility_off" : "visibility"}
+                    </span>
+                  </button>
+                </div>
+                {capsLock && (
+                  <p className="mt-1 flex items-center gap-1 text-caption text-warning-amber">
+                    <span className="material-symbols-outlined text-[16px]">keyboard_capslock</span>
+                    Caps Lock ligado
+                  </p>
+                )}
+              </div>
 
-            {/* Manter conectado + Recuperar senha */}
-            <div className="flex items-center justify-between">
               <label className="flex cursor-pointer items-center gap-2 text-label-md text-on-surface">
                 <input
                   type="checkbox"
@@ -164,54 +169,54 @@ export default function EntrarPage() {
                   onChange={(e) => setLembrar(e.target.checked)}
                   className="h-4 w-4 accent-primary"
                 />
-                Manter conectado
+                Manter conectado neste aparelho
               </label>
-              <span
-                title="Disponível quando ligarmos as contas"
-                className="flex cursor-not-allowed items-center gap-1 text-label-md text-on-surface-variant/60"
-              >
-                Recuperar senha
-                <EmBreve />
-              </span>
-            </div>
 
-            {/* Ações */}
-            <div className="flex flex-wrap items-center gap-sm pt-xs">
+              {erro && (
+                <p
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg bg-error-container/50 p-sm text-label-md text-on-error-container"
+                >
+                  <span className="material-symbols-outlined text-[18px]">error</span>
+                  <span>{erro}</span>
+                </p>
+              )}
+
               <button
                 type="submit"
                 disabled={!senha || enviando}
-                className="rounded-lg bg-primary px-lg py-2.5 text-label-lg font-semibold uppercase tracking-wide text-on-primary shadow-lg active:scale-[0.98] disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-label-md font-semibold uppercase tracking-wide text-on-primary shadow-md transition active:scale-[0.99] disabled:opacity-40"
               >
-                {enviando ? "Entrando..." : "Entrar"}
+                {enviando && (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-on-primary/40 border-t-on-primary" />
+                )}
+                {enviando ? "Entrando…" : "Entrar"}
               </button>
-              <button
-                type="button"
-                disabled
-                title="Disponível quando ligarmos as contas"
-                className="flex cursor-not-allowed items-center gap-1 rounded-lg border border-outline-variant px-lg py-2.5 text-label-lg font-semibold uppercase tracking-wide text-primary opacity-50"
-              >
-                Cadastre-se grátis
-                <EmBreve />
-              </button>
+            </form>
+
+            <div className="mt-lg space-y-2 border-t border-outline-variant/30 pt-md text-caption text-on-surface-variant">
+              <p className="flex gap-2">
+                <span className="material-symbols-outlined text-[16px]">help</span>
+                <span>
+                  Esqueceu a senha? Peça para quem cuida da equipe trocar em <b>Painel → Equipe</b>.
+                </span>
+              </p>
+              <p className="flex gap-2">
+                <span className="material-symbols-outlined text-[16px]">key</span>
+                <span>Usando a senha mestra? O email pode ficar em branco.</span>
+              </p>
             </div>
-          </form>
+          </div>
 
           <a
-            href="/"
-            className="mt-lg block text-center text-label-md text-on-surface-variant underline"
+            href="/loja"
+            className="mt-md flex items-center justify-center gap-1 text-label-md text-on-surface-variant hover:text-primary"
           >
+            <span className="material-symbols-outlined text-[18px]">arrow_back</span>
             Voltar à loja
           </a>
         </div>
       </section>
     </main>
-  );
-}
-
-function EmBreve() {
-  return (
-    <span className="rounded-full bg-secondary-container px-1.5 py-0.5 text-[10px] font-semibold uppercase text-on-secondary-container">
-      em breve
-    </span>
   );
 }

@@ -13,6 +13,8 @@ import {
 } from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
 import { usePedidosLive } from "@/lib/pedidos-store";
+import { useQuemEntrou } from "@/lib/quem-entrou";
+import { ehAdministrador, paginaPermitida } from "@/lib/permissoes";
 
 const NAV = [
   { href: "/admin", icon: "dashboard", label: "Dashboard" },
@@ -21,19 +23,21 @@ const NAV = [
   { href: "/admin/produtos", icon: "inventory_2", label: "Produtos" },
   { href: "/admin/catalogo", icon: "tune", label: "Organizar catálogo" },
   { href: "/admin/estoque", icon: "warehouse", label: "Estoque" },
+  { href: "/admin/conferencia", icon: "fact_check", label: "Conferência" },
   { href: "/admin/lojas", icon: "storefront", label: "Lojas" },
   { href: "/admin/clientes", icon: "group", label: "Clientes" },
   { href: "/admin/relatorios", icon: "bar_chart", label: "Relatórios" },
   { href: "/admin/qrcode", icon: "qr_code_2", label: "QR do cardápio" },
+  { href: "/admin/equipe", icon: "badge", label: "Equipe" },
   { href: "/admin/configuracoes", icon: "settings", label: "Configurações" },
 ];
 
 // Mesmo menu, agrupado por assunto (sidebar do computador).
 const GRUPOS = [
   { titulo: "Operação", de: 0, ate: 3 },
-  { titulo: "Catálogo", de: 3, ate: 7 },
-  { titulo: "Clientes e números", de: 7, ate: 9 },
-  { titulo: "Loja", de: 9, ate: 11 },
+  { titulo: "Catálogo", de: 3, ate: 8 },
+  { titulo: "Clientes e números", de: 8, ate: 10 },
+  { titulo: "Loja", de: 10, ate: 13 },
 ];
 
 export default function AdminLayout({
@@ -43,6 +47,10 @@ export default function AdminLayout({
 }) {
   const pathname = usePathname();
   const cfg = useConfig();
+  // Menu conforme o perfil (Vendedor só vê as telas do dia a dia).
+  const { nome: quem, perfil } = useQuemEntrou();
+  const admin = ehAdministrador(perfil);
+  const pode = (href: string) => paginaPermitida(perfil, href);
   // Mesmo status que o cliente vê (home/loja): horário + toggle mestre.
   // null = ainda carregando (o selo fica neutro em vez de mostrar a situação
   // do momento da publicação).
@@ -121,13 +129,13 @@ export default function AdminLayout({
         </div>
 
         <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
-          {GRUPOS.map((g) => (
+          {GRUPOS.filter((g) => NAV.slice(g.de, g.ate).some((item) => pode(item.href))).map((g) => (
             <div key={g.titulo}>
               <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant/70">
                 {g.titulo}
               </p>
               <div className="space-y-0.5">
-                {NAV.slice(g.de, g.ate).map((item) => {
+                {NAV.slice(g.de, g.ate).filter((item) => pode(item.href)).map((item) => {
                   const on = ativo(item.href);
                   return (
                     <Link
@@ -190,7 +198,8 @@ export default function AdminLayout({
           <div className="ml-auto flex flex-shrink-0 items-center gap-1.5">
             <div className="relative">
               <button
-                onClick={() => setMenuLoja((v) => !v)}
+                onClick={() => admin && setMenuLoja((v) => !v)}
+                disabled={!admin}
                 aria-haspopup="menu"
                 aria-expanded={menuLoja}
                 title={
@@ -224,7 +233,7 @@ export default function AdminLayout({
                     · por você
                   </span>
                 )}
-                <span className="material-symbols-outlined text-[18px]">expand_more</span>
+                {admin && <span className="material-symbols-outlined text-[18px]">expand_more</span>}
               </button>
               {menuLoja && (
                 <>
@@ -267,6 +276,12 @@ export default function AdminLayout({
                 </>
               )}
             </div>
+            {quem && (
+              <span className="hidden max-w-[12rem] truncate text-label-sm text-on-surface-variant md:inline" title={`${quem} · ${perfil}`}>
+                {quem}
+                <span className="opacity-70"> · {perfil || "…"}</span>
+              </span>
+            )}
             <form action="/api/sair" method="post">
               <button
                 type="submit"
@@ -284,7 +299,7 @@ export default function AdminLayout({
 
         {/* Nav mobile (scroll horizontal) */}
         <nav className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-outline-variant/60 bg-surface px-md py-2 lg:hidden">
-          {NAV.map((item) => (
+          {NAV.filter((item) => pode(item.href)).map((item) => (
             <Link
               key={item.href}
               href={item.href}

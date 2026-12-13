@@ -9,6 +9,8 @@ import {
   sessaoDisponivel,
 } from "@/lib/sessao";
 import { estourou, ipDe, limitar, muitasTentativas, zerarLimite } from "@/lib/guarda";
+import { MIN_SENHA_MESTRA, senhaBloqueada } from "@/lib/senhas";
+import { COOKIE_PERFIL } from "@/lib/permissoes";
 
 export const dynamic = "force-dynamic";
 
@@ -22,23 +24,6 @@ export const dynamic = "force-dynamic";
 
 const MAX_TENTATIVAS = 6; // por IP
 const JANELA_MS = 10 * 60 * 1000;
-const MIN_SENHA_EMERGENCIA = 12;
-
-// Senhas que já foram públicas (inclusive a antiga senha padrão do projeto) ou
-// óbvias demais: recusadas sempre, mesmo que estejam cadastradas em algum lugar.
-const SENHAS_BLOQUEADAS = new Set([
-  "armazem",
-  "armazém",
-  "armazemdoqueijo",
-  "admin",
-  "administrador",
-  "queijo",
-  "senha",
-  "password",
-  "123456",
-  "12345678",
-  "123456789",
-]);
 
 function iguais(a: string, b: string): boolean {
   // Compara os hashes em tempo constante (não vaza nada pelo tempo de resposta).
@@ -64,12 +49,16 @@ async function abrirSessao(
   const res = NextResponse.json({ ok: true, nome: usuario.nome });
   res.cookies.set(COOKIE_ADMIN, token, opcoesCookie(duracao));
   // Só o nome, para a tela mostrar quem entrou — não dá acesso a nada.
-  res.cookies.set(COOKIE_USER, encodeURIComponent(usuario.nome), {
+  const visivel = {
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "lax" as const,
     path: "/",
     maxAge: duracao,
-  });
+  };
+  // (o Next já codifica o valor do cookie — não codificar de novo)
+  res.cookies.set(COOKIE_USER, usuario.nome, visivel);
+  // Só para o menu mostrar as telas certas; quem decide o acesso é o servidor.
+  res.cookies.set(COOKIE_PERFIL, usuario.perfil, visivel);
   return res;
 }
 
@@ -88,7 +77,7 @@ export async function POST(request: Request) {
   if (!sessaoDisponivel())
     return NextResponse.json({ ok: false, motivo: "indisponivel" }, { status: 503 });
 
-  const padrao = SENHAS_BLOQUEADAS.has(senha.trim().toLowerCase());
+  const padrao = senhaBloqueada(senha);
 
   if (!padrao) {
     // 1) Usuário do banco
@@ -106,7 +95,7 @@ export async function POST(request: Request) {
             {
               id: String(data[0].id ?? email),
               nome: data[0].nome ?? "Usuário",
-              perfil: data[0].perfil ?? "Operador",
+              perfil: data[0].perfil ?? "Vendedor",
             },
             lembrar
           );
@@ -119,8 +108,8 @@ export async function POST(request: Request) {
     // 2) Senha de emergência (só vale se for forte)
     const emergencia = process.env.ADMIN_SENHA ?? "";
     if (
-      emergencia.length >= MIN_SENHA_EMERGENCIA &&
-      !SENHAS_BLOQUEADAS.has(emergencia.trim().toLowerCase()) &&
+      emergencia.length >= MIN_SENHA_MESTRA &&
+      !senhaBloqueada(emergencia) &&
       iguais(senha, emergencia)
     ) {
       zerarLimite(chave);
@@ -142,6 +131,6 @@ export async function POST(request: Request) {
   let motivo: string | undefined;
   if (padrao) motivo = "senha_padrao";
   else if (!email && !emergencia) motivo = "sem_senha";
-  else if (!email && emergencia.length < MIN_SENHA_EMERGENCIA) motivo = "senha_curta";
+  else if (!email && emergencia.length < MIN_SENHA_MESTRA) motivo = "senha_curta";
   return NextResponse.json({ ok: false, ...(motivo ? { motivo } : {}) }, { status: 401 });
 }

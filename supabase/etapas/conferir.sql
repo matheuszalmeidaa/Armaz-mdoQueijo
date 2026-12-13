@@ -7,6 +7,8 @@ select case
          when s.catalogo is distinct from 'concluida' and s.produtos_no_catalogo < 232
            then 'Rode as partes da etapa 5 que faltam'
          when s.catalogo is distinct from 'concluida' then 'Rode a etapa 6'
+         when not exists (select 1 from pg_proc where proname = 'painel_criar_usuario' and pronargs = 4)
+           then 'Rode a etapa 8 (equipe): ela libera criar as pessoas da equipe no painel'
          when s.produtos_de_natal = 0
            then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
          else 'Banco pronto. Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'

@@ -151,6 +151,15 @@ Marca uma vez só: rodar de novo não muda nada, e o que você mudar no painel
 (Organizar catálogo → Catálogo de Natal) fica.
 Resultado esperado: "Catálogo de Natal pronto", com produtos_de_natal = 5.
 
+## etapa-8-equipe.sql
+
+**ETAPA 8 (equipe): equipe do painel**
+
+Perfis Administrador e Vendedor, e as funções para criar pessoas, trocar
+senha e perfil em Admin → Equipe. A senha é guardada só como hash: quem
+cria o hash é o banco, e ela nunca fica em texto. Precisa da etapa 3.
+Resultado esperado: "etapa 8 concluída", com funcoes = 2 e perfis = 2.
+
 ## conferir.sql
 
 **CONFERÊNCIA DO BANCO**

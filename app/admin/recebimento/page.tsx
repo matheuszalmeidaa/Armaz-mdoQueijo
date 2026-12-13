@@ -8,6 +8,8 @@ import { COLUNAS, colunaDe } from "@/lib/pedido-ui";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
 import { ComandaTermica } from "@/components/ComandaTermica";
+import { useEstoque } from "@/lib/estoque-store";
+import { avisosEstoquePedido } from "@/lib/estoque-pedido";
 
 // --- Alerta sonoro (um único AudioContext, destravado no 1º gesto) ---
 let audioCtx: AudioContext | null = null;
@@ -60,6 +62,16 @@ const COL_ACCENT: Record<string, string> = {
 };
 
 export default function Recebimento() {
+  // Estoque ao vivo: avisa no cartão quando um item precisa ser separado já
+  // (estoque baixo) ou não tem quantidade suficiente. Pedido já baixado não avisa.
+  useEstoque();
+  const avisoEstoque = (p: PedidoLive): "falta" | "baixo" | undefined => {
+    if (p.status === "Entregue" || p.status === "Cancelado") return undefined;
+    if ((p.historico ?? []).some((h) => h.texto.startsWith("Estoque baixado"))) return undefined;
+    const a = avisosEstoquePedido(p.itens);
+    return a.some((x) => x.tipo === "falta") ? "falta" : a.length ? "baixo" : undefined;
+  };
+
   // O quadro é só do que está em andamento ou concluído: cancelados ficam na
   // tela de Pedidos (filtro "Cancelado").
   const pedidos = usePedidosLive().filter((p) => p.status !== "Cancelado");
@@ -219,6 +231,7 @@ export default function Recebimento() {
                     maxItens={3}
                     novo={ehNovo}
                     natal={natalDoPedido(p.itens, idsNatal).itens > 0}
+                    estoque={avisoEstoque(p)}
                   />
                 ))}
                 {cards.length === 0 && (

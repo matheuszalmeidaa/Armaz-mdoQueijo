@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, SEM_CACHE } from "@/lib/guarda";
+import { maisPedidos } from "@/lib/mais-pedidos-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,9 @@ export async function GET(request: Request) {
       { saldos: data?.saldos ?? {}, completo: true },
       { headers: SEM_CACHE }
     );
-  return NextResponse.json({ saldos: parteParaCliente(data?.saldos) });
+  // "Mais pedido" sai dos pedidos reais (só ids de produto, guardado 10 min).
+  const saldos = { ...parteParaCliente(data?.saldos), maisPedidos: await maisPedidos(db) };
+  return NextResponse.json({ saldos });
 }
 
 // PUT /api/estoque — o painel salva o estoque.

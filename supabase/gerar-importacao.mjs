@@ -417,6 +417,8 @@ select case
          when s.catalogo is distinct from 'concluida' and s.produtos_no_catalogo < ${N}
            then 'Rode as partes da etapa 5 que faltam'
          when s.catalogo is distinct from 'concluida' then 'Rode a etapa 6'
+         when not exists (select 1 from pg_proc where proname = 'painel_criar_usuario' and pronargs = 4)
+           then 'Rode a etapa 8 (equipe): ela libera criar as pessoas da equipe no painel'
          when s.produtos_de_natal = 0
            then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
          else 'Banco pronto. Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
@@ -461,9 +463,24 @@ const arquivos = [
 ];
 for (const [nome, conteudo] of arquivos) fs.writeFileSync(path.join(ETAPAS, nome), limpo(conteudo));
 
+// Etapa 8 — equipe do painel (criar pessoas e trocar senhas pelo painel).
+const etapa8 =
+  cab(
+    8,
+    "equipe do painel",
+    [
+      "Perfis Administrador e Vendedor, e as funções para criar pessoas, trocar",
+      "senha e perfil em Admin → Equipe. A senha é guardada só como hash: quem",
+      "cria o hash é o banco, e ela nunca fica em texto. Precisa da etapa 3.",
+      'Resultado esperado: "etapa 8 concluída", com funcoes = 2 e perfis = 2.',
+    ],
+    " (equipe)"
+  ) + ler("schema-equipe.sql");
+
 // Fora dos arquivos juntos: o Natal é opcional, e a conferência não muda nada.
 const avulsos = [
   ["etapa-7-natal.sql", etapa7],
+  ["etapa-8-equipe.sql", etapa8],
   ["conferir.sql", conferir],
 ];
 for (const [nome, conteudo] of avulsos) fs.writeFileSync(path.join(ETAPAS, nome), limpo(conteudo));
@@ -524,13 +541,13 @@ fs.writeFileSync(path.join(AQUI, "importar-produtos.sql"), limpo(importar));
 const instalar = junta(
   "instalação completa do banco, num arquivo só",
   [
-    "São as 6 etapas da pasta supabase/etapas/ juntas. Prefira as etapas: são",
+    "São as etapas 1 a 6 e a 8 (equipe) da pasta supabase/etapas/, juntas. Prefira as etapas: são",
     "pequenas e, se alguma der erro, as anteriores já ficaram feitas.",
     "Serve para projeto novo e para projeto antigo restaurado; pode rodar de novo:",
     "não apaga nada e não desfaz o que foi mudado no painel.",
     `No fim aparece "Catálogo completo e fechado", com produtos_no_catalogo = ${N}.`,
   ],
-  arquivos
+  [...arquivos, ["etapa-8-equipe.sql", etapa8]]
 );
 fs.writeFileSync(path.join(AQUI, "00-instalar-tudo.sql"), limpo(instalar));
 

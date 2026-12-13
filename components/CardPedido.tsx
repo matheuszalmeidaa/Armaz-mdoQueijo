@@ -25,6 +25,7 @@ export function CardPedido({
   novo = false,
   detalhe = false,
   natal = false,
+  estoque,
 }: {
   pedido: PedidoLive;
   onClick: () => void;
@@ -34,6 +35,8 @@ export function CardPedido({
   detalhe?: boolean;
   /** O pedido tem item do Catálogo de Natal. */
   natal?: boolean;
+  /** Aviso de estoque dos itens: falta ou estoque baixo (separar já). */
+  estoque?: "falta" | "baixo";
 }) {
   const tipo = tipoLista(pedido);
   const anuncio = anuncioDe(pedido);
@@ -64,7 +67,7 @@ export function CardPedido({
       <p className="mt-0.5 line-clamp-1 text-body-md font-medium text-on-surface">
         {pedido.cliente}
       </p>
-      {(detalhe || natal || anuncio) && (
+      {(detalhe || natal || anuncio || estoque) && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {detalhe && (
             <>
@@ -76,6 +79,17 @@ export function CardPedido({
                 {tipo}
               </span>
             </>
+          )}
+          {estoque && (
+            <span
+              className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                estoque === "falta" ? "bg-error-container text-on-error-container" : "bg-warning-amber/20 text-on-surface"
+              }`}
+              title={estoque === "falta" ? "Algum item não tem estoque suficiente" : "Estoque baixo: separe os itens já"}
+            >
+              <span className="material-symbols-outlined text-[12px]">{estoque === "falta" ? "error" : "inventory"}</span>
+              {estoque === "falta" ? "Falta estoque" : "Separar já"}
+            </span>
           )}
           {natal && (
             <span className="flex items-center gap-0.5 rounded-full bg-[#fff6dc] px-1.5 py-0.5 text-[10px] font-semibold text-[#7a3d06] ring-1 ring-inset ring-[#e2b74e]">

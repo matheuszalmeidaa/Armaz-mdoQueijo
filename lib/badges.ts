@@ -3,11 +3,11 @@
 // quando o Supabase ligar); "Novidade" e "Promoção" são tags do produto.
 
 import { getProduto, type Produto } from "./catalogo";
-import { saldoDe, minimoDe, temControle, unidadeDe } from "./estoque";
+import { saldoDe, minimoDe, temControle, unidadeDe, estoqueLive } from "./estoque";
 
 export type Badge = {
   label: string;
-  tipo: "esgotado" | "poucos" | "novidade" | "promo";
+  tipo: "esgotado" | "poucos" | "novidade" | "promo" | "alta";
 };
 
 export const BADGE_CLS: Record<Badge["tipo"], string> = {
@@ -15,6 +15,7 @@ export const BADGE_CLS: Record<Badge["tipo"], string> = {
   poucos: "bg-warning-amber text-on-secondary-fixed",
   novidade: "bg-tertiary text-on-tertiary",
   promo: "bg-primary-container text-on-primary",
+  alta: "bg-secondary-container text-on-secondary-container",
 };
 
 function saldoTotal(produtoId: string): number | null {
@@ -45,13 +46,23 @@ export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
     if (total <= 0) {
       badges.push({ label: "Esgotado", tipo: "esgotado" });
     } else if (min > 0 && total <= min) {
-      // Abaixo do mínimo configurado → quase esgotando.
-      badges.push({ label: "Quase esgotando", tipo: "poucos" });
+      // No mínimo configurado ou abaixo → últimas unidades (número real).
+      badges.push(
+        un === "un"
+          ? { label: `Últimas ${Math.floor(total)} un`, tipo: "poucos" }
+          : { label: "Quase esgotando", tipo: "poucos" }
+      );
     } else if (min === 0 && un === "un" && total <= 3) {
       badges.push({ label: `Últimas ${total} un`, tipo: "poucos" });
     } else if (min === 0 && un === "kg" && total <= 1.5) {
       badges.push({ label: "Acabando", tipo: "poucos" });
     }
+  }
+
+  // Mais pedido: entre os mais presentes em pedidos reais dos últimos 30 dias.
+  const esgotou = badges.some((b) => b.tipo === "esgotado");
+  if (!esgotou && (estoqueLive().maisPedidos ?? []).includes(produtoId)) {
+    badges.push({ label: "Mais pedido", tipo: "alta" });
   }
 
   if (p?.tipo === "unidade" && p.precoAntigo) {

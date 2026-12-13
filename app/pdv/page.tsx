@@ -232,7 +232,9 @@ export default function PDV() {
     if (!r.ok) {
       setAvisoLeitura({
         ok: false,
-        texto: `Não foi possível gravar o código: ${r.erro ?? "tente de novo"}`,
+        texto: /perfil/i.test(r.erro ?? "")
+          ? "Só o administrador liga um código novo a um produto. Venda pelo nome do produto e avise o administrador."
+          : `Não foi possível gravar o código: ${r.erro ?? "tente de novo"}`,
       });
       return;
     }

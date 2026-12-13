@@ -3,6 +3,7 @@
 import { useCatalogo } from "@/lib/catalogo-store";
 import { epocaDeNatal, idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { KpiNatal } from "@/components/Natal";
+import { AlertasEstoque } from "@/components/AlertasEstoque";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { brl } from "@/lib/catalogo";
@@ -159,6 +160,9 @@ export default function AdminDashboard() {
         </Link>
       </KpiNatal>
       )}
+
+      {/* Estoque: acabando, vencendo e conferência semanal */}
+      <AlertasEstoque />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-md xl:grid-cols-4">

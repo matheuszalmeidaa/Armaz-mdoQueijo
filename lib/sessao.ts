@@ -20,6 +20,7 @@ export type Sessao = {
   nome: string;
   perfil?: string; // só admin: "Administrador", "Vendedor"...
   exp: number; // vencimento (segundos desde 1970)
+  iat?: number; // quando foi aberta (segundos desde 1970)
 };
 
 const ROTULO: Record<TipoSessao, string> = {
@@ -101,14 +102,16 @@ function deB64url(texto: string): Uint8Array | null {
 
 // Cria o valor do cookie. Retorna null quando o servidor não tem segredo.
 export async function assinarSessao(
-  dados: Omit<Sessao, "exp">,
+  dados: Omit<Sessao, "exp" | "iat">,
   duracaoSeg: number
 ): Promise<string | null> {
   const chave = chaveDe(dados.tipo);
   if (!chave) return null;
+  const agora = Math.floor(Date.now() / 1000);
   const sessao: Sessao = {
     ...dados,
-    exp: Math.floor(Date.now() / 1000) + Math.floor(duracaoSeg),
+    iat: agora,
+    exp: agora + Math.floor(duracaoSeg),
   };
   const corpo = paraB64url(enc.encode(JSON.stringify(sessao)));
   const assinatura = await crypto.subtle.sign(

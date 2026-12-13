@@ -5,6 +5,15 @@
 
 import { NextResponse } from "next/server";
 import { sessaoAdmin, type Sessao } from "./sessao";
+import { sessaoValeAinda } from "./equipe-servidor";
+import { apiPermitida } from "./permissoes";
+
+// Sessão válida E ainda aceita (pessoa ativa, senha não trocada depois dela).
+async function sessaoAtiva(request: Request): Promise<Sessao | null> {
+  const s = await sessaoAdmin(request);
+  if (s && !(await sessaoValeAinda(s))) return null;
+  return s;
+}
 
 export type Guarda =
   | { ok: true; sessao: Sessao }
@@ -12,17 +21,28 @@ export type Guarda =
 
 // Exige sessão válida do painel. Uso:
 //   const g = await exigirAdmin(request); if (!g.ok) return g.resposta;
+// O perfil precisa poder usar ESTA rota (tabela em permissoes.ts) — vendedor
+// numa rota só do administrador recebe 403, mesmo que o portão falhe.
 export async function exigirAdmin(request: Request): Promise<Guarda> {
-  const sessao = await sessaoAdmin(request);
-  if (sessao) return { ok: true, sessao };
-  return {
-    ok: false,
-    resposta: NextResponse.json({ error: "não autorizado" }, { status: 401 }),
-  };
+  const sessao = await sessaoAtiva(request);
+  if (!sessao)
+    return {
+      ok: false,
+      resposta: NextResponse.json({ error: "não autorizado" }, { status: 401 }),
+    };
+  if (!apiPermitida(sessao.perfil, request.method, new URL(request.url).pathname))
+    return {
+      ok: false,
+      resposta: NextResponse.json({ error: "Seu perfil não tem acesso a isso." }, { status: 403 }),
+    };
+  return { ok: true, sessao };
 }
 
+// Alguém da equipe, com acesso a esta rota? (para respostas que mostram mais
+// detalhes a quem é do painel)
 export async function ehAdmin(request: Request): Promise<boolean> {
-  return (await sessaoAdmin(request)) !== null;
+  const sessao = await sessaoAtiva(request);
+  return sessao !== null && apiPermitida(sessao.perfil, request.method, new URL(request.url).pathname);
 }
 
 // IP de quem chamou (a Vercel preenche x-forwarded-for; o primeiro é o cliente).

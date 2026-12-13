@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { COOKIE_ADMIN, COOKIE_USER, verificarSessao } from "./lib/sessao";
+import { sessaoValeAinda } from "./lib/equipe-servidor";
+import { apiPermitida, COOKIE_PERFIL, INICIO_VENDEDOR, paginaPermitida } from "./lib/permissoes";
 
 // Portão de acesso do sistema.
 //
@@ -67,18 +69,30 @@ function mesmaOrigem(request: NextRequest): boolean {
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const token = request.cookies.get(COOKIE_ADMIN)?.value;
-  const sessao = await verificarSessao("admin", token);
+  let sessao = await verificarSessao("admin", token);
+  // Pessoa desativada (ou com a senha trocada) em Admin → Equipe perde o acesso (em até 30 s).
+  if (sessao && !(await sessaoValeAinda(sessao))) sessao = null;
 
   // Rotas de API
   if (pathname.startsWith("/api/")) {
     if (!mesmaOrigem(request))
       return NextResponse.json({ error: "origem não permitida" }, { status: 403 });
-    if (sessao || apiPublica(request.method, pathname)) return NextResponse.next();
-    return NextResponse.json({ error: "não autorizado" }, { status: 401 });
+    if (apiPublica(request.method, pathname)) return NextResponse.next();
+    if (!sessao) return NextResponse.json({ error: "não autorizado" }, { status: 401 });
+    if (!apiPermitida(sessao.perfil, request.method, pathname))
+      return NextResponse.json({ error: "Seu perfil não tem acesso a isso." }, { status: 403 });
+    return NextResponse.next();
   }
 
   // Páginas protegidas (painel e PDV)
-  if (sessao) return NextResponse.next();
+  if (sessao) {
+    if (paginaPermitida(sessao.perfil, pathname)) return NextResponse.next();
+    // Vendedor numa tela só do administrador: vai para o Recebimento.
+    const inicio = request.nextUrl.clone();
+    inicio.pathname = INICIO_VENDEDOR;
+    inicio.search = "";
+    return NextResponse.redirect(inicio);
+  }
   const url = request.nextUrl.clone();
   url.pathname = "/entrar";
   url.search = `?next=${encodeURIComponent(pathname + search)}`;
@@ -87,6 +101,7 @@ export async function proxy(request: NextRequest) {
   if (token) {
     resposta.cookies.delete(COOKIE_ADMIN);
     resposta.cookies.delete(COOKIE_USER);
+    resposta.cookies.delete(COOKIE_PERFIL);
   }
   return resposta;
 }

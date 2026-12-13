@@ -21,26 +21,53 @@ export type Lote = {
 // Movimentação de estoque (histórico): entrada, transferência entre lojas, etc.
 export type Movimento = {
   id: string;
-  tipo: "entrada" | "transferencia" | "venda";
+  tipo: "entrada" | "transferencia" | "venda" | "ajuste";
   produtoId: string;
   qtd: number;
   origemLojaId?: string; // de onde saiu (transferência)
   destinoLojaId?: string; // para onde foi (entrada/transferência)
   em: number; // timestamp
+  motivo?: string; // ajuste: "conferencia"
+  conferenciaId?: string;
+};
+
+// Conferência de estoque (contagem na prateleira, por loja).
+export type AvisoConferencia = {
+  tipo: "falta" | "sobra" | "vencido" | "vence_logo" | "antigo_para_tras" | "sem_validade";
+  texto: string;
+  grave: boolean;
+};
+export type ItemConferencia = {
+  produtoId: string;
+  sistema: number; // o que o sistema dizia ter
+  contado: number; // o que foi contado
+  linhas: { validade?: string; sistema: number; contado: number }[];
+  avisos: AvisoConferencia[];
+};
+export type Conferencia = {
+  id: string;
+  lojaId?: string;
+  em: number;
+  por: string; // nome de quem conferiu
+  itens: ItemConferencia[];
 };
 
 export type EstoqueDados = {
   lotes: Lote[];
   minimos: Record<string, number>; // produtoId -> nível mínimo p/ alerta
   movimentos: Movimento[]; // histórico de entradas e transferências
+  conferencias?: Conferencia[]; // últimas conferências (mais recente primeiro)
+  maisPedidos?: string[]; // só na loja do cliente: produtos mais pedidos (pedidos reais, 30 dias)
 };
 
-let LIVE: EstoqueDados = { lotes: [], minimos: {}, movimentos: [] };
+let LIVE: EstoqueDados = { lotes: [], minimos: {}, movimentos: [], conferencias: [] };
 export function setEstoqueLive(d: EstoqueDados) {
   LIVE = {
     lotes: d.lotes ?? [],
     minimos: d.minimos ?? {},
     movimentos: d.movimentos ?? [],
+    conferencias: d.conferencias ?? [],
+    maisPedidos: d.maisPedidos ?? [],
   };
 }
 export function estoqueLive(): EstoqueDados {
@@ -90,7 +117,7 @@ export function statusDe(produtoId: string): Status {
   const saldo = saldoDe(produtoId);
   const min = minimoDe(produtoId);
   if (saldo <= 0) return "esgotado";
-  if (min > 0 && saldo < min) return "baixo";
+  if (min > 0 && saldo <= min) return "baixo"; // "avisar quando restar N ou menos"
   return "ok";
 }
 

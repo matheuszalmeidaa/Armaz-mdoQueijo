@@ -9,9 +9,11 @@ import {
   setEstoqueLive,
   restanteLote,
   type EstoqueDados,
+  type Conferencia,
   type Lote,
   type Movimento,
 } from "./estoque";
+import { aplicarContagem, type ContagemProduto } from "./conferencia";
 
 const EVT = "estoque-change";
 
@@ -19,7 +21,7 @@ let modoServidor: boolean | null = null;
 // O estoque COMPLETO (lotes, validades, histórico) já chegou do servidor? Só o
 // painel/PDV recebe; a loja do cliente recebe apenas o saldo por produto.
 let completo = false;
-let cache: EstoqueDados = { lotes: [], minimos: {}, movimentos: [] };
+let cache: EstoqueDados = { lotes: [], minimos: {}, movimentos: [], conferencias: [] };
 
 function telaInterna(): boolean {
   if (typeof window === "undefined") return false;
@@ -41,6 +43,8 @@ function normalizar(bruto: unknown): EstoqueDados {
       lotes: d.lotes as Lote[],
       minimos: (d.minimos as Record<string, number>) ?? {},
       movimentos: (d.movimentos as Movimento[]) ?? [],
+      conferencias: (d.conferencias as Conferencia[]) ?? [],
+      maisPedidos: Array.isArray(d.maisPedidos) ? (d.maisPedidos as string[]) : [],
     };
   }
   // Formato antigo → migra
@@ -60,7 +64,7 @@ function normalizar(bruto: unknown): EstoqueDados {
     }
     if (typeof s?.min === "number" && s.min > 0) minimos[produtoId] = s.min;
   }
-  return { lotes, minimos, movimentos: [] };
+  return { lotes, minimos, movimentos: [], conferencias: [] };
 }
 
 async function refetch() {
@@ -307,10 +311,10 @@ export function useEstoque(): EstoqueDados {
       refetch();
       timer = setInterval(refetch, 15000);
     }
-    const h = () => setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos }, movimentos: [...cache.movimentos] });
+    const h = () => setDados({ ...cache });
     window.addEventListener(EVT, h);
     window.addEventListener("storage", h);
-    setDados({ lotes: [...cache.lotes], minimos: { ...cache.minimos }, movimentos: [...cache.movimentos] });
+    setDados({ ...cache });
     return () => {
       window.removeEventListener(EVT, h);
       window.removeEventListener("storage", h);
@@ -322,4 +326,41 @@ export function useEstoque(): EstoqueDados {
     };
   }, []);
   return dados;
+}
+
+// Conferência: busca o estoque mais novo, aplica a contagem de uma loja e grava,
+// ESPERANDO o servidor confirmar (a tela só diz "salvo" quando salvou mesmo).
+export async function salvarConferencia(
+  lojaId: string | undefined,
+  contagens: ContagemProduto[],
+  por: string
+): Promise<{ ok: true; conferencia: Conferencia } | { ok: false; erro: string }> {
+  await refetch();
+  if (modoServidor !== false && !completo)
+    return { ok: false, erro: "Não deu para carregar o estoque atual do servidor. Confira a internet e tente de novo." };
+  const r = aplicarContagem(cache, lojaId, contagens, por, Date.now());
+  if (modoServidor === false) {
+    cache = r.dados;
+    setEstoqueLive(cache);
+    notificar();
+    return { ok: true, conferencia: r.conferencia };
+  }
+  try {
+    const res = await fetch("/api/estoque", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ saldos: r.dados }),
+    });
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      return { ok: false, erro: j.error || `O servidor recusou (erro ${res.status}).` };
+    }
+  } catch {
+    return { ok: false, erro: "Sem conexão. A contagem continua guardada neste aparelho; tente salvar de novo." };
+  }
+  cache = r.dados;
+  setEstoqueLive(cache);
+  notificar();
+  refetch();
+  return { ok: true, conferencia: r.conferencia };
 }

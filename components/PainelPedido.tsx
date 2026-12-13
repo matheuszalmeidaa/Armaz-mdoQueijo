@@ -15,7 +15,10 @@ import {
 import { comandaPedidoLive, linkWhatsApp } from "@/lib/pedido-msg";
 import { confirmar } from "@/components/Dialogo";
 import { useLojas } from "@/lib/lojas-store";
-import { baixarEstoqueVenda } from "@/lib/estoque-store";
+import { baixarEstoqueVenda, useEstoque } from "@/lib/estoque-store";
+import { avisosEstoquePedido } from "@/lib/estoque-pedido";
+import { useQuemEntrou } from "@/lib/quem-entrou";
+import { ehAdministrador } from "@/lib/permissoes";
 import {
   LABEL_STATUS,
   ajusteDoPedido,
@@ -165,6 +168,15 @@ export function PainelPedido({
   const temBaixa = pedido.itens.some(
     (it) => it.produtoId && (it.baixaQtd ?? 0) > 0
   );
+  // Excluir pedido é só do administrador (o servidor também recusa).
+  const admin = ehAdministrador(useQuemEntrou().perfil);
+  // Estoque × pedido: o que separar já e o que falta (na loja escolhida para a
+  // baixa, ou somando as lojas enquanto nenhuma foi escolhida).
+  useEstoque();
+  const avisosEstoque =
+    jaBaixado || pedido.status === "Entregue" || pedido.status === "Cancelado"
+      ? []
+      : avisosEstoquePedido(pedido.itens, lojaBaixa || undefined);
   function darBaixa() {
     if (!lojaBaixa) return;
     const itensBaixa = pedido.itens
@@ -255,6 +267,26 @@ export function PainelPedido({
         </div>
 
         <div className="space-y-lg p-md">
+          {avisosEstoque.length > 0 && (
+            <div
+              role="status"
+              className={`space-y-1 rounded-lg border p-sm ${
+                avisosEstoque.some((a) => a.tipo === "falta")
+                  ? "border-danger-red/40 bg-error-container/40"
+                  : "border-warning-amber/50 bg-warning-amber/10"
+              }`}
+            >
+              <p className="flex items-center gap-1 text-label-md text-on-surface">
+                <span className="material-symbols-outlined text-[18px]">inventory</span>
+                {avisosEstoque.some((a) => a.tipo === "falta") ? "Confira o estoque deste pedido" : "Separe estes itens já"}
+              </p>
+              {avisosEstoque.map((a) => (
+                <p key={a.produtoId} className="text-caption text-on-surface">
+                  <b>{a.nome}</b>: {a.texto}
+                </p>
+              ))}
+            </div>
+          )}
           <Secao titulo="Informações do pedido">
             <div className="grid grid-cols-2 gap-sm text-body-md">
               <Campo rotulo="Cliente" valor={pedido.cliente} />
@@ -629,6 +661,7 @@ export function PainelPedido({
             >
               Cancelar pedido
             </button>
+            {admin && (
             <button
               onClick={async () => {
                 if (
@@ -648,6 +681,7 @@ export function PainelPedido({
             >
               Excluir pedido
             </button>
+            )}
           </div>
         </div>
       </aside>
