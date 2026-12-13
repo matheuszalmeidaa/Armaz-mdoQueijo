@@ -5,8 +5,11 @@
 -- A migração dos dados do catalogo_app acontece sozinha no 1º acesso.
 -- ============================================================
 alter table produtos add column if not exists app_id  text;
-drop index if exists idx_produtos_app_id;
-create unique index idx_produtos_app_id on produtos (app_id);
+-- Índice único de app_id: precisa ser completo (não parcial) para o
+-- "on conflict (app_id)". Tem nome próprio de propósito: se uma versão antiga
+-- deixou um índice parcial chamado idx_produtos_app_id, este vale mesmo assim,
+-- e nada precisa ser apagado.
+create unique index if not exists idx_produtos_app_id_unico on produtos (app_id);
 alter table produtos add column if not exists dados   jsonb;
 alter table produtos add column if not exists cfg     jsonb;
 alter table produtos add column if not exists ordem   integer not null default 0;
