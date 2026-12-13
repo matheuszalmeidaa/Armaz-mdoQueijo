@@ -1,31 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — catálogo: os 232 produtos (conferidos com o ola.click em 2026-12-12)
---
--- São as etapas 5 e 6 juntas, num arquivo só. Se o editor reclamar do tamanho,
--- use os arquivos pequenos da pasta supabase/etapas/, na ordem.
--- Só inclui produto que ainda não existe; depois de fechado, rodar de novo não
--- muda nada. Catálogo antigo (fotos do ola.click) sai da loja e fica guardado.
---
--- Gerado por supabase/gerar-importacao.mjs — não edite à mão.
--- ============================================================
-
--- ############################################################
--- 1/9 · etapa-5-catalogo-1-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 1 de 8
---
--- Carrega os produtos 1 a 29 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 29 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -34,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -44,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 1 a 29: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'cafe-gourmet-torrado-e-moido-250g', 'CAFÉ GOURMET TORRADO E MOÍDO 250g', 'Café gourmet', 'unidade'::tipo_preco, 42::numeric, '/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp',
        '{"id":"cafe-gourmet-torrado-e-moido-250g","nome":"CAFÉ GOURMET TORRADO E MOÍDO 250g","categoria":"Café gourmet","icone":"coffee","img":"/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp","tipo":"unidade","preco":42,"descricao":"café Gourmet Fenêtre torrado e moído – 250 gramas\nO café gourmet Fenêtre torrado é a escolha ideal para quem busca uma experiência sensorial superior na xícara. Produzido com grãos selecionados da espécie arábica , esse café apresenta qualidade elevada torra média e perfil equilibrado, características que definem a categoria gourmet .\nproduzido na Fazenda Lagoa de Boa Esperança -MG"}'::jsonb,
@@ -282,26 +251,11 @@ select 'queijo-a-tal-chica-tipo-gouda-550g', 'Queijo A tal chica tipo gouda 550g
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 1 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 2/9 · etapa-5-catalogo-2-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 2 de 8
---
--- Carrega os produtos 30 a 58 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 58 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -310,7 +264,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -320,12 +273,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 30 a 58: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'kit-3-sabores-com-ao-vinho-400g', 'Kit 3 sabores com ao vinho 400g', 'Tábua de frios', 'unidade'::tipo_preco, 52::numeric, '/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp',
        '{"id":"kit-3-sabores-com-ao-vinho-400g","nome":"Kit 3 sabores com ao vinho 400g","categoria":"Tábua de frios","icone":"tapas","img":"/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp","tipo":"unidade","preco":52,"descricao":"Produzido em Sacramento (MG), na microregião de Araxá, o Queijo J.M. é um verdadeiro queijo artesanal mineiro. 🏆 Ganhador de medalha de ouro no Prêmio do Fromage – França (2021).\n• Meia cura\n• Defumado\n• ao vinho\nUma combinação única de sabores para quem aprecia queijo artesanal de verdade."}'::jsonb,
@@ -558,26 +509,11 @@ select 'burrata-de-vaca', 'Burrata de Vaca', 'Trufados, patês e manteigas', 'un
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 2 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 3/9 · etapa-5-catalogo-3-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 3 de 8
---
--- Carrega os produtos 59 a 87 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 87 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -586,7 +522,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -596,12 +531,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 59 a 87: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'manteiga-artesanal-real', 'Manteiga artesanal Real', 'Trufados, patês e manteigas', 'unidade'::tipo_preco, 28::numeric, '/produtos/ola/manteiga-artesanal-real.webp',
        '{"id":"manteiga-artesanal-real","nome":"Manteiga artesanal Real","categoria":"Trufados, patês e manteigas","icone":"breakfast_dining","img":"/produtos/ola/manteiga-artesanal-real.webp","tipo":"unidade","preco":28,"descricao":"Manteiga Artesanal Real – Sabor autêntico desde 1925\nCremosa, rica e naturalmente deliciosa\nSinta o verdadeiro sabor da manteiga com a tradicional Manteiga Artesanal Real. Produzida desde 1925, ela mantém viva a essência do preparo artesanal, aliando qualidade incomparável e ingredientes naturais, sem nenhum aditivo artificial. Com textura cremosa, cor amarelinha natural e um sabor marcante.\n🔸 Ingredientes: Creme de leite sal e fermento láctico\n🔸 sem corante artificiais"}'::jsonb,
@@ -834,26 +767,11 @@ select 'geleia-pimenta-defumada-280g', 'Geleia pimenta defumada 280g', 'Geleias'
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 3 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 4/9 · etapa-5-catalogo-4-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 4 de 8
---
--- Carrega os produtos 88 a 116 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 116 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -862,7 +780,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -872,12 +789,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 88 a 116: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'mini-geleia-deli-chat-40g', 'Mini geleia. Deli Chat 40g', 'Geleias', 'unidade'::tipo_preco, 14::numeric, '/produtos/ola/mini-geleia-deli-chat-40g.webp',
        '{"id":"mini-geleia-deli-chat-40g","nome":"Mini geleia. Deli Chat 40g","categoria":"Geleias","icone":"kitchen","img":"/produtos/ola/mini-geleia-deli-chat-40g.webp","tipo":"unidade","preco":14,"descricao":"Independente de suas escolhas ou preferências, é consenso que uma alimentação naturalmente colorida é sinônimo de boa saúde. Essa é a nossa proposta: entregar alimentos que, com suas cores, contribuam para uma vida mais saudável e, por que não, mais divertida?bh"}'::jsonb,
@@ -1110,26 +1025,11 @@ select 'ricota-fresca-temperada-500g', 'Ricota fresca temperada 500g', 'Queijos 
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 4 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 5/9 · etapa-5-catalogo-5-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 5 de 8
---
--- Carrega os produtos 117 a 145 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 145 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1138,7 +1038,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1148,12 +1047,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 117 a 145: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'minas-frescal-potinho-prox-450g', 'Minas Frescal potinho prox 450g', 'Queijos para o dia a dia', 'unidade'::tipo_preco, 25::numeric, '/produtos/ola/minas-frescal-potinho-prox-450g.webp',
        '{"id":"minas-frescal-potinho-prox-450g","nome":"Minas Frescal potinho prox 450g","categoria":"Queijos para o dia a dia","icone":"nutrition","img":"/produtos/ola/minas-frescal-potinho-prox-450g.webp","tipo":"unidade","preco":25,"descricao":"Queijo fresco de leite de soro\nQueijo com baixas calorias, sal e muito sabor. Perfeito para dietas, o Minas Frescal Light é indicado para seu café da manhã. Peso aproximado da peça:"}'::jsonb,
@@ -1386,26 +1283,11 @@ select 'queijo-goa-9-peso-aprox-520g', 'Queijo Goa #9. peso aprox. 520g', 'Zero 
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 5 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 6/9 · etapa-5-catalogo-6-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 6 de 8
---
--- Carrega os produtos 146 a 174 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 174 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1414,7 +1296,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1424,12 +1305,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 146 a 174: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'canastra-capao-grande-peso-900g', 'Canastra Capão Grande peso 900g', 'Zero lactose', 'unidade'::tipo_preco, 138::numeric, '/produtos/ola/canastra-capao-grande-peso-900g.webp',
        '{"id":"canastra-capao-grande-peso-900g","nome":"Canastra Capão Grande peso 900g","categoria":"Zero lactose","icone":"eco","img":"/produtos/ola/canastra-capao-grande-peso-900g.webp","tipo":"unidade","preco":138,"descricao":"O Queijo Capão Grande é produzido por Carlos Henrique Soares, na Fazenda Capão Grande, na região da Serra da Canastra, em São Roque de Minas-MG.\nOs Queijos da Fazenda Capão Grande são produzidos desde 1944, mantendo sempre a tradição de serem fabricados com Leite Cru de Gado criado livre no pasto, sal na medida, pingo e coalho, ou seja, sem nenhum aditivo ou conservante.\nEsse queijn Canastra apresenta casca lisa amarela, consistência externa firme, e o interior super macio Possui um sabor suav"}'::jsonb,
@@ -1662,26 +1541,11 @@ select 'pao-queijo-recheado-requeijao-xodo-1kg', 'Pão Queijo Recheado Requeijã
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 6 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 7/9 · etapa-5-catalogo-7-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 7 de 8
---
--- Carrega os produtos 175 a 203 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 203 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1690,7 +1554,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1700,12 +1563,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 175 a 203: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'biscoito-3-queijos-xodo-1kg', 'Biscoito 3 Queijos Xodó 1kg', 'Pão de queijo', 'unidade'::tipo_preco, 36::numeric, '/produtos/ola/biscoito-3-queijos-xodo-1kg.webp',
        '{"id":"biscoito-3-queijos-xodo-1kg","nome":"Biscoito 3 Queijos Xodó 1kg","categoria":"Pão de queijo","icone":"bakery_dining","img":"/produtos/ola/biscoito-3-queijos-xodo-1kg.webp","tipo":"unidade","preco":36,"descricao":"O Biscoitinho 3 Queijos Xodó de Minas combina a intensidade do parmesão e provolone com o toque especial do queijo canastra mineiro, trazendo um ,trazendo um sabor inconfundível e uma textura deliciosa, crocante por fora e macia por dentro."}'::jsonb,
@@ -1938,26 +1799,11 @@ select 'cerejas-em-caldas-375g', 'Cerejas em Caldas 375g', 'Doces', 'unidade'::t
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 7 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 8/9 · etapa-5-catalogo-8-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 8 de 8
---
--- Carrega os produtos 204 a 232 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 232 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1966,7 +1812,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1976,12 +1821,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 204 a 232: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'bala-de-doce-de-leite-400g', 'Bala de Doce de Leite 400g', 'Doces', 'unidade'::tipo_preco, 36::numeric, '/produtos/ola/bala-de-doce-de-leite-400g.webp',
        '{"id":"bala-de-doce-de-leite-400g","nome":"Bala de Doce de Leite 400g","categoria":"Doces","icone":"cake","img":"/produtos/ola/bala-de-doce-de-leite-400g.webp","tipo":"unidade","preco":36,"descricao":"Com casquinha crocante por fora e cremosa por dentro, a Bala de Doce de Leite Puxa-Puxa é daquelas que fazem a gente voltar no tempo. Tem sabor de infância, de casa de vó, de mimo guardado na latinha da cozinha.\n\nFeita com somente leite e açúcar, ingredientes de qualidade, essa bala encanta logo na primeira mordida. E o mais curioso: ela matura com o tempo. Recém-feita, é cremosa e macia. Depois de alguns dias, fica mais firme e cristalizada por fora – e as duas versões são deliciosas."}'::jsonb,
@@ -2214,28 +2057,11 @@ select 'pimenta-cumari-vermelha-300g', 'Pimenta Cumari Vermelha 300g', 'Pimentas
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 8 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 9/9 · etapa-6-fechamento.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 6 de 6: fechamento do catálogo
---
--- Confere se os 232 produtos entraram, grava a ordem das categorias, refaz a
--- cópia de reserva e marca o catálogo como carregado. Depois disto, rodar as
--- partes do catálogo de novo não muda nada — o que você editar no painel fica.
--- Precisa das 8 partes da etapa 5.
--- Resultado esperado: "Catálogo completo e fechado", com produtos_no_catalogo = 232.
--- Se aparecer "FALTAM PRODUTOS", rode as partes que ficaram para trás e esta de novo.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- 1) Abre o fechamento — só se os 232 produtos estão no catálogo e ele ainda
---    não foi fechado.
 with esperado (app_id) as (values
   ('cafe-gourmet-torrado-e-moido-250g'), ('queijo-figueira-fazenda-atalaia'), ('queijo-emmental-fracionado'), ('kit-3-sabores-com-cafe-400g'),
   ('goiabada-e-marrom-glace-em-lata-jugu'), ('queijo-coalho-430g'), ('queijo-coalho-possamai-ate-590gcopy'), ('queijo-esmeralda-peso-aprox-430g'),
@@ -2304,7 +2130,6 @@ select 'carga-catalogo',
           where not exists (select 1 from produtos p where p.app_id = e.app_id))
 on conflict (id) do nothing;
 
--- 2) Ordem das categorias na loja (a do cardápio) — só neste fechamento.
 insert into config_app (id, dados)
 select 'principal', jsonb_build_object('categorias', '["Café gourmet","Novidades","Promoção","Coalho","Tábua de frios","Congelados","Queijo casca florida","Desidratados, grissini e risoto","Trufados, patês e manteigas","Charcutaria e defumados","Geleias","Queijos para o dia a dia","Queijo Canastra","Queijo de cabra","Queijo meia cura","Queijo de búfala","Parmesão","Zero lactose","Zero açúcar e zero lactose","Zero açúcar","Pão de queijo","Molhos e antepastos","Doces","Mel","Queijo de ovelha","Pimentas"]'::jsonb)
  where exists (select 1 from config_app where id = 'carga-catalogo' and dados->>'estado' = 'fechando')
@@ -2312,8 +2137,6 @@ on conflict (id) do update
    set dados = jsonb_set(coalesce(config_app.dados, '{}'::jsonb), '{categorias}', excluded.dados->'categorias'),
        atualizado_em = now();
 
--- 3) Cópia de reserva em JSON (a mesma que o painel refaz a cada salvamento):
---    assim uma cópia antiga nunca volta por engano.
 insert into catalogo_app (id, produtos, cfg, atualizado_em)
 select 'principal',
        jsonb_agg(dados order by ordem),
@@ -2326,12 +2149,10 @@ having count(*) > 0
 on conflict (id) do update
    set produtos = excluded.produtos, cfg = excluded.cfg, atualizado_em = excluded.atualizado_em;
 
--- 4) Fecha: a partir daqui as partes do catálogo não mudam mais nada.
 update config_app
    set dados = dados || jsonb_build_object('estado', 'concluida'), atualizado_em = now()
  where id = 'carga-catalogo' and dados->>'estado' = 'fechando';
 
--- Resultado.
 select case when exists (select 1 from config_app where id = 'carga-catalogo')
             then 'Catálogo completo e fechado'
             else 'FALTAM PRODUTOS: rode as partes da etapa 5 que ficaram para trás e depois esta etapa de novo'

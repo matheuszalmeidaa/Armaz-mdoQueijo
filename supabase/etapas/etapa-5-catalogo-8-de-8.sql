@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 8 de 8
---
--- Carrega os produtos 204 a 232 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 232 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 204 a 232: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'bala-de-doce-de-leite-400g', 'Bala de Doce de Leite 400g', 'Doces', 'unidade'::tipo_preco, 36::numeric, '/produtos/ola/bala-de-doce-de-leite-400g.webp',
        '{"id":"bala-de-doce-de-leite-400g","nome":"Bala de Doce de Leite 400g","categoria":"Doces","icone":"cake","img":"/produtos/ola/bala-de-doce-de-leite-400g.webp","tipo":"unidade","preco":36,"descricao":"Com casquinha crocante por fora e cremosa por dentro, a Bala de Doce de Leite Puxa-Puxa é daquelas que fazem a gente voltar no tempo. Tem sabor de infância, de casa de vó, de mimo guardado na latinha da cozinha.\n\nFeita com somente leite e açúcar, ingredientes de qualidade, essa bala encanta logo na primeira mordida. E o mais curioso: ela matura com o tempo. Recém-feita, é cremosa e macia. Depois de alguns dias, fica mais firme e cristalizada por fora – e as duas versões são deliciosas."}'::jsonb,
@@ -268,4 +251,7 @@ select 'pimenta-cumari-vermelha-300g', 'Pimenta Cumari Vermelha 300g', 'Pimentas
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 8 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

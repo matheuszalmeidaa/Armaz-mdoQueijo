@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 4 de 8
---
--- Carrega os produtos 88 a 116 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 116 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 88 a 116: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'mini-geleia-deli-chat-40g', 'Mini geleia. Deli Chat 40g', 'Geleias', 'unidade'::tipo_preco, 14::numeric, '/produtos/ola/mini-geleia-deli-chat-40g.webp',
        '{"id":"mini-geleia-deli-chat-40g","nome":"Mini geleia. Deli Chat 40g","categoria":"Geleias","icone":"kitchen","img":"/produtos/ola/mini-geleia-deli-chat-40g.webp","tipo":"unidade","preco":14,"descricao":"Independente de suas escolhas ou preferências, é consenso que uma alimentação naturalmente colorida é sinônimo de boa saúde. Essa é a nossa proposta: entregar alimentos que, com suas cores, contribuam para uma vida mais saudável e, por que não, mais divertida?bh"}'::jsonb,
@@ -268,4 +251,7 @@ select 'ricota-fresca-temperada-500g', 'Ricota fresca temperada 500g', 'Queijos 
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 4 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

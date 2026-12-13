@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 6 de 8
---
--- Carrega os produtos 146 a 174 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 174 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 146 a 174: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'canastra-capao-grande-peso-900g', 'Canastra Capão Grande peso 900g', 'Zero lactose', 'unidade'::tipo_preco, 138::numeric, '/produtos/ola/canastra-capao-grande-peso-900g.webp',
        '{"id":"canastra-capao-grande-peso-900g","nome":"Canastra Capão Grande peso 900g","categoria":"Zero lactose","icone":"eco","img":"/produtos/ola/canastra-capao-grande-peso-900g.webp","tipo":"unidade","preco":138,"descricao":"O Queijo Capão Grande é produzido por Carlos Henrique Soares, na Fazenda Capão Grande, na região da Serra da Canastra, em São Roque de Minas-MG.\nOs Queijos da Fazenda Capão Grande são produzidos desde 1944, mantendo sempre a tradição de serem fabricados com Leite Cru de Gado criado livre no pasto, sal na medida, pingo e coalho, ou seja, sem nenhum aditivo ou conservante.\nEsse queijn Canastra apresenta casca lisa amarela, consistência externa firme, e o interior super macio Possui um sabor suav"}'::jsonb,
@@ -268,4 +251,7 @@ select 'pao-queijo-recheado-requeijao-xodo-1kg', 'Pão Queijo Recheado Requeijã
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 6 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

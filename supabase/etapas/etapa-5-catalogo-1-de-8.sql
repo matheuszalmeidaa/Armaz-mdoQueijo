@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 1 de 8
---
--- Carrega os produtos 1 a 29 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 29 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 1 a 29: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'cafe-gourmet-torrado-e-moido-250g', 'CAFÉ GOURMET TORRADO E MOÍDO 250g', 'Café gourmet', 'unidade'::tipo_preco, 42::numeric, '/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp',
        '{"id":"cafe-gourmet-torrado-e-moido-250g","nome":"CAFÉ GOURMET TORRADO E MOÍDO 250g","categoria":"Café gourmet","icone":"coffee","img":"/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp","tipo":"unidade","preco":42,"descricao":"café Gourmet Fenêtre torrado e moído – 250 gramas\nO café gourmet Fenêtre torrado é a escolha ideal para quem busca uma experiência sensorial superior na xícara. Produzido com grãos selecionados da espécie arábica , esse café apresenta qualidade elevada torra média e perfil equilibrado, características que definem a categoria gourmet .\nproduzido na Fazenda Lagoa de Boa Esperança -MG"}'::jsonb,
@@ -268,4 +251,7 @@ select 'queijo-a-tal-chica-tipo-gouda-550g', 'Queijo A tal chica tipo gouda 550g
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 1 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

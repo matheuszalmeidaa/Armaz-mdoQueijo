@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 3 de 8
---
--- Carrega os produtos 59 a 87 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 87 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 59 a 87: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'manteiga-artesanal-real', 'Manteiga artesanal Real', 'Trufados, patês e manteigas', 'unidade'::tipo_preco, 28::numeric, '/produtos/ola/manteiga-artesanal-real.webp',
        '{"id":"manteiga-artesanal-real","nome":"Manteiga artesanal Real","categoria":"Trufados, patês e manteigas","icone":"breakfast_dining","img":"/produtos/ola/manteiga-artesanal-real.webp","tipo":"unidade","preco":28,"descricao":"Manteiga Artesanal Real – Sabor autêntico desde 1925\nCremosa, rica e naturalmente deliciosa\nSinta o verdadeiro sabor da manteiga com a tradicional Manteiga Artesanal Real. Produzida desde 1925, ela mantém viva a essência do preparo artesanal, aliando qualidade incomparável e ingredientes naturais, sem nenhum aditivo artificial. Com textura cremosa, cor amarelinha natural e um sabor marcante.\n🔸 Ingredientes: Creme de leite sal e fermento láctico\n🔸 sem corante artificiais"}'::jsonb,
@@ -268,4 +251,7 @@ select 'geleia-pimenta-defumada-280g', 'Geleia pimenta defumada 280g', 'Geleias'
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 3 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

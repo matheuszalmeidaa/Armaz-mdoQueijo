@@ -1,17 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 2 de 8
---
--- Carrega os produtos 30 a 58 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 58 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -20,7 +6,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -30,12 +15,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 30 a 58: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'kit-3-sabores-com-ao-vinho-400g', 'Kit 3 sabores com ao vinho 400g', 'Tábua de frios', 'unidade'::tipo_preco, 52::numeric, '/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp',
        '{"id":"kit-3-sabores-com-ao-vinho-400g","nome":"Kit 3 sabores com ao vinho 400g","categoria":"Tábua de frios","icone":"tapas","img":"/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp","tipo":"unidade","preco":52,"descricao":"Produzido em Sacramento (MG), na microregião de Araxá, o Queijo J.M. é um verdadeiro queijo artesanal mineiro. 🏆 Ganhador de medalha de ouro no Prêmio do Fromage – França (2021).\n• Meia cura\n• Defumado\n• ao vinho\nUma combinação única de sabores para quem aprecia queijo artesanal de verdade."}'::jsonb,
@@ -268,4 +251,7 @@ select 'burrata-de-vaca', 'Burrata de Vaca', 'Trufados, patês e manteigas', 'un
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 2 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;

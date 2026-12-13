@@ -5,6 +5,7 @@
 //      e os arquivos schema-*.sql desta pasta
 // Grava supabase/etapas/*.sql           — o banco em etapas pequenas, para colar
 //                                         uma de cada vez no SQL Editor
+//       supabase/etapas/LEIA-ME.md      — o que cada etapa faz e o resultado esperado
 //       supabase/importar-produtos.sql  — só o catálogo (as partes juntas)
 //       supabase/00-instalar-tudo.sql   — todas as etapas num arquivo só
 //
@@ -17,6 +18,10 @@
 //  * Nada de tabela temporária nem de apagar tabela: ao confirmar o aviso de
 //    proteção (RLS), o editor acrescenta comandos para cada tabela criada.
 //  * Nada de "drop", "delete" ou "truncate": o editor pede confirmação e assusta.
+//  * Nenhuma linha de comentário nos arquivos: o primeiro caractere já é código.
+//    Colar a partir do meio de um comentário (um tracinho a menos) dava erro de
+//    sintaxe na linha 1. As explicações vão para etapas/LEIA-ME.md, e cada
+//    etapa termina com uma linha de resultado ("etapa N concluída").
 
 import fs from "node:fs";
 import path from "node:path";
@@ -28,6 +33,33 @@ const catalogo = JSON.parse(ler("../public/dados/catalogo-ola.json"));
 
 const txt = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const json = (o) => txt(JSON.stringify(o)) + "::jsonb";
+
+// Só código: tira as linhas de comentário (nenhuma fica dentro de função ou de
+// texto entre aspas) e as linhas em branco repetidas.
+const limpo = (sql) =>
+  sql
+    .split("\n")
+    .filter((l) => !/^\s*--/.test(l))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim() + "\n";
+
+// O bloco de comentários do início de um arquivo, sem os "-- " (vai para o LEIA-ME).
+const REPETIDAS = /^(Cole este arquivo|Pode rodar de novo sem problema|Gerado por|Rode depois|=+$)/;
+const cabecalho = (sql) => {
+  const linhas = [];
+  let reguas = 0; // o bloco abre e fecha com uma linha de "===="
+  for (const l of sql.split("\n")) {
+    if (!/^\s*--/.test(l)) {
+      if (linhas.length) break;
+      continue;
+    }
+    const texto = l.replace(/^\s*-- ?/, "");
+    linhas.push(texto);
+    if (/^=+$/.test(texto.trim()) && ++reguas === 2) break;
+  }
+  return linhas.filter((l) => !REPETIDAS.test(l.trim()));
+};
 
 const N = catalogo.itens.length;
 const itens = catalogo.itens.map(({ produto, cfg }, ordem) => ({
@@ -62,8 +94,13 @@ ${linhas.map((l) => `-- ${l}`.trimEnd()).join("\n")}
 const etapa1 =
   cab(1, "tabelas", [
     "Cria as tabelas do sistema. O que já existir fica como está.",
-    'Resultado esperado: "Success. No rows returned".',
-  ]) + ler("schema.sql");
+    'Resultado esperado: "etapa 1 concluída".',
+  ]) +
+  ler("schema.sql") +
+  `
+select 'etapa 1 concluída' as resultado,
+       (select count(*) from pg_tables where schemaname = 'public') as tabelas;
+`;
 
 const etapa2 =
   cab(2, "catálogo e pedidos", [
@@ -107,8 +144,14 @@ const etapa4 =
     "Liga a proteção (RLS) em todas as tabelas e tira o acesso direto da chave",
     "pública: os dados só saem pelas rotas do sistema, que conferem o login.",
     "Rode depois das etapas 1 a 3 (e de novo, se criar tabelas depois).",
-    "Resultado esperado: a lista das tabelas, todas com rls = true.",
-  ]) + ler("schema-seguranca.sql");
+    'Resultado esperado: "etapa 4 concluída", com tabelas_sem_protecao = 0.',
+  ]) +
+  ler("schema-seguranca.sql") +
+  `
+select 'etapa 4 concluída' as resultado,
+       (select count(*) from pg_tables where schemaname = 'public') as tabelas,
+       (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity) as tabelas_sem_protecao;
+`;
 
 // ---------------------------------------------------------------------------
 // Etapa 5 — catálogo, em partes. Um comando pequeno e completo por produto.
@@ -168,14 +211,17 @@ for (let p = 0; p < PARTES_CATALOGO; p++) {
         "Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já",
         "existe, e não faz nada depois que o catálogo foi fechado (etapa 6).",
         "As partes podem ser rodadas em qualquer ordem.",
-        `Resultado esperado: produtos_no_catalogo = ${ate} (rodando as partes na ordem).`,
+        `Resultado esperado: "etapa 5, parte ${p + 1} de ${PARTES_CATALOGO} concluída", com produtos_no_catalogo = ${ate} (rodando as partes na ordem).`,
       ]) +
       `
 ${PREPARO}
 -- Produtos ${p * porParte + 1} a ${ate}: um comando por produto.
 ${fatia.map(comandoDoProduto).join("\n\n")}
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte ${p + 1} de ${PARTES_CATALOGO} concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 `,
   });
 }
@@ -413,14 +459,37 @@ const arquivos = [
   ...partesCatalogo.map((p) => [p.nome, p.conteudo]),
   ["etapa-6-fechamento.sql", etapa6],
 ];
-for (const [nome, conteudo] of arquivos) fs.writeFileSync(path.join(ETAPAS, nome), conteudo);
+for (const [nome, conteudo] of arquivos) fs.writeFileSync(path.join(ETAPAS, nome), limpo(conteudo));
 
 // Fora dos arquivos juntos: o Natal é opcional, e a conferência não muda nada.
 const avulsos = [
   ["etapa-7-natal.sql", etapa7],
   ["conferir.sql", conferir],
 ];
-for (const [nome, conteudo] of avulsos) fs.writeFileSync(path.join(ETAPAS, nome), conteudo);
+for (const [nome, conteudo] of avulsos) fs.writeFileSync(path.join(ETAPAS, nome), limpo(conteudo));
+
+const leiaMe = `# Banco do Armazém do Queijo — em etapas
+
+Cole **um arquivo inteiro por vez** no SQL Editor do Supabase e clique em **Run**,
+na ordem dos números. Para copiar: abra o arquivo, use **Selecionar tudo**
+(Ctrl+A) e **Copiar**.
+
+Os arquivos não têm comentários: o texto colado começa direto no código. Se a
+primeira linha colada não for a primeira do arquivo, a cópia veio pela metade —
+copie de novo. Quando dá erro, nada daquela colagem é gravado.
+
+Todas as etapas podem rodar de novo sem problema. Na dúvida de onde parou, rode
+\`conferir.sql\`: ele mostra o próximo passo.
+
+Gerado por \`supabase/gerar-importacao.mjs\` — não edite à mão.
+${[...arquivos, ...avulsos]
+  .map(([nome, conteudo]) => {
+    const [titulo, ...resto] = cabecalho(conteudo).filter((l) => l.trim() !== "");
+    const t = titulo.replace(/^ARMAZÉM DO QUEIJO — (banco em etapas · )?/, "");
+    return `\n## ${nome}\n\n**${t}**\n\n${resto.join("\n")}\n`;
+  })
+  .join("")}`;
+fs.writeFileSync(path.join(ETAPAS, "LEIA-ME.md"), leiaMe);
 
 const junta = (titulo, linhas, partes) =>
   `-- ============================================================
@@ -450,7 +519,7 @@ const importar = junta(
   ],
   arquivos.slice(4)
 );
-fs.writeFileSync(path.join(AQUI, "importar-produtos.sql"), importar);
+fs.writeFileSync(path.join(AQUI, "importar-produtos.sql"), limpo(importar));
 
 const instalar = junta(
   "instalação completa do banco, num arquivo só",
@@ -463,12 +532,12 @@ const instalar = junta(
   ],
   arquivos
 );
-fs.writeFileSync(path.join(AQUI, "00-instalar-tudo.sql"), instalar);
+fs.writeFileSync(path.join(AQUI, "00-instalar-tudo.sql"), limpo(instalar));
 
 console.log("etapas/:");
 for (const [nome, conteudo] of [...arquivos, ...avulsos])
-  console.log(`  ${nome.padEnd(34)} ${String(Math.round(Buffer.byteLength(conteudo) / 1024)).padStart(3)} KB`);
-console.log(`importar-produtos.sql  ${Math.round(Buffer.byteLength(importar) / 1024)} KB`);
-console.log(`00-instalar-tudo.sql   ${Math.round(Buffer.byteLength(instalar) / 1024)} KB`);
+  console.log(`  ${nome.padEnd(34)} ${String(Math.round(Buffer.byteLength(limpo(conteudo)) / 1024)).padStart(3)} KB`);
+console.log(`importar-produtos.sql  ${Math.round(Buffer.byteLength(limpo(importar)) / 1024)} KB`);
+console.log(`00-instalar-tudo.sql   ${Math.round(Buffer.byteLength(limpo(instalar)) / 1024)} KB`);
 const maior = Math.max(...itens.map((i) => Buffer.byteLength(comandoDoProduto(i))));
 console.log(`maior comando de produto: ${maior} bytes`);

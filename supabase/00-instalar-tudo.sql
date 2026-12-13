@@ -1,56 +1,5 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — instalação completa do banco, num arquivo só
---
--- São as 6 etapas da pasta supabase/etapas/ juntas. Prefira as etapas: são
--- pequenas e, se alguma der erro, as anteriores já ficaram feitas.
--- Serve para projeto novo e para projeto antigo restaurado; pode rodar de novo:
--- não apaga nada e não desfaz o que foi mudado no painel.
--- No fim aparece "Catálogo completo e fechado", com produtos_no_catalogo = 232.
---
--- Gerado por supabase/gerar-importacao.mjs — não edite à mão.
--- ============================================================
-
--- ############################################################
--- 1/13 · etapa-1-tabelas.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 1 de 6: tabelas
---
--- Cria as tabelas do sistema. O que já existir fica como está.
--- Resultado esperado: "Success. No rows returned".
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
--- ============================================================
--- ARMAZÉM DO QUEIJO — Espinha (fonte única da verdade)
--- Postgres / Supabase
---
--- Pode rodar de novo: o que já existe é mantido como está (nada é apagado).
---
--- Princípios:
---  * Tudo é carimbado por loja (multi-loja desde o dia 1).
---  * Estoque = saldo por produto POR LOJA, rastreado por lotes com validade.
---  * Toda entrada/saída passa por `movimentacoes` (o "porquê" do estoque).
---  * Toda venda (PDV ou delivery) cai em `vendas`/`itens_venda`.
---  * KPIs (mais vendido por época, cliente inativo, perda) são CONSULTAS,
---    não tabelas — por isso a espinha vem primeiro.
---
--- POLÍTICA DE EXCLUSÃO (decisão do projeto): "nunca apaga, desativa".
---  * Entidades de negócio (produtos, clientes, lojas) usam SOFT DELETE
---    (coluna `ativo`/`ativa`). Somem da tela, mas o histórico fica intacto —
---    e no dia a dia nada trava por constraint (você não deleta, desativa).
---  * ON DELETE CASCADE só em FILHO PURO, que não existe sem o pai e é
---    apagado junto (faixas_preco de um produto, itens de uma venda, variantes,
---    config da loja).
---  * Referências que guardam HISTÓRICO (lotes, movimentacoes, vendas,
---    itens_venda -> produtos/lojas/clientes) usam ON DELETE RESTRICT: são o
---    guarda-costas do histórico financeiro.
--- ============================================================
-
 create extension if not exists "pgcrypto";
 
--- ---------- Lojas ----------
 create table if not exists lojas (
   id           uuid primary key default gen_random_uuid(),
   nome         text not null,
@@ -60,11 +9,6 @@ create table if not exists lojas (
   criado_em    timestamptz not null default now()
 );
 
--- ---------- Produtos (catálogo único: PDV + delivery) ----------
--- Dois modos de precificação:
---   'unidade' -> preço fixo por item (usa preco_venda)
---   'peso'    -> preço por kg; cliente escolhe um preset (pesos_sugeridos)
---                e o sistema calcula. Desconto por volume vem de faixas_preco.
 do $$ begin
   create type tipo_preco as enum ('unidade', 'peso');
 exception when duplicate_object then null;
@@ -79,7 +23,6 @@ create table if not exists produtos (
   tipo_preco     tipo_preco not null default 'unidade',
   preco_venda    numeric(10,2),              -- usado quando tipo_preco = 'unidade'
   preco_por_kg   numeric(10,2),              -- preço base quando tipo_preco = 'peso'
-  -- Presets em GRAMAS que o cliente toca (não digita peso livre)
   pesos_sugeridos integer[] not null default '{200,300,400,500}',
   foto_url       text,
   video_url      text,                       -- vídeo do produto (URL)
@@ -89,8 +32,6 @@ create table if not exists produtos (
   criado_em      timestamptz not null default now()
 );
 
--- ---------- Variantes de produto (kit, tamanho, sabor) ----------
--- Filho puro do produto: apaga junto (cascade). Preço só vale p/ 'unidade'.
 create table if not exists variantes (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete cascade,
@@ -103,9 +44,6 @@ create table if not exists variantes (
 );
 create index if not exists idx_variantes_produto on variantes (produto_id);
 
--- ---------- Faixas de preço por volume (desconto que sobe o ticket) ----------
--- Poucas faixas por produto. Ex.: 200g→410/kg, 500g→385/kg, 1000g→360/kg.
--- Filho puro do produto (cascade).
 create table if not exists faixas_preco (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete cascade,
@@ -115,8 +53,6 @@ create table if not exists faixas_preco (
 );
 create index if not exists idx_faixas_produto on faixas_preco (produto_id, peso_min_g);
 
--- ---------- Lotes de estoque (por produto, por loja, com validade) ----------
--- Guarda histórico de estoque -> RESTRICT (não some por acidente).
 create table if not exists lotes (
   id           uuid primary key default gen_random_uuid(),
   produto_id   uuid not null references produtos(id) on delete restrict,
@@ -129,7 +65,6 @@ create table if not exists lotes (
 create index if not exists idx_lotes_produto_loja on lotes (produto_id, loja_id);
 create index if not exists idx_lotes_validade on lotes (validade);
 
--- ---------- Movimentações (todo entra/sai do estoque) ----------
 do $$ begin
   create type tipo_movimentacao as enum ('entrada', 'venda', 'perda', 'ajuste', 'transferencia');
 exception when duplicate_object then null;
@@ -149,7 +84,6 @@ create table if not exists movimentacoes (
 create index if not exists idx_mov_produto_data on movimentacoes (produto_id, criado_em);
 create index if not exists idx_mov_loja_tipo on movimentacoes (loja_id, tipo);
 
--- ---------- Clientes ----------
 create table if not exists clientes (
   id           uuid primary key default gen_random_uuid(),
   nome         text not null,
@@ -161,7 +95,6 @@ create table if not exists clientes (
 );
 create index if not exists idx_clientes_telefone on clientes (telefone);
 
--- ---------- Vendas ----------
 do $$ begin
   create type canal_venda as enum ('pdv', 'delivery');
 exception when duplicate_object then null;
@@ -187,7 +120,6 @@ create table if not exists vendas (
   total        numeric(10,2) not null default 0,
   agendado     boolean not null default false,  -- pedido feito com a loja fechada
   agendado_para timestamptz,                    -- horário combinado (opcional)
-  -- Suporte a offline: id gerado no dispositivo para deduplicar na sincronização
   id_local     text unique,
   criado_em    timestamptz not null default now()
 );
@@ -200,7 +132,6 @@ create table if not exists itens_venda (
   produto_id     uuid not null references produtos(id) on delete restrict,
   variante_id    uuid references variantes(id) on delete set null,
   quantidade     numeric(10,3) not null default 1, -- itens por unidade
-  -- Produtos por peso: cliente escolhe o preset (estimado); balança grava o real.
   peso_estimado_g integer,                  -- preset escolhido no pedido
   peso_real_g     integer,                  -- pesado ao cortar/embalar (PDV/expedição)
   preco_unit     numeric(10,2) not null,    -- preço/un OU preço/kg congelado na venda
@@ -209,10 +140,6 @@ create table if not exists itens_venda (
 create index if not exists idx_itens_venda on itens_venda (venda_id);
 create index if not exists idx_itens_produto on itens_venda (produto_id);
 
--- ---------- Configurações da loja (regras editáveis) ----------
--- Uma linha por loja. Espelha o `lib/config-store.ts` do app; arrays/objetos
--- (cupons, horários, exceções, redes) ficam em jsonb. Config é filho puro da
--- loja (cascade).
 create table if not exists configuracoes_loja (
   loja_id            uuid primary key references lojas(id) on delete cascade,
   taxa_entrega       numeric(10,2) not null default 15,
@@ -239,12 +166,6 @@ create table if not exists configuracoes_loja (
   atualizado_em      timestamptz not null default now()
 );
 
--- ---------- Config do app (uma linha, JSON) ----------
--- Config da loja (telefone, horários, taxa, Pix, redes, cupons, hero...) numa
--- única linha em JSON, para bater entre aparelhos sem depender de Auth/multi-loja.
--- RLS LIGADO e SEM policies anon: leitura/escrita só pelas rotas de servidor
--- (service_role). A tabela normalizada configuracoes_loja acima fica para a fase
--- de Auth/multi-loja.
 create table if not exists config_app (
   id            text primary key default 'principal',
   dados         jsonb not null default '{}'::jsonb,
@@ -252,10 +173,6 @@ create table if not exists config_app (
 );
 alter table config_app enable row level security;
 
--- ---------- Catálogo do app (uma linha, JSON) ----------
--- Produtos + config por produto (vídeo/variantes) numa única linha JSON, para
--- o lojista editar/adicionar e refletir no delivery e no PDV em qualquer
--- aparelho. RLS ligado, sem policies anon: só as rotas de servidor acessam.
 create table if not exists catalogo_app (
   id            text primary key default 'principal',
   produtos      jsonb not null default '[]'::jsonb,
@@ -264,9 +181,6 @@ create table if not exists catalogo_app (
 );
 alter table catalogo_app enable row level security;
 
--- ---------- Estoque do app (uma linha, JSON) ----------
--- Saldo por produto (loja única): produtoId -> {saldo,min,validade}. RLS ligado,
--- sem policies anon: só as rotas de servidor acessam.
 create table if not exists estoque_app (
   id            text primary key default 'principal',
   saldos        jsonb not null default '{}'::jsonb,
@@ -274,12 +188,6 @@ create table if not exists estoque_app (
 );
 alter table estoque_app enable row level security;
 
--- ---------- Pedidos ao vivo (board delivery/PDV, denormalizado) ----------
--- Tabela pragmática para o fluxo ao vivo (recebimento/acompanhamento). Itens
--- ficam em jsonb (não precisa seedar o catálogo normalizado ainda). O relatório
--- financeiro/estoque usa vendas/itens_venda quando ligarmos a baixa de estoque.
--- RLS LIGADO e SEM policies para anon: todo acesso passa pelas rotas do servidor
--- (service_role). Assim nenhum dado de cliente fica exposto pela chave pública.
 create table if not exists pedidos (
   id          uuid primary key default gen_random_uuid(),
   numero      text not null,
@@ -298,13 +206,7 @@ create table if not exists pedidos (
 );
 create index if not exists idx_pedidos_criado on pedidos (criado_em desc);
 alter table pedidos enable row level security;
--- (sem create policy: apenas a service_role, que ignora RLS, acessa)
 
--- ============================================================
--- VISTAS DE APOIO (os "indicadores" nascem daqui)
--- ============================================================
-
--- Saldo consolidado por produto e loja (resolve "o que tem na outra loja")
 create or replace view estoque_atual as
 select
   l.produto_id,
@@ -314,7 +216,6 @@ select
 from lotes l
 group by l.produto_id, l.loja_id;
 
--- Lotes vencendo nos próximos 7 dias (alerta de validade)
 create or replace view alerta_validade as
 select
   lt.id as lote_id, lt.produto_id, p.nome as produto, lt.loja_id,
@@ -327,61 +228,20 @@ where lt.quantidade > 0
   and lt.validade <= current_date + interval '7 days'
 order by lt.validade asc;
 
--- ============================================================
--- SEGURANÇA (fase de Auth — NÃO habilitar ainda)
--- ============================================================
--- Quando entrar o login (Supabase Auth) + papéis dono×operador, habilitar RLS
--- por loja. Esboço (deixado comentado de propósito):
---
---   alter table vendas enable row level security;
---   create policy vendas_por_loja on vendas
---     using (loja_id in (select loja_id from usuarios_loja where user_id = auth.uid()));
---
--- Repetir o padrão para produtos, lotes, movimentacoes, clientes, etc., a partir
--- de uma tabela de vínculo usuario -> loja + papel.
+select 'etapa 1 concluída' as resultado,
+       (select count(*) from pg_tables where schemaname = 'public') as tabelas;
 
-
--- ############################################################
--- 2/13 · etapa-2-catalogo-e-pedidos.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 2 de 6: catálogo e pedidos
---
--- Colunas que o catálogo e os pedidos usam. Precisa da etapa 1.
--- Resultado esperado: uma linha "etapa 2 concluída", com 4 e 4.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- ---------- schema-produtos-relacional.sql ----------
--- ============================================================
--- Etapa 1 da migração relacional: catálogo em linhas na tabela `produtos`.
--- ADITIVO. Rode no SQL Editor. Guarda o modelo do app em jsonb (dados/cfg) +
--- colunas consultáveis (nome, categoria, preço) — uma linha por produto.
--- A migração dos dados do catalogo_app acontece sozinha no 1º acesso.
--- ============================================================
 alter table produtos add column if not exists app_id  text;
--- Índice único de app_id: precisa ser completo (não parcial) para o
--- "on conflict (app_id)". Tem nome próprio de propósito: se uma versão antiga
--- deixou um índice parcial chamado idx_produtos_app_id, este vale mesmo assim,
--- e nada precisa ser apagado.
 create unique index if not exists idx_produtos_app_id_unico on produtos (app_id);
 alter table produtos add column if not exists dados   jsonb;
 alter table produtos add column if not exists cfg     jsonb;
 alter table produtos add column if not exists ordem   integer not null default 0;
 
--- ---------- schema-pedidos-refino.sql ----------
--- ============================================================
--- Refino de PEDIDOS — histórico, pagamento (pendente/pago/parcial), observação.
--- ADITIVO e não-destrutivo. Rode no SQL Editor do Supabase.
--- ============================================================
 alter table pedidos add column if not exists historico    jsonb not null default '[]'::jsonb;
 alter table pedidos add column if not exists pago_status   text  not null default 'pendente'; -- pendente|pago|parcial
 alter table pedidos add column if not exists valor_pago    numeric(10,2) not null default 0;
 alter table pedidos add column if not exists observacao    text;
 
--- Conferência da etapa 2.
 select 'etapa 2 concluída' as resultado,
        (select count(*) from information_schema.columns
          where table_schema = 'public' and table_name = 'produtos'
@@ -390,55 +250,22 @@ select 'etapa 2 concluída' as resultado,
          where table_schema = 'public' and table_name = 'pedidos'
            and column_name in ('historico', 'pago_status', 'valor_pago', 'observacao')) as colunas_dos_pedidos;
 
-
--- ############################################################
--- 3/13 · etapa-3-atacado-e-login.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 3 de 6: atacado, perfis e login
---
--- Tabelas de perfis e usuários, campos do atacado e a função de login por
--- usuário. Precisa da etapa 1. A loja e o painel funcionam sem esta etapa
--- (o painel entra com a senha ADMIN_SENHA); ela prepara o que vem depois.
--- Resultado esperado: uma linha "etapa 3 concluída", com 3 e 1.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- ---------- schema-atacado-v2.sql ----------
--- ============================================================
--- FASE A — Fundação relacional p/ Atacado, multi-loja, peso real, perfis
--- ADITIVO e NÃO-DESTRUTIVO: só estende o schema existente. Não mexe nas
--- tabelas *_app (JSON) que o app usa hoje — nada quebra ao rodar isto.
--- Rode no SQL Editor do Supabase. Blocos independentes; pode rodar tudo.
--- ============================================================
-
--- 1) Atacado como canal de venda (além de pdv/delivery)
---    (ADD VALUE não roda dentro de transação; rode esta linha sozinha se
---     o editor reclamar.)
 alter type canal_venda add value if not exists 'atacado';
 
--- 2) Peso médio no produto (estimativa peça↔kg)
 alter table produtos add column if not exists peso_medio_g integer;
 alter table produtos add column if not exists estoque_minimo numeric(10,3) not null default 0;
--- Como o produto é vendido em cada canal (peça/kg/ambos):
 alter table produtos add column if not exists venda_pdv       jsonb not null default '{"peca":true,"kg":false}'::jsonb;
 alter table produtos add column if not exists venda_delivery  jsonb not null default '{"peca":true,"kg":false}'::jsonb;
 alter table produtos add column if not exists venda_atacado   jsonb not null default '{"ativo":false,"unidade":"kg","minimo":0,"faixas":[]}'::jsonb;
 
--- 3) Item da venda: peça física + peso solicitado/real + LOJA DE ORIGEM por item
 alter table itens_venda add column if not exists pecas          numeric(10,3);           -- qtd física de peças
 alter table itens_venda add column if not exists peso_solicitado_g integer;              -- o que o cliente pediu
 alter table itens_venda add column if not exists loja_origem_id uuid references lojas(id) on delete restrict;
 alter table itens_venda add column if not exists observacao     text;
 alter table itens_venda add column if not exists preco_editado  boolean not null default false; -- preço alterado manualmente
--- (peso_estimado_g e peso_real_g já existem no schema)
 
--- 4) Reserva de estoque no lote (disponível = quantidade - reservado)
 alter table lotes add column if not exists reservado numeric(10,3) not null default 0;
 
--- 5) Perfis e usuários (permissões por perfil) — base p/ Supabase Auth
 create table if not exists perfis (
   id          uuid primary key default gen_random_uuid(),
   nome        text not null unique,             -- 'Administrador', 'Vendedor'...
@@ -454,7 +281,6 @@ create table if not exists usuarios (
   criado_em   timestamptz not null default now()
 );
 
--- Perfil admin padrão (todas as permissões)
 insert into perfis (nome, permissoes)
 values ('Administrador', '{
   "ver_pedidos":true,"criar_pedidos":true,"editar_pedidos":true,"editar_pedidos_antigos":true,
@@ -465,7 +291,6 @@ values ('Administrador', '{
 }'::jsonb)
 on conflict (nome) do nothing;
 
--- 6) Auditoria de alterações relevantes (preço, peso, cancelamento...)
 create table if not exists auditoria (
   id          uuid primary key default gen_random_uuid(),
   usuario_id  uuid,
@@ -476,14 +301,6 @@ create table if not exists auditoria (
 );
 create index if not exists idx_auditoria_venda on auditoria (venda_id, criado_em);
 
--- ============================================================
--- 7) FUNÇÕES ATÔMICAS DE ESTOQUE (concorrência segura)
---    Toda baixa/estorno passa por aqui: trava os lotes (FOR UPDATE),
---    consome por validade (FEFO) e registra movimentação. Impede vender
---    acima do saldo mesmo com pedidos simultâneos.
--- ============================================================
-
--- Baixa FEFO na loja: consome lotes com validade mais próxima primeiro.
 create or replace function baixar_estoque(
   p_produto uuid, p_loja uuid, p_qtd numeric, p_venda uuid, p_motivo text default 'venda'
 ) returns void language plpgsql as $$
@@ -513,7 +330,6 @@ begin
   end if;
 end; $$;
 
--- Estorna todas as saídas de uma venda (cancelamento): devolve às mesmas lojas/lotes.
 create or replace function estornar_venda(p_venda uuid) returns void language plpgsql as $$
 declare m record;
 begin
@@ -526,32 +342,22 @@ begin
   end loop;
 end; $$;
 
--- Saldo disponível (soma quantidade-reservado) por produto/loja.
 create or replace function saldo_loja(p_produto uuid, p_loja uuid)
 returns numeric language sql stable as $$
   select coalesce(sum(quantidade - reservado), 0)
   from lotes where produto_id = p_produto and loja_id = p_loja;
 $$;
 
--- Saldo total do produto (todas as lojas).
 create or replace function saldo_total(p_produto uuid)
 returns numeric language sql stable as $$
   select coalesce(sum(quantidade - reservado), 0)
   from lotes where produto_id = p_produto;
 $$;
 
--- ============================================================
--- 8) RLS: ligar nas novas tabelas (acesso só via rotas de servidor / service_role)
--- ============================================================
 alter table perfis    enable row level security;
 alter table usuarios  enable row level security;
 alter table auditoria enable row level security;
 
--- ---------- schema-login.sql ----------
--- ============================================================
--- Login pelo Supabase — usuários com senha criptografada (pgcrypto).
--- ADITIVO. Rode no SQL Editor do Supabase.
--- ============================================================
 create extension if not exists pgcrypto;
 
 alter table usuarios add column if not exists email      text;
@@ -559,7 +365,6 @@ alter table usuarios add column if not exists senha_hash text;
 create unique index if not exists idx_usuarios_email
   on usuarios (lower(email)) where email is not null;
 
--- Valida email + senha (compara com o hash) e retorna o usuário + perfil.
 create or replace function verificar_login(p_email text, p_senha text)
 returns table (id uuid, nome text, email text, perfil text, permissoes jsonb)
 language sql
@@ -576,56 +381,11 @@ as $$
   limit 1;
 $$;
 
--- NÃO existe usuário nem senha de fábrica. Para criar o primeiro usuário do
--- painel, rode (trocando o e-mail e a senha por valores seus, senha com 12+
--- caracteres):
---
---   insert into usuarios (id, nome, email, senha_hash, perfil_id)
---   values (gen_random_uuid(), 'Seu nome', 'voce@exemplo.com',
---           crypt('UMA-SENHA-FORTE-SUA', gen_salt('bf', 12)),
---           (select id from perfis where nome = 'Administrador' limit 1));
---
--- Para trocar a senha de um usuário:
---
---   update usuarios set senha_hash = crypt('NOVA-SENHA-FORTE', gen_salt('bf', 12))
---   where lower(email) = 'voce@exemplo.com';
-
--- Conferência da etapa 3.
 select 'etapa 3 concluída' as resultado,
        (select count(*) from pg_tables
          where schemaname = 'public' and tablename in ('perfis', 'usuarios', 'auditoria')) as tabelas_novas,
        (select count(*) from pg_proc where proname = 'verificar_login') as funcao_de_login;
 
-
--- ############################################################
--- 4/13 · etapa-4-protecao.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 4 de 6: proteção dos dados
---
--- Liga a proteção (RLS) em todas as tabelas e tira o acesso direto da chave
--- pública: os dados só saem pelas rotas do sistema, que conferem o login.
--- Rode depois das etapas 1 a 3 (e de novo, se criar tabelas depois).
--- Resultado esperado: a lista das tabelas, todas com rls = true.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
--- ============================================================
--- SEGURANÇA DO BANCO — rode no SQL Editor do Supabase (pode rodar mais de uma
--- vez; é seguro). Faz três coisas:
---
--- 1) Liga a proteção por linha (RLS) em TODAS as tabelas. Sem regra de acesso
---    para a chave pública, nada é lido nem gravado por fora: o único caminho
---    são as rotas do servidor do sistema (que conferem login e permissão).
---    Antes, várias tabelas (produtos, lojas, clientes, vendas...) estavam sem
---    essa proteção.
--- 2) Tira da chave pública qualquer permissão direta nas tabelas e funções.
--- 3) Desativa o usuário de fábrica admin@armazem (senha "armazem", que ficou
---    pública no repositório).
--- ============================================================
-
--- 1) RLS em todas as tabelas do schema public (as atuais e as que existirem).
 do $$
 declare t record;
 begin
@@ -636,12 +396,9 @@ begin
   end loop;
 end $$;
 
--- 2) A chave pública (anon) e a de usuário logado (authenticated) não acessam
---    tabelas, sequências nem funções diretamente.
 revoke all on all tables    in schema public from anon, authenticated;
 revoke all on all sequences in schema public from anon, authenticated;
 revoke all on all functions in schema public from anon, authenticated, public;
--- O servidor do sistema (service_role) continua com acesso total.
 grant all on all tables    in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
@@ -649,7 +406,6 @@ alter default privileges in schema public revoke all on tables    from anon, aut
 alter default privileges in schema public revoke all on sequences from anon, authenticated;
 alter default privileges in schema public revoke all on functions from anon, authenticated, public;
 
--- A função de login só pode ser chamada pelo servidor do sistema.
 do $$
 begin
   if exists (select 1 from pg_proc where proname = 'verificar_login') then
@@ -659,7 +415,6 @@ begin
   end if;
 end $$;
 
--- 3) Usuário de fábrica: desativado. (O sistema também recusa a senha antiga.)
 do $$
 begin
   if exists (select 1 from information_schema.tables
@@ -668,28 +423,13 @@ begin
   end if;
 end $$;
 
--- Conferência: deve listar TODAS as tabelas com rls = true.
 select tablename, rowsecurity as rls
 from pg_tables where schemaname = 'public' order by tablename;
 
+select 'etapa 4 concluída' as resultado,
+       (select count(*) from pg_tables where schemaname = 'public') as tabelas,
+       (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity) as tabelas_sem_protecao;
 
--- ############################################################
--- 5/13 · etapa-5-catalogo-1-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 1 de 8
---
--- Carrega os produtos 1 a 29 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 29 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -698,7 +438,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -708,12 +447,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 1 a 29: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'cafe-gourmet-torrado-e-moido-250g', 'CAFÉ GOURMET TORRADO E MOÍDO 250g', 'Café gourmet', 'unidade'::tipo_preco, 42::numeric, '/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp',
        '{"id":"cafe-gourmet-torrado-e-moido-250g","nome":"CAFÉ GOURMET TORRADO E MOÍDO 250g","categoria":"Café gourmet","icone":"coffee","img":"/produtos/ola/cafe-gourmet-torrado-e-moido-250g.webp","tipo":"unidade","preco":42,"descricao":"café Gourmet Fenêtre torrado e moído – 250 gramas\nO café gourmet Fenêtre torrado é a escolha ideal para quem busca uma experiência sensorial superior na xícara. Produzido com grãos selecionados da espécie arábica , esse café apresenta qualidade elevada torra média e perfil equilibrado, características que definem a categoria gourmet .\nproduzido na Fazenda Lagoa de Boa Esperança -MG"}'::jsonb,
@@ -946,26 +683,11 @@ select 'queijo-a-tal-chica-tipo-gouda-550g', 'Queijo A tal chica tipo gouda 550g
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 1 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 6/13 · etapa-5-catalogo-2-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 2 de 8
---
--- Carrega os produtos 30 a 58 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 58 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -974,7 +696,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -984,12 +705,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 30 a 58: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'kit-3-sabores-com-ao-vinho-400g', 'Kit 3 sabores com ao vinho 400g', 'Tábua de frios', 'unidade'::tipo_preco, 52::numeric, '/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp',
        '{"id":"kit-3-sabores-com-ao-vinho-400g","nome":"Kit 3 sabores com ao vinho 400g","categoria":"Tábua de frios","icone":"tapas","img":"/produtos/ola/kit-3-sabores-com-ao-vinho-400g.webp","tipo":"unidade","preco":52,"descricao":"Produzido em Sacramento (MG), na microregião de Araxá, o Queijo J.M. é um verdadeiro queijo artesanal mineiro. 🏆 Ganhador de medalha de ouro no Prêmio do Fromage – França (2021).\n• Meia cura\n• Defumado\n• ao vinho\nUma combinação única de sabores para quem aprecia queijo artesanal de verdade."}'::jsonb,
@@ -1222,26 +941,11 @@ select 'burrata-de-vaca', 'Burrata de Vaca', 'Trufados, patês e manteigas', 'un
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 2 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 7/13 · etapa-5-catalogo-3-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 3 de 8
---
--- Carrega os produtos 59 a 87 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 87 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1250,7 +954,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1260,12 +963,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 59 a 87: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'manteiga-artesanal-real', 'Manteiga artesanal Real', 'Trufados, patês e manteigas', 'unidade'::tipo_preco, 28::numeric, '/produtos/ola/manteiga-artesanal-real.webp',
        '{"id":"manteiga-artesanal-real","nome":"Manteiga artesanal Real","categoria":"Trufados, patês e manteigas","icone":"breakfast_dining","img":"/produtos/ola/manteiga-artesanal-real.webp","tipo":"unidade","preco":28,"descricao":"Manteiga Artesanal Real – Sabor autêntico desde 1925\nCremosa, rica e naturalmente deliciosa\nSinta o verdadeiro sabor da manteiga com a tradicional Manteiga Artesanal Real. Produzida desde 1925, ela mantém viva a essência do preparo artesanal, aliando qualidade incomparável e ingredientes naturais, sem nenhum aditivo artificial. Com textura cremosa, cor amarelinha natural e um sabor marcante.\n🔸 Ingredientes: Creme de leite sal e fermento láctico\n🔸 sem corante artificiais"}'::jsonb,
@@ -1498,26 +1199,11 @@ select 'geleia-pimenta-defumada-280g', 'Geleia pimenta defumada 280g', 'Geleias'
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 3 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 8/13 · etapa-5-catalogo-4-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 4 de 8
---
--- Carrega os produtos 88 a 116 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 116 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1526,7 +1212,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1536,12 +1221,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 88 a 116: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'mini-geleia-deli-chat-40g', 'Mini geleia. Deli Chat 40g', 'Geleias', 'unidade'::tipo_preco, 14::numeric, '/produtos/ola/mini-geleia-deli-chat-40g.webp',
        '{"id":"mini-geleia-deli-chat-40g","nome":"Mini geleia. Deli Chat 40g","categoria":"Geleias","icone":"kitchen","img":"/produtos/ola/mini-geleia-deli-chat-40g.webp","tipo":"unidade","preco":14,"descricao":"Independente de suas escolhas ou preferências, é consenso que uma alimentação naturalmente colorida é sinônimo de boa saúde. Essa é a nossa proposta: entregar alimentos que, com suas cores, contribuam para uma vida mais saudável e, por que não, mais divertida?bh"}'::jsonb,
@@ -1774,26 +1457,11 @@ select 'ricota-fresca-temperada-500g', 'Ricota fresca temperada 500g', 'Queijos 
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 4 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 9/13 · etapa-5-catalogo-5-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 5 de 8
---
--- Carrega os produtos 117 a 145 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 145 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -1802,7 +1470,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -1812,12 +1479,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 117 a 145: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'minas-frescal-potinho-prox-450g', 'Minas Frescal potinho prox 450g', 'Queijos para o dia a dia', 'unidade'::tipo_preco, 25::numeric, '/produtos/ola/minas-frescal-potinho-prox-450g.webp',
        '{"id":"minas-frescal-potinho-prox-450g","nome":"Minas Frescal potinho prox 450g","categoria":"Queijos para o dia a dia","icone":"nutrition","img":"/produtos/ola/minas-frescal-potinho-prox-450g.webp","tipo":"unidade","preco":25,"descricao":"Queijo fresco de leite de soro\nQueijo com baixas calorias, sal e muito sabor. Perfeito para dietas, o Minas Frescal Light é indicado para seu café da manhã. Peso aproximado da peça:"}'::jsonb,
@@ -2050,26 +1715,11 @@ select 'queijo-goa-9-peso-aprox-520g', 'Queijo Goa #9. peso aprox. 520g', 'Zero 
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 5 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 10/13 · etapa-5-catalogo-6-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 6 de 8
---
--- Carrega os produtos 146 a 174 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 174 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -2078,7 +1728,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -2088,12 +1737,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 146 a 174: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'canastra-capao-grande-peso-900g', 'Canastra Capão Grande peso 900g', 'Zero lactose', 'unidade'::tipo_preco, 138::numeric, '/produtos/ola/canastra-capao-grande-peso-900g.webp',
        '{"id":"canastra-capao-grande-peso-900g","nome":"Canastra Capão Grande peso 900g","categoria":"Zero lactose","icone":"eco","img":"/produtos/ola/canastra-capao-grande-peso-900g.webp","tipo":"unidade","preco":138,"descricao":"O Queijo Capão Grande é produzido por Carlos Henrique Soares, na Fazenda Capão Grande, na região da Serra da Canastra, em São Roque de Minas-MG.\nOs Queijos da Fazenda Capão Grande são produzidos desde 1944, mantendo sempre a tradição de serem fabricados com Leite Cru de Gado criado livre no pasto, sal na medida, pingo e coalho, ou seja, sem nenhum aditivo ou conservante.\nEsse queijn Canastra apresenta casca lisa amarela, consistência externa firme, e o interior super macio Possui um sabor suav"}'::jsonb,
@@ -2326,26 +1973,11 @@ select 'pao-queijo-recheado-requeijao-xodo-1kg', 'Pão Queijo Recheado Requeijã
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 6 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 11/13 · etapa-5-catalogo-7-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 7 de 8
---
--- Carrega os produtos 175 a 203 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 203 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -2354,7 +1986,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -2364,12 +1995,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 175 a 203: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'biscoito-3-queijos-xodo-1kg', 'Biscoito 3 Queijos Xodó 1kg', 'Pão de queijo', 'unidade'::tipo_preco, 36::numeric, '/produtos/ola/biscoito-3-queijos-xodo-1kg.webp',
        '{"id":"biscoito-3-queijos-xodo-1kg","nome":"Biscoito 3 Queijos Xodó 1kg","categoria":"Pão de queijo","icone":"bakery_dining","img":"/produtos/ola/biscoito-3-queijos-xodo-1kg.webp","tipo":"unidade","preco":36,"descricao":"O Biscoitinho 3 Queijos Xodó de Minas combina a intensidade do parmesão e provolone com o toque especial do queijo canastra mineiro, trazendo um ,trazendo um sabor inconfundível e uma textura deliciosa, crocante por fora e macia por dentro."}'::jsonb,
@@ -2602,26 +2231,11 @@ select 'cerejas-em-caldas-375g', 'Cerejas em Caldas 375g', 'Doces', 'unidade'::t
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 7 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 12/13 · etapa-5-catalogo-8-de-8.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 5 de 6: catálogo, parte 8 de 8
---
--- Carrega os produtos 204 a 232 de 232 (fotos do próprio site).
--- Precisa das etapas 1 e 2. Só inclui o que falta: não muda produto que já
--- existe, e não faz nada depois que o catálogo foi fechado (etapa 6).
--- As partes podem ser rodadas em qualquer ordem.
--- Resultado esperado: produtos_no_catalogo = 232 (rodando as partes na ordem).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- Precisa da etapa 2 (a coluna app_id tem de existir).
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -2630,7 +2244,6 @@ begin
   end if;
 end $$;
 
--- Catálogo antigo (fotos puxadas do ola.click): guarda uma cópia...
 insert into config_app (id, dados)
 select 'catalogo-anterior',
        jsonb_build_object('guardadoEm', now(), 'produtos',
@@ -2640,12 +2253,10 @@ select 'catalogo-anterior',
 having count(*) filter (where dados->>'img' like '%olaclick%') > 0
 on conflict (id) do nothing;
 
--- ...e tira esses produtos da loja, sem apagar.
 update produtos
    set app_id = null, ativo = false, arquivado_em = coalesce(arquivado_em, now())
  where app_id is not null and dados->>'img' like '%olaclick%';
 
--- Produtos 204 a 232: um comando por produto.
 insert into produtos (app_id, nome, categoria, tipo_preco, preco_venda, foto_url, dados, cfg, ordem, ativo)
 select 'bala-de-doce-de-leite-400g', 'Bala de Doce de Leite 400g', 'Doces', 'unidade'::tipo_preco, 36::numeric, '/produtos/ola/bala-de-doce-de-leite-400g.webp',
        '{"id":"bala-de-doce-de-leite-400g","nome":"Bala de Doce de Leite 400g","categoria":"Doces","icone":"cake","img":"/produtos/ola/bala-de-doce-de-leite-400g.webp","tipo":"unidade","preco":36,"descricao":"Com casquinha crocante por fora e cremosa por dentro, a Bala de Doce de Leite Puxa-Puxa é daquelas que fazem a gente voltar no tempo. Tem sabor de infância, de casa de vó, de mimo guardado na latinha da cozinha.\n\nFeita com somente leite e açúcar, ingredientes de qualidade, essa bala encanta logo na primeira mordida. E o mais curioso: ela matura com o tempo. Recém-feita, é cremosa e macia. Depois de alguns dias, fica mais firme e cristalizada por fora – e as duas versões são deliciosas."}'::jsonb,
@@ -2878,28 +2489,11 @@ select 'pimenta-cumari-vermelha-300g', 'Pimenta Cumari Vermelha 300g', 'Pimentas
  where not exists (select 1 from config_app where id = 'carga-catalogo')
 on conflict (app_id) do nothing;
 
-select count(*) as produtos_no_catalogo from produtos where app_id is not null;
+select 'etapa 5, parte 8 de 8 concluída' as resultado,
+       count(*) as produtos_no_catalogo
+  from produtos
+ where app_id is not null;
 
-
--- ############################################################
--- 13/13 · etapa-6-fechamento.sql
--- ############################################################
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 6 de 6: fechamento do catálogo
---
--- Confere se os 232 produtos entraram, grava a ordem das categorias, refaz a
--- cópia de reserva e marca o catálogo como carregado. Depois disto, rodar as
--- partes do catálogo de novo não muda nada — o que você editar no painel fica.
--- Precisa das 8 partes da etapa 5.
--- Resultado esperado: "Catálogo completo e fechado", com produtos_no_catalogo = 232.
--- Se aparecer "FALTAM PRODUTOS", rode as partes que ficaram para trás e esta de novo.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- 1) Abre o fechamento — só se os 232 produtos estão no catálogo e ele ainda
---    não foi fechado.
 with esperado (app_id) as (values
   ('cafe-gourmet-torrado-e-moido-250g'), ('queijo-figueira-fazenda-atalaia'), ('queijo-emmental-fracionado'), ('kit-3-sabores-com-cafe-400g'),
   ('goiabada-e-marrom-glace-em-lata-jugu'), ('queijo-coalho-430g'), ('queijo-coalho-possamai-ate-590gcopy'), ('queijo-esmeralda-peso-aprox-430g'),
@@ -2968,7 +2562,6 @@ select 'carga-catalogo',
           where not exists (select 1 from produtos p where p.app_id = e.app_id))
 on conflict (id) do nothing;
 
--- 2) Ordem das categorias na loja (a do cardápio) — só neste fechamento.
 insert into config_app (id, dados)
 select 'principal', jsonb_build_object('categorias', '["Café gourmet","Novidades","Promoção","Coalho","Tábua de frios","Congelados","Queijo casca florida","Desidratados, grissini e risoto","Trufados, patês e manteigas","Charcutaria e defumados","Geleias","Queijos para o dia a dia","Queijo Canastra","Queijo de cabra","Queijo meia cura","Queijo de búfala","Parmesão","Zero lactose","Zero açúcar e zero lactose","Zero açúcar","Pão de queijo","Molhos e antepastos","Doces","Mel","Queijo de ovelha","Pimentas"]'::jsonb)
  where exists (select 1 from config_app where id = 'carga-catalogo' and dados->>'estado' = 'fechando')
@@ -2976,8 +2569,6 @@ on conflict (id) do update
    set dados = jsonb_set(coalesce(config_app.dados, '{}'::jsonb), '{categorias}', excluded.dados->'categorias'),
        atualizado_em = now();
 
--- 3) Cópia de reserva em JSON (a mesma que o painel refaz a cada salvamento):
---    assim uma cópia antiga nunca volta por engano.
 insert into catalogo_app (id, produtos, cfg, atualizado_em)
 select 'principal',
        jsonb_agg(dados order by ordem),
@@ -2990,12 +2581,10 @@ having count(*) > 0
 on conflict (id) do update
    set produtos = excluded.produtos, cfg = excluded.cfg, atualizado_em = excluded.atualizado_em;
 
--- 4) Fecha: a partir daqui as partes do catálogo não mudam mais nada.
 update config_app
    set dados = dados || jsonb_build_object('estado', 'concluida'), atualizado_em = now()
  where id = 'carga-catalogo' and dados->>'estado' = 'fechando';
 
--- Resultado.
 select case when exists (select 1 from config_app where id = 'carga-catalogo')
             then 'Catálogo completo e fechado'
             else 'FALTAM PRODUTOS: rode as partes da etapa 5 que ficaram para trás e depois esta etapa de novo'

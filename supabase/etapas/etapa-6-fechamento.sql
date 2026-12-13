@@ -1,19 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA 6 de 6: fechamento do catálogo
---
--- Confere se os 232 produtos entraram, grava a ordem das categorias, refaz a
--- cópia de reserva e marca o catálogo como carregado. Depois disto, rodar as
--- partes do catálogo de novo não muda nada — o que você editar no painel fica.
--- Precisa das 8 partes da etapa 5.
--- Resultado esperado: "Catálogo completo e fechado", com produtos_no_catalogo = 232.
--- Se aparecer "FALTAM PRODUTOS", rode as partes que ficaram para trás e esta de novo.
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Pode rodar de novo sem problema. Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
--- 1) Abre o fechamento — só se os 232 produtos estão no catálogo e ele ainda
---    não foi fechado.
 with esperado (app_id) as (values
   ('cafe-gourmet-torrado-e-moido-250g'), ('queijo-figueira-fazenda-atalaia'), ('queijo-emmental-fracionado'), ('kit-3-sabores-com-cafe-400g'),
   ('goiabada-e-marrom-glace-em-lata-jugu'), ('queijo-coalho-430g'), ('queijo-coalho-possamai-ate-590gcopy'), ('queijo-esmeralda-peso-aprox-430g'),
@@ -82,7 +66,6 @@ select 'carga-catalogo',
           where not exists (select 1 from produtos p where p.app_id = e.app_id))
 on conflict (id) do nothing;
 
--- 2) Ordem das categorias na loja (a do cardápio) — só neste fechamento.
 insert into config_app (id, dados)
 select 'principal', jsonb_build_object('categorias', '["Café gourmet","Novidades","Promoção","Coalho","Tábua de frios","Congelados","Queijo casca florida","Desidratados, grissini e risoto","Trufados, patês e manteigas","Charcutaria e defumados","Geleias","Queijos para o dia a dia","Queijo Canastra","Queijo de cabra","Queijo meia cura","Queijo de búfala","Parmesão","Zero lactose","Zero açúcar e zero lactose","Zero açúcar","Pão de queijo","Molhos e antepastos","Doces","Mel","Queijo de ovelha","Pimentas"]'::jsonb)
  where exists (select 1 from config_app where id = 'carga-catalogo' and dados->>'estado' = 'fechando')
@@ -90,8 +73,6 @@ on conflict (id) do update
    set dados = jsonb_set(coalesce(config_app.dados, '{}'::jsonb), '{categorias}', excluded.dados->'categorias'),
        atualizado_em = now();
 
--- 3) Cópia de reserva em JSON (a mesma que o painel refaz a cada salvamento):
---    assim uma cópia antiga nunca volta por engano.
 insert into catalogo_app (id, produtos, cfg, atualizado_em)
 select 'principal',
        jsonb_agg(dados order by ordem),
@@ -104,12 +85,10 @@ having count(*) > 0
 on conflict (id) do update
    set produtos = excluded.produtos, cfg = excluded.cfg, atualizado_em = excluded.atualizado_em;
 
--- 4) Fecha: a partir daqui as partes do catálogo não mudam mais nada.
 update config_app
    set dados = dados || jsonb_build_object('estado', 'concluida'), atualizado_em = now()
  where id = 'carga-catalogo' and dados->>'estado' = 'fechando';
 
--- Resultado.
 select case when exists (select 1 from config_app where id = 'carga-catalogo')
             then 'Catálogo completo e fechado'
             else 'FALTAM PRODUTOS: rode as partes da etapa 5 que ficaram para trás e depois esta etapa de novo'

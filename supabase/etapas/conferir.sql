@@ -1,14 +1,3 @@
--- ============================================================
--- ARMAZÉM DO QUEIJO — CONFERÊNCIA DO BANCO
---
--- Mostra em que pé está o banco e qual é o próximo passo. Não muda nada:
--- pode rodar quantas vezes quiser, antes, durante ou depois das etapas.
--- Precisa só da etapa 1 (tabelas).
---
--- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
--- Gerado por supabase/gerar-importacao.mjs.
--- ============================================================
-
 select case
          when s.colunas_do_catalogo < 4 then 'Rode a etapa 2'
          when s.tabelas_da_etapa_3 < 3 then 'Rode a etapa 3'
