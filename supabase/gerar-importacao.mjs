@@ -46,8 +46,8 @@ const PARTES_CATALOGO = 8;
 const porParte = Math.ceil(N / PARTES_CATALOGO);
 const TOTAL_ETAPAS = 6;
 
-const cab = (numero, titulo, linhas) => `-- ============================================================
--- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA ${numero} de ${TOTAL_ETAPAS}: ${titulo}
+const cab = (numero, titulo, linhas, rotulo = ` de ${TOTAL_ETAPAS}`) => `-- ============================================================
+-- ARMAZÉM DO QUEIJO — banco em etapas · ETAPA ${numero}${rotulo}: ${titulo}
 --
 ${linhas.map((l) => `-- ${l}`.trimEnd()).join("\n")}
 --
@@ -255,6 +255,150 @@ select case when exists (select 1 from config_app where id = 'carga-catalogo')
 `;
 
 // ---------------------------------------------------------------------------
+// Etapa 7 (opcional) — Catálogo de Natal
+// ---------------------------------------------------------------------------
+// A lista da campanha de Natal 2026 — a mesma da página da bio: o Queijo do
+// Reino em destaque e os "mais pedidos pra ceia". O dono muda depois no painel
+// (Organizar catálogo → Catálogo de Natal).
+// Selo vazio = selo padrão "Natal". Na loja, quem tem selo próprio aparece
+// primeiro: só o Reino tem, para abrir a seção de Natal.
+const NATAL = [
+  ["queijo-reino-cuia", "A Rainha do Natal"],
+  ["queijo-tetra", ""],
+  ["kit-provolone-s-lombo-defumado", ""],
+  ["salame-italiano-redinha", ""],
+  ["geleia-pimenta-defumada-280g", ""],
+];
+for (const [id, selo] of NATAL) {
+  if (!itens.some((i) => i.app_id === id)) throw new Error(`Natal: ${id} não está no catálogo`);
+  if (selo.length > 28) throw new Error(`Natal: selo grande demais: ${selo}`);
+}
+const nomeDe = (id) => itens.find((i) => i.app_id === id).nome;
+
+const GUARDA_ETAPA_2 = `-- Precisa da etapa 2 (a coluna app_id tem de existir).
+do $$
+begin
+  if not exists (select 1 from information_schema.columns
+                  where table_schema = 'public' and table_name = 'produtos' and column_name = 'app_id') then
+    raise exception 'Rode antes a etapa 2 (catálogo e pedidos).';
+  end if;
+end $$;`;
+
+const etapa7 =
+  cab(
+    7,
+    "Catálogo de Natal",
+    [
+      "Coloca no Catálogo de Natal os produtos da campanha (a mesma lista da",
+      "página da bio), cada um com o seu selo:",
+      ...NATAL.map(([id, selo]) =>
+        selo ? `  • ${nomeDe(id)} — selo "${selo}" (aparece primeiro)` : `  • ${nomeDe(id)} — selo "Natal"`
+      ),
+      "Precisa do catálogo no banco (etapas 5 e 6, ou o botão Importar do painel).",
+      "Marca uma vez só: rodar de novo não muda nada, e o que você mudar no painel",
+      "(Organizar catálogo → Catálogo de Natal) fica.",
+      `Resultado esperado: "Catálogo de Natal pronto", com produtos_de_natal = ${NATAL.length}.`,
+    ],
+    " (opcional, depois da 6)"
+  ) +
+  `
+${GUARDA_ETAPA_2}
+
+-- 1) Marca os produtos — uma vez só, e só quando todos já estão no catálogo.
+with lista (app_id, selo) as (values
+${NATAL.map(([id, selo]) => `  (${txt(id)}, ${txt(selo)})`).join(",\n")}
+),
+marca as (
+  insert into config_app (id, dados)
+  select 'natal-2026', jsonb_build_object('em', now(), 'produtos', (select count(*) from lista))
+   where (select count(*) from produtos p join lista l on l.app_id = p.app_id
+           where coalesce(p.dados->>'img', '') not like '%olaclick%') = (select count(*) from lista)
+  on conflict (id) do nothing
+  returning id
+)
+update produtos p
+   set dados = (p.dados - 'seloNatal')
+               || jsonb_strip_nulls(jsonb_build_object('natal', true, 'seloNatal', nullif(l.selo, '')))
+  from lista l
+ where p.app_id = l.app_id
+   and exists (select 1 from marca);
+
+-- 2) A cópia de reserva em JSON acompanha (a mesma que o painel refaz ao salvar).
+insert into catalogo_app (id, produtos, cfg, atualizado_em)
+select 'principal',
+       jsonb_agg(dados order by ordem),
+       coalesce(jsonb_object_agg(app_id, coalesce(cfg, '{}'::jsonb)), '{}'::jsonb),
+       now()
+  from produtos
+ where app_id is not null
+having count(*) > 0
+on conflict (id) do update
+   set produtos = excluded.produtos, cfg = excluded.cfg, atualizado_em = excluded.atualizado_em;
+
+-- Resultado.
+select case when exists (select 1 from config_app where id = 'natal-2026')
+            then 'Catálogo de Natal pronto'
+            else 'O catálogo ainda não está no banco: rode antes as etapas 5 e 6 e depois esta de novo'
+       end as resultado,
+       count(*) filter (where (dados->>'natal')::boolean) as produtos_de_natal,
+       string_agg(nome || ' — ' || coalesce(dados->>'seloNatal', 'Natal'), ' · '
+                  order by (dados ? 'seloNatal') desc, ordem)
+         filter (where (dados->>'natal')::boolean) as quais
+  from produtos
+ where app_id is not null;
+`;
+
+// ---------------------------------------------------------------------------
+// Conferência — mostra em que pé está o banco e qual o próximo passo
+// ---------------------------------------------------------------------------
+const conferir = `-- ============================================================
+-- ARMAZÉM DO QUEIJO — CONFERÊNCIA DO BANCO
+--
+-- Mostra em que pé está o banco e qual é o próximo passo. Não muda nada:
+-- pode rodar quantas vezes quiser, antes, durante ou depois das etapas.
+-- Precisa só da etapa 1 (tabelas).
+--
+-- Cole este arquivo inteiro no SQL Editor do Supabase e clique em "Run".
+-- Gerado por supabase/gerar-importacao.mjs.
+-- ============================================================
+
+select case
+         when s.colunas_do_catalogo < 4 then 'Rode a etapa 2'
+         when s.tabelas_da_etapa_3 < 3 then 'Rode a etapa 3'
+         when s.tabelas_sem_protecao > 0 or s.chave_publica_le_pedidos then 'Rode a etapa 4'
+         when s.produtos_antigos_na_loja > 0
+           then 'Rode qualquer parte da etapa 5: ela tira da loja o catálogo antigo (fotos do ola.click)'
+         when s.catalogo is distinct from 'concluida' and s.produtos_no_catalogo < ${N}
+           then 'Rode as partes da etapa 5 que faltam'
+         when s.catalogo is distinct from 'concluida' then 'Rode a etapa 6'
+         when s.produtos_de_natal = 0
+           then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
+         else 'Banco pronto. Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
+       end as proximo_passo,
+       s.*
+  from (
+    select
+      (select count(*) from pg_tables where schemaname = 'public') as tabelas,
+      (select count(*) from pg_tables where schemaname = 'public' and not rowsecurity) as tabelas_sem_protecao,
+      has_table_privilege('anon', 'public.pedidos', 'select') as chave_publica_le_pedidos,
+      (select count(*) from information_schema.columns
+        where table_schema = 'public' and table_name = 'produtos'
+          and column_name in ('app_id', 'dados', 'cfg', 'ordem')) as colunas_do_catalogo,
+      (select count(*) from pg_tables
+        where schemaname = 'public' and tablename in ('perfis', 'usuarios', 'auditoria')) as tabelas_da_etapa_3,
+      (select count(*) from produtos p where to_jsonb(p)->>'app_id' is not null) as produtos_no_catalogo,
+      (select count(*) from produtos p
+        where to_jsonb(p)->>'app_id' is not null
+          and to_jsonb(p)->'dados'->>'img' like '%olaclick%') as produtos_antigos_na_loja,
+      (select dados->>'estado' from config_app where id = 'carga-catalogo') as catalogo,
+      (select count(*) from produtos p
+        where to_jsonb(p)->>'app_id' is not null
+          and coalesce((to_jsonb(p)->'dados'->>'natal')::boolean, false)) as produtos_de_natal,
+      (select count(*) from pedidos) as pedidos
+  ) s;
+`;
+
+// ---------------------------------------------------------------------------
 // Grava
 // ---------------------------------------------------------------------------
 const ETAPAS = path.join(AQUI, "etapas");
@@ -270,6 +414,13 @@ const arquivos = [
   ["etapa-6-fechamento.sql", etapa6],
 ];
 for (const [nome, conteudo] of arquivos) fs.writeFileSync(path.join(ETAPAS, nome), conteudo);
+
+// Fora dos arquivos juntos: o Natal é opcional, e a conferência não muda nada.
+const avulsos = [
+  ["etapa-7-natal.sql", etapa7],
+  ["conferir.sql", conferir],
+];
+for (const [nome, conteudo] of avulsos) fs.writeFileSync(path.join(ETAPAS, nome), conteudo);
 
 const junta = (titulo, linhas, partes) =>
   `-- ============================================================
@@ -315,7 +466,7 @@ const instalar = junta(
 fs.writeFileSync(path.join(AQUI, "00-instalar-tudo.sql"), instalar);
 
 console.log("etapas/:");
-for (const [nome, conteudo] of arquivos)
+for (const [nome, conteudo] of [...arquivos, ...avulsos])
   console.log(`  ${nome.padEnd(34)} ${String(Math.round(Buffer.byteLength(conteudo) / 1024)).padStart(3)} KB`);
 console.log(`importar-produtos.sql  ${Math.round(Buffer.byteLength(importar) / 1024)} KB`);
 console.log(`00-instalar-tudo.sql   ${Math.round(Buffer.byteLength(instalar) / 1024)} KB`);
