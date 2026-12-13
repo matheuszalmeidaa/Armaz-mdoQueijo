@@ -63,6 +63,10 @@ export default function EntrarPage() {
       setErro(
         "A senha mestra configurada na Vercel é curta demais. Use uma ADMIN_SENHA com 12 caracteres ou mais e faça o Redeploy."
       );
+    } else if (j?.motivo === "banco_fora") {
+      setErro(
+        "Não deu para conferir seu email agora: o site não está conseguindo falar com o banco de dados. Enquanto isso, só a senha mestra entra (deixe o email em branco)."
+      );
     } else if (j?.motivo === "indisponivel") {
       setErro("Login indisponível: o servidor ainda não está configurado.");
     } else {

@@ -78,6 +78,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, motivo: "indisponivel" }, { status: 503 });
 
   const padrao = senhaBloqueada(senha);
+  // O banco chegou a conferir o email? (falha de rede não tem código de erro)
+  let bancoRespondeu = false;
 
   if (!padrao) {
     // 1) Usuário do banco
@@ -89,6 +91,7 @@ export async function POST(request: Request) {
         const { data, error } = await db
           .rpc("verificar_login", { p_email: email, p_senha: senha })
           .abortSignal(AbortSignal.timeout(5000));
+        bancoRespondeu = !error || Boolean(error.code);
         if (!error && Array.isArray(data) && data.length > 0) {
           zerarLimite(chave);
           return abrirSessao(
@@ -128,9 +131,13 @@ export async function POST(request: Request) {
   // Ajuda o dono a entender por que não entra (não ajuda um invasor: nesses
   // casos ninguém entra de jeito nenhum).
   const emergencia = process.env.ADMIN_SENHA ?? "";
+  // Quando o email não pôde ser conferido (sem email ou banco fora do ar), só a
+  // senha mestra entra: diz o que impede, em vez de "email ou senha incorretos".
+  const soMestra = !bancoRespondeu;
   let motivo: string | undefined;
   if (padrao) motivo = "senha_padrao";
-  else if (!email && !emergencia) motivo = "sem_senha";
-  else if (!email && emergencia.length < MIN_SENHA_MESTRA) motivo = "senha_curta";
+  else if (soMestra && !emergencia) motivo = "sem_senha";
+  else if (soMestra && emergencia.length < MIN_SENHA_MESTRA) motivo = "senha_curta";
+  else if (email && !bancoRespondeu) motivo = "banco_fora";
   return NextResponse.json({ ok: false, ...(motivo ? { motivo } : {}) }, { status: 401 });
 }
