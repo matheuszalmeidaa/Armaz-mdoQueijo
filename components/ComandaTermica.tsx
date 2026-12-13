@@ -5,6 +5,7 @@
 // de forma automática quando entra um pedido novo (ver Recebimento).
 
 import type { PedidoLive } from "@/lib/pedidos-store";
+import { ajusteDoPedido, rotuloAjuste, somaDosItens } from "@/lib/pedido-ui";
 
 const brl = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -93,6 +94,22 @@ export function ComandaTermica({ pedido }: { pedido: PedidoLive | null }) {
           ))}
 
           <Hr />
+
+          {ajusteDoPedido(pedido) !== 0 && (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Produtos</span>
+                <span>{brl(somaDosItens(pedido.itens))}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>{rotuloAjuste(pedido, ajusteDoPedido(pedido))}</span>
+                <span>
+                  {ajusteDoPedido(pedido) < 0 ? "- " : ""}
+                  {brl(Math.abs(ajusteDoPedido(pedido)))}
+                </span>
+              </div>
+            </>
+          )}
 
           <div
             style={{

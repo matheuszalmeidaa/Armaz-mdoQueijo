@@ -10,7 +10,9 @@
 
 import { useEffect, useState } from "react";
 
-export type StatusLive = "Novo" | "Preparando" | "Em rota" | "Entregue";
+// "Cancelado" é um status de verdade: fora do fluxo, fora das somas de venda.
+// (Antes, cancelar marcava o pedido como "Entregue".)
+export type StatusLive = "Novo" | "Preparando" | "Em rota" | "Entregue" | "Cancelado";
 export const FLUXO: StatusLive[] = ["Novo", "Preparando", "Em rota", "Entregue"];
 
 export type ItemLive = {
@@ -436,13 +438,14 @@ export function avancarStatus(id: string) {
   const p = fonte.find((x) => x.id === id);
   if (!p) return;
   const i = FLUXO.indexOf(p.status);
-  if (i < FLUXO.length - 1)
+  // Fora do fluxo (cancelado) não avança: reabrir é uma ação própria.
+  if (i >= 0 && i < FLUXO.length - 1)
     salvarPedido(id, { status: FLUXO[i + 1] }, `Status: ${FLUXO[i + 1]}`);
 }
 
 // Define um status específico (gestão pode pular etapas).
-export function definirStatus(id: string, status: StatusLive) {
-  salvarPedido(id, { status }, `Status: ${status}`);
+export function definirStatus(id: string, status: StatusLive, evento?: string): Promise<boolean> {
+  return salvarPedido(id, { status }, evento ?? `Status: ${status}`);
 }
 
 // Edição genérica do pedido (itens, total, pagamento, status, obs...) com
@@ -461,7 +464,10 @@ type PatchPedido = Partial<
   >
 >;
 
-export function salvarPedido(id: string, patch: PatchPedido, evento?: string) {
+// Devolve se o servidor gravou (em modo só-local, sem banco, vale o aparelho).
+// Quem chama pode avisar o operador quando NÃO gravou — sem isso a tela dizia
+// "atualizado" e, segundos depois, o valor antigo voltava sem explicação.
+export function salvarPedido(id: string, patch: PatchPedido, evento?: string): Promise<boolean> {
   const aplicar = (p: PedidoLive): PedidoLive => ({
     ...p,
     ...patch,
@@ -485,19 +491,22 @@ export function salvarPedido(id: string, patch: PatchPedido, evento?: string) {
   if (patch.observacao !== undefined) body.observacao = patch.observacao;
   if (evento && atual) body.historico = atual.historico;
 
-  fetch(`/api/pedidos/${id}`, {
+  return fetch(`/api/pedidos/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   })
-    .then(() => refetch())
-    .catch(() => {});
+    .then(async (r) => {
+      await refetch();
+      return r.ok || modoServidor === false;
+    })
+    .catch(() => modoServidor === false);
 }
 
 // Marca pago/pendente (compat + novo status de pagamento).
-export function marcarPago(id: string, pago: boolean) {
+export function marcarPago(id: string, pago: boolean): Promise<boolean> {
   const p = cacheLista.find((x) => x.id === id);
-  salvarPedido(
+  return salvarPedido(
     id,
     {
       pago,
@@ -624,6 +633,7 @@ export const chaveCliente = (p: { telefone?: string; cliente: string }) =>
 function agregarClientes(lista: PedidoLive[]): ClienteAgg[] {
   const mapa = new Map<string, ClienteAgg>();
   for (const p of lista) {
+    if (p.status === "Cancelado") continue; // pedido cancelado não conta como compra
     const chave = chaveCliente(p);
     if (!chave) continue;
     const atual = mapa.get(chave);

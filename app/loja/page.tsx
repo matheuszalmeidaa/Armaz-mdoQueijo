@@ -15,6 +15,8 @@ import { useConfig, proximaAbertura, avisoLojaFechada, useStatusLoja } from "@/l
 import { linksRedes } from "@/lib/redes";
 import { RodapeLoja } from "@/components/RodapeLoja";
 import { useProdutoCfg } from "@/lib/produto-config-store";
+import { CAT_NATAL, TITULO_NATAL } from "@/lib/natal";
+import { BolinhasNatal, BrilhosNatal, SeloNatal, BolinhaIcone } from "@/components/Natal";
 
 const semAcento = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -95,10 +97,22 @@ export default function LojaHome() {
   const visiveis = CATALOGO.filter(
     (p) => !cfgMapa[p.id]?.oculto && !ocultas.includes(p.categoria)
   );
-  const lista =
-    catAtual === "Todos"
+  // Catálogo de Natal: os produtos que o lojista marcou. Vira uma seção no
+  // topo da loja e um filtro próprio (link /loja?categoria=Natal).
+  const natalinos = visiveis
+    .filter((p) => p.natal)
+    .sort((a, b) => Number(Boolean(b.seloNatal)) - Number(Boolean(a.seloNatal)));
+  const verNatal = natalinos.length > 0 && semAcento(catAtual) === semAcento(CAT_NATAL);
+  const lista = verNatal
+    ? natalinos
+    : catAtual === "Todos"
       ? visiveis
       : visiveis.filter((p) => naCategoria(p, catAtual));
+  const grupos: { titulo: string; itens: Produto[] }[] = verNatal
+    ? [{ titulo: TITULO_NATAL, itens: natalinos }]
+    : (catAtual === "Todos" ? CATS : [catAtual])
+        .filter((c) => lista.some((p) => naCategoria(p, c)))
+        .map((c) => ({ titulo: c, itens: lista.filter((p) => naCategoria(p, c)) }));
 
   // Busca por nome, categoria ou descrição — sem depender de acento/maiúscula;
   // todas as palavras digitadas precisam aparecer. Nome que bate vem primeiro.
@@ -270,21 +284,74 @@ export default function LojaHome() {
         {/* Categorias */}
         <section className={`mt-md lg:mt-lg ${buscando ? "hidden" : ""}`}>
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-md lg:flex-wrap">
-            {["Todos", ...CATS].map((c) => (
-              <button
-                key={c}
-                onClick={() => escolherCat(c)}
-                className={`flex-shrink-0 rounded-full border px-4 py-2 text-label-md ${
-                  catAtual === c
-                    ? "border-primary bg-primary text-on-primary shadow-sm"
-                    : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-outline"
-                }`}
-              >
-                {c}
-              </button>
-            ))}
+            {["Todos", ...(natalinos.length > 0 ? [CAT_NATAL] : []), ...CATS].map((c) =>
+              c === CAT_NATAL && natalinos.length > 0 ? (
+                <button
+                  key="__natal"
+                  onClick={() => escolherCat(CAT_NATAL)}
+                  className={`flex flex-shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-label-md font-semibold ${
+                    verNatal
+                      ? "border-[#b3261e] bg-[#b3261e] text-white shadow-sm"
+                      : "border-[#e2b74e] bg-[#fff6dc] text-[#7a3d06] hover:border-[#cf9320]"
+                  }`}
+                >
+                  <BolinhaIcone cor={verNatal ? "#f3c94f" : "#c8322b"} />
+                  Natal
+                </button>
+              ) : (
+                <button
+                  key={c}
+                  onClick={() => escolherCat(c)}
+                  className={`flex-shrink-0 rounded-full border px-4 py-2 text-label-md ${
+                    catAtual === c
+                      ? "border-primary bg-primary text-on-primary shadow-sm"
+                      : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-outline"
+                  }`}
+                >
+                  {c}
+                </button>
+              )
+            )}
           </div>
         </section>
+
+        {/* Catálogo de Natal: seção de destaque no topo da loja */}
+        {!buscando && catAtual === "Todos" && natalinos.length > 0 && (
+          <section className="mt-lg px-md" aria-label={TITULO_NATAL}>
+            <div
+              className="relative overflow-hidden rounded-3xl border border-[#e6c36a]/80 p-md shadow-[0_10px_30px_-18px_rgba(160,100,0,0.7)] lg:p-lg"
+              style={{ background: "linear-gradient(160deg,#fffaf0 0%,#fdf0cf 55%,#f8e2b4 100%)" }}
+            >
+              <BolinhasNatal className="pointer-events-none absolute -top-0.5 right-4 h-16 w-24 lg:right-8 lg:h-20 lg:w-28" />
+              <div className="flex items-end justify-between gap-3 pr-24 lg:pr-32">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9a5a0c]">
+                    Seleção da casa
+                  </span>
+                  <h3 className="font-marca text-[26px] font-bold leading-tight text-[#3d2204] lg:text-[32px]">
+                    {TITULO_NATAL}
+                  </h3>
+                </div>
+              </div>
+              <div className="no-scrollbar -mx-md mt-3 flex gap-gutter overflow-x-auto px-md pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-md lg:overflow-visible lg:px-0 xl:grid-cols-5">
+                {natalinos.slice(0, 10).map((p) => (
+                  <div key={p.id} className="w-[44vw] max-w-[13rem] flex-shrink-0 lg:w-auto lg:max-w-none">
+                    <CardProduto produto={p} />
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => escolherCat(CAT_NATAL)}
+                className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#b3261e] px-4 py-2 text-label-md font-semibold text-white shadow-sm active:scale-95"
+              >
+                Ver o catálogo de Natal
+                <span className="num font-normal opacity-80">({natalinos.length})</span>
+                <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Comprados anteriormente (neste aparelho) */}
         {!buscando && catAtual === "Todos" && compradosAntes.length > 0 && (
@@ -361,28 +428,24 @@ export default function LojaHome() {
           )}
           {/* Com filtro: só a categoria escolhida. Em "Todos": cada categoria
               que tem produto (um produto pode aparecer em mais de uma). */}
-          {(catAtual === "Todos" ? CATS : [catAtual]).filter((c) => lista.some((p) => naCategoria(p, c))).map(
-            (c) => {
-              const itens = lista.filter((p) => naCategoria(p, c));
-              return (
-                <div key={c} className="mb-xl">
-                  <div className="mb-3 flex items-baseline justify-between gap-3">
-                    <h3 className="font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
-                      {c}
-                    </h3>
-                    <span className="num text-label-sm text-on-surface-variant">
-                      {itens.length} {itens.length === 1 ? "produto" : "produtos"}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-gutter sm:grid-cols-3 lg:grid-cols-4 lg:gap-md xl:grid-cols-5">
-                    {itens.map((p) => (
-                      <CardProduto key={p.id} produto={p} />
-                    ))}
-                  </div>
-                </div>
-              );
-            }
-          )}
+          {grupos.map(({ titulo, itens }) => (
+            <div key={titulo} className="mb-xl">
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h3 className="flex items-center gap-2 font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+                  {verNatal && <BolinhaIcone className="h-5 w-5" />}
+                  {titulo}
+                </h3>
+                <span className="num text-label-sm text-on-surface-variant">
+                  {itens.length} {itens.length === 1 ? "produto" : "produtos"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-gutter sm:grid-cols-3 lg:grid-cols-4 lg:gap-md xl:grid-cols-5">
+                {itens.map((p) => (
+                  <CardProduto key={p.id} produto={p} />
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       </div>
 
@@ -525,7 +588,11 @@ function CardProduto({ produto }: { produto: Produto }) {
   }
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-outline-variant/70 bg-surface-container-lowest shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md">
+    <div className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-surface-container-lowest transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
+        produto.natal
+          ? "border-[#dcae4a] shadow-[0_8px_24px_-10px_rgba(201,139,27,0.75)] ring-1 ring-[#f6dc94]/70"
+          : "border-outline-variant/70 shadow-card"
+      }`}>
       {/* Área clicável (foto + textos) → página do produto */}
       <Link
         href={`/produto/${produto.id}`}
@@ -540,6 +607,12 @@ function CardProduto({ produto }: { produto: Produto }) {
           icone={produto.icone}
           className={`aspect-square w-full transition-transform duration-500 ease-mola group-hover:scale-[1.04] ${esgotado ? "opacity-50 grayscale" : ""}`}
         />
+        {produto.natal && (
+          <>
+            <BrilhosNatal className="pointer-events-none absolute inset-0 z-[4] h-full w-full" />
+            <BolinhasNatal className="pointer-events-none absolute -top-0.5 right-1.5 z-[5] h-12 w-[4.5rem] drop-shadow-[0_2px_2px_rgba(0,0,0,0.25)]" />
+          </>
+        )}
         {badges.length > 0 && (
           <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
             {badges.map((b) => (
@@ -570,6 +643,8 @@ function CardProduto({ produto }: { produto: Produto }) {
         </button>
       </div>
       <div className="flex flex-grow flex-col p-3">
+        {/* Selo abaixo da foto: cabe inteiro no celular, sem disputar espaço com o "+". */}
+        {produto.natal && <SeloNatal texto={produto.seloNatal} className="mb-1.5 w-fit" />}
         <h4 className="line-clamp-2 min-h-[2.5em] text-label-md font-semibold leading-tight text-on-surface">
           {produto.nome}
         </h4>

@@ -19,6 +19,7 @@ const NAV = [
   { href: "/admin/recebimento", icon: "notifications_active", label: "Recebimento" },
   { href: "/admin/pedidos", icon: "receipt_long", label: "Pedidos" },
   { href: "/admin/produtos", icon: "inventory_2", label: "Produtos" },
+  { href: "/admin/catalogo", icon: "tune", label: "Organizar catálogo" },
   { href: "/admin/estoque", icon: "warehouse", label: "Estoque" },
   { href: "/admin/lojas", icon: "storefront", label: "Lojas" },
   { href: "/admin/clientes", icon: "group", label: "Clientes" },
@@ -30,9 +31,9 @@ const NAV = [
 // Mesmo menu, agrupado por assunto (sidebar do computador).
 const GRUPOS = [
   { titulo: "Operação", de: 0, ate: 3 },
-  { titulo: "Catálogo", de: 3, ate: 6 },
-  { titulo: "Clientes e números", de: 6, ate: 8 },
-  { titulo: "Loja", de: 8, ate: 10 },
+  { titulo: "Catálogo", de: 3, ate: 7 },
+  { titulo: "Clientes e números", de: 7, ate: 9 },
+  { titulo: "Loja", de: 9, ate: 11 },
 ];
 
 export default function AdminLayout({

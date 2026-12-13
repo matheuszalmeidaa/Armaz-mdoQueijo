@@ -21,6 +21,10 @@ type Base = {
   intensidade?: string;
   novidade?: boolean; // tag manual "Novidade"
   esgotado?: boolean; // tag manual "Esgotado" (sem precisar de controle de estoque)
+  // Catálogo de Natal: o produto entra na seleção de Natal da loja (card com
+  // enfeites) e pode levar um selo próprio, ex.: "A Rainha do Natal".
+  natal?: boolean;
+  seloNatal?: string;
   // Código de barras da embalagem (EAN/UPC ou etiqueta própria): o PDV lança a
   // venda lendo o código com a câmera do celular ou com um leitor.
   codigoBarras?: string;

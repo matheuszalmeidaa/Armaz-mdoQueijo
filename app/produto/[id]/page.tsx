@@ -16,6 +16,7 @@ import { useConfig } from "@/lib/config-store";
 import { useCatalogo, useCatalogoCarregando } from "@/lib/catalogo-store";
 import { useProdutoCfg, type ProdutoCfg, type Variante } from "@/lib/produto-config-store";
 import { useProdutoInicial } from "@/components/ProdutoInicial";
+import { SeloNatal } from "@/components/Natal";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
@@ -175,6 +176,7 @@ export default function ProdutoPage() {
         </div>
 
         <div className="px-md lg:px-0">
+          {produto.natal && <SeloNatal grande texto={produto.seloNatal} className="mb-2" />}
           <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">
             {produto.categoria}
             {produto.produtor ? ` · ${produto.produtor}` : ""}

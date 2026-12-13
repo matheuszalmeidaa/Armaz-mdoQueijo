@@ -8,7 +8,13 @@ import {
   PAGAMENTO_CHIP,
   PAGAMENTO_LABEL,
   resumoItens,
+  tipoLista,
+  ICONE_TIPO,
+  LABEL_STATUS,
+  STATUS_CHIP,
+  anuncioDe,
 } from "@/lib/pedido-ui";
+import { BolinhaIcone } from "@/components/Natal";
 
 // Card com prévia inteligente do pedido. `maxItens` controla quantos itens
 // mostrar antes do "+ X outros" (menor em telas apertadas).
@@ -17,12 +23,20 @@ export function CardPedido({
   onClick,
   maxItens = 3,
   novo = false,
+  detalhe = false,
+  natal = false,
 }: {
   pedido: PedidoLive;
   onClick: () => void;
   maxItens?: number;
   novo?: boolean;
+  /** Mostra status e tipo (lista geral de pedidos, onde tudo vem misturado). */
+  detalhe?: boolean;
+  /** O pedido tem item do Catálogo de Natal. */
+  natal?: boolean;
 }) {
+  const tipo = tipoLista(pedido);
+  const anuncio = anuncioDe(pedido);
   const pg = pagamentoDe(pedido);
   const { linhas, extra } = resumoItens(pedido.itens, maxItens);
 
@@ -40,7 +54,7 @@ export function CardPedido({
           #{pedido.numero}
         </span>
         <span
-          className={`flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${PAGAMENTO_CHIP[pg]}`}
+          className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${PAGAMENTO_CHIP[pg]}`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-current" />
           {PAGAMENTO_LABEL[pg]}
@@ -50,6 +64,33 @@ export function CardPedido({
       <p className="mt-0.5 line-clamp-1 text-body-md font-medium text-on-surface">
         {pedido.cliente}
       </p>
+      {(detalhe || natal || anuncio) && (
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          {detalhe && (
+            <>
+              <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_CHIP[pedido.status]}`}>
+                {LABEL_STATUS[pedido.status]}
+              </span>
+              <span className="flex items-center gap-0.5 rounded-full bg-surface-container px-1.5 py-0.5 text-[10px] font-medium text-on-surface-variant">
+                <span className="material-symbols-outlined text-[12px]">{ICONE_TIPO[tipo]}</span>
+                {tipo}
+              </span>
+            </>
+          )}
+          {natal && (
+            <span className="flex items-center gap-0.5 rounded-full bg-[#fff6dc] px-1.5 py-0.5 text-[10px] font-semibold text-[#7a3d06] ring-1 ring-inset ring-[#e2b74e]">
+              <BolinhaIcone className="h-3 w-3" />
+              Natal
+            </span>
+          )}
+          {anuncio && (
+            <span className="flex items-center gap-0.5 rounded-full bg-tertiary-container/50 px-1.5 py-0.5 text-[10px] font-medium text-tertiary" title="Pedido vindo de anúncio">
+              <span className="material-symbols-outlined text-[12px]">campaign</span>
+              {anuncio}
+            </span>
+          )}
+        </div>
+      )}
       {pedido.agendado && pedido.status === "Novo" && (
         <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-secondary">
           <span className="material-symbols-outlined text-[14px]">schedule</span>

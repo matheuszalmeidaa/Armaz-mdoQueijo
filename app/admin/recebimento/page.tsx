@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePedidosLive, type PedidoLive } from "@/lib/pedidos-store";
+import { useCatalogo } from "@/lib/catalogo-store";
+import { idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { COLUNAS, colunaDe } from "@/lib/pedido-ui";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
@@ -58,7 +60,12 @@ const COL_ACCENT: Record<string, string> = {
 };
 
 export default function Recebimento() {
-  const pedidos = usePedidosLive();
+  // O quadro é só do que está em andamento ou concluído: cancelados ficam na
+  // tela de Pedidos (filtro "Cancelado").
+  const pedidos = usePedidosLive().filter((p) => p.status !== "Cancelado");
+  // Pedidos com item do Catálogo de Natal ganham o selo no card.
+  const catalogoNatal = useCatalogo();
+  const idsNatal = useMemo(() => idsDoNatal(catalogoNatal), [catalogoNatal]);
   const [somOn, setSomOn] = useState(true);
   const [autoPrint, setAutoPrint] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
@@ -211,6 +218,7 @@ export default function Recebimento() {
                     onClick={() => setSelId(p.id)}
                     maxItens={3}
                     novo={ehNovo}
+                    natal={natalDoPedido(p.itens, idsNatal).itens > 0}
                   />
                 ))}
                 {cards.length === 0 && (
@@ -226,6 +234,7 @@ export default function Recebimento() {
 
       {sel && (
         <PainelPedido
+          key={sel.id}
           pedido={sel}
           onFechar={() => setSelId(null)}
           toast={toast}

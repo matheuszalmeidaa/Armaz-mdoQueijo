@@ -24,12 +24,14 @@ const PASSO_ENTREGA: Record<StatusLive, number> = {
   Preparando: 1,
   "Em rota": 2,
   Entregue: 3,
+  Cancelado: 0,
 };
 const HERO_ENTREGA: Record<StatusLive, Etapa> = {
   Novo: { titulo: "Pedido recebido!", sub: "O Armazém já vai confirmar seu pedido.", icone: "receipt_long" },
   Preparando: { titulo: "Preparando seu pedido...", sub: "Estamos selecionando e embalando com cuidado.", icone: "inventory_2" },
   "Em rota": { titulo: "Saiu para entrega!", sub: "Seu pedido está a caminho.", icone: "local_shipping" },
   Entregue: { titulo: "Pedido entregue 🎉", sub: "Bom apetite! Obrigado por comprar no Armazém.", icone: "home" },
+  Cancelado: { titulo: "Pedido cancelado", sub: "Este pedido foi cancelado pela loja.", icone: "cancel" },
 };
 
 const ETAPAS_RETIRADA: Etapa[] = [
@@ -42,12 +44,14 @@ const PASSO_RETIRADA: Record<StatusLive, number> = {
   Preparando: 1,
   "Em rota": 2,
   Entregue: 2,
+  Cancelado: 0,
 };
 const HERO_RETIRADA: Record<StatusLive, Etapa> = {
   Novo: { titulo: "Pedido recebido!", sub: "O Armazém já vai confirmar seu pedido.", icone: "receipt_long" },
   Preparando: { titulo: "Preparando seu pedido...", sub: "Avisamos assim que estiver pronto.", icone: "inventory_2" },
   "Em rota": { titulo: "Pronto para retirar! 🎉", sub: "Pode vir buscar no balcão.", icone: "storefront" },
   Entregue: { titulo: "Pedido retirado 🎉", sub: "Obrigado pela preferência!", icone: "storefront" },
+  Cancelado: { titulo: "Pedido cancelado", sub: "Este pedido foi cancelado pela loja.", icone: "cancel" },
 };
 
 export function AcompanhamentoView({
@@ -111,6 +115,25 @@ export function AcompanhamentoView({
         </p>
         <Link href="/loja" className="rounded-lg bg-primary px-lg py-3 text-on-primary">
           Ver a loja
+        </Link>
+      </main>
+    );
+  }
+
+  // Pedido cancelado: nada de etapas nem animação de entrega — só o aviso claro.
+  if (pedido.status === "Cancelado") {
+    return (
+      <main className="mx-auto flex min-h-[60vh] max-w-[28rem] flex-col items-center justify-center gap-md px-md text-center">
+        <span className="material-symbols-outlined text-[56px] text-outline">cancel</span>
+        <h1 className="font-headline-md text-headline-md text-on-surface">
+          Pedido #{pedido.numero} cancelado
+        </h1>
+        <p className="text-body-md text-on-surface-variant">
+          Este pedido foi cancelado pela loja. Se você não pediu o cancelamento,
+          fale com a gente pelo WhatsApp.
+        </p>
+        <Link href="/loja" className="rounded-lg bg-primary px-lg py-3 text-on-primary">
+          Voltar ao catálogo
         </Link>
       </main>
     );

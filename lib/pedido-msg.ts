@@ -169,6 +169,17 @@ export function comandaPedidoLive(p: PedidoComanda): string {
   L.push("🛍️ *Itens*");
   p.itens.forEach((it) => L.push(...linhasItem(it)));
   L.push("");
+  // Entrega e descontos: a diferença entre o total e a soma dos produtos.
+  const produtos = Math.round(p.itens.reduce((t, it) => t + it.preco, 0) * 100) / 100;
+  const ajuste = Math.round((p.total - produtos) * 100) / 100;
+  if (ajuste !== 0) {
+    L.push(`Produtos: ${brl(produtos)}`);
+    L.push(
+      `${p.modo === "entrega" ? "Entrega e descontos" : ajuste < 0 ? "Descontos" : "Acréscimos"}: ${
+        ajuste < 0 ? "- " : ""
+      }${brl(Math.abs(ajuste))}`
+    );
+  }
   L.push(`💳 ${p.pagamento}`);
   L.push(`*Total: ${brl(p.total)}*`);
   return L.join("\n");

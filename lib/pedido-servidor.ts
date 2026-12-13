@@ -4,7 +4,7 @@
 
 import { texto, UUID_RE } from "./guarda";
 
-export const STATUS_VALIDOS = ["Novo", "Preparando", "Em rota", "Entregue"] as const;
+export const STATUS_VALIDOS = ["Novo", "Preparando", "Em rota", "Entregue", "Cancelado"] as const;
 const CANAIS = ["Delivery", "PDV", "Atacado"] as const;
 const PAGO_STATUS = ["pendente", "pago", "parcial"] as const;
 

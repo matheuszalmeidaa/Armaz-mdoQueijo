@@ -1,7 +1,10 @@
 "use client";
 
+import { useCatalogo } from "@/lib/catalogo-store";
+import { epocaDeNatal, idsDoNatal, natalDoPedido } from "@/lib/natal";
+import { KpiNatal } from "@/components/Natal";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { brl } from "@/lib/catalogo";
 import { usePedidosLive, type StatusLive } from "@/lib/pedidos-store";
 
@@ -17,6 +20,7 @@ const STATUS_PILL: Record<StatusLive, { pill: string; dot: string }> = {
     dot: "bg-primary-container",
   },
   Entregue: { pill: "bg-tertiary-container/40 text-tertiary", dot: "bg-tertiary" },
+  Cancelado: { pill: "bg-surface-container text-on-surface-variant", dot: "bg-outline" },
 };
 
 const CANAL_ICONE: Record<string, string> = {
@@ -48,13 +52,18 @@ function iniciais(nome: string) {
     .join("");
 }
 
+const semAssinatura = () => () => {};
+
 export default function AdminDashboard() {
   const pedidos = usePedidosLive();
   const [filtro, setFiltro] = useState<FiltroCanal>("Todos");
 
   const inicioHoje = new Date();
   inicioHoje.setHours(0, 0, 0, 0);
-  const pedidosHoje = pedidos.filter((p) => p.criadoEm >= inicioHoje.getTime());
+  // Pedido cancelado não entra nas vendas do dia nem no ticket médio.
+  const pedidosHoje = pedidos.filter(
+    (p) => p.criadoEm >= inicioHoje.getTime() && p.status !== "Cancelado"
+  );
 
   const vendas = pedidosHoje.reduce((s, p) => s + p.total, 0);
   const novos = pedidos.filter((p) => p.status === "Novo").length;
@@ -66,11 +75,24 @@ export default function AdminDashboard() {
   const metaPct = Math.min(100, Math.round((vendas / META_DIA) * 100));
   const falta = Math.max(0, META_DIA - vendas);
 
+  // Catálogo de Natal: quanto dos pedidos de hoje é de itens marcados para o Natal.
+  const catalogo = useCatalogo();
+  const idsNatal = idsDoNatal(catalogo);
+  // Só no navegador (a página pode ter sido montada em outro mês).
+  const epocaNatal = useSyncExternalStore(semAssinatura, epocaDeNatal, () => false);
+  const natalHoje = pedidosHoje.reduce(
+      (acc, p) => {
+        const n = natalDoPedido(p.itens, idsNatal);
+        return n.itens ? { pedidos: acc.pedidos + 1, valor: acc.valor + n.valor } : acc;
+      },
+      { pedidos: 0, valor: 0 }
+    );
+
   const kpis = [
-    { icone: "payments", rotulo: "Vendas de hoje", valor: brl(vendas), delta: `${pedidosHoje.length} pedidos hoje`, alerta: false },
+    { icone: "payments", rotulo: "Vendas de hoje", valor: brl(vendas), delta: `${pedidosHoje.length} ${pedidosHoje.length === 1 ? "pedido" : "pedidos"} hoje`, alerta: false },
     { icone: "receipt_long", rotulo: "Novos pedidos", valor: String(novos), delta: novos ? "aguardando" : "tudo em dia", alerta: novos > 0 },
     { icone: "shopping_cart", rotulo: "Ticket médio", valor: brl(ticket), delta: "por pedido", alerta: false },
-    { icone: "local_shipping", rotulo: "Entregas ativas", valor: String(ativas), delta: `${concluidas} concluídas`, alerta: false },
+    { icone: "local_shipping", rotulo: "Entregas ativas", valor: String(ativas), delta: `${concluidas} ${concluidas === 1 ? "concluída" : "concluídas"}`, alerta: false },
   ];
 
   const recentes = pedidos
@@ -117,6 +139,26 @@ export default function AdminDashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Catálogo de Natal */}
+      {(idsNatal.size > 0 || epocaNatal) && (
+      <KpiNatal
+        valor={idsNatal.size > 0 ? brl(natalHoje.valor) : "Monte a sua lista"}
+        detalhe={
+          idsNatal.size > 0
+            ? `hoje: ${natalHoje.pedidos} ${natalHoje.pedidos === 1 ? "pedido" : "pedidos"} com item de Natal · ${idsNatal.size} ${idsNatal.size === 1 ? "produto" : "produtos"} no catálogo`
+            : "nenhum produto marcado para o Natal ainda"
+        }
+      >
+        <Link
+          href="/admin/catalogo"
+          className="inline-flex items-center gap-1 rounded-full bg-[#b3261e] px-3 py-1.5 text-label-md font-semibold text-white"
+        >
+          {idsNatal.size > 0 ? "Organizar o Catálogo de Natal" : "Marcar os produtos de Natal"}
+          <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </Link>
+      </KpiNatal>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-md xl:grid-cols-4">

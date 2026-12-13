@@ -6,7 +6,8 @@ import { usePedidosLive } from "@/lib/pedidos-store";
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export default function AdminRelatorios() {
-  const pedidos = usePedidosLive();
+  // Relatórios somam vendas: pedido cancelado fica de fora.
+  const pedidos = usePedidosLive().filter((p) => p.status !== "Cancelado");
 
   const receita = pedidos.reduce((s, p) => s + p.total, 0);
   const nPedidos = pedidos.length;

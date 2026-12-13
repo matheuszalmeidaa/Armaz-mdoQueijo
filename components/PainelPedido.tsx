@@ -18,55 +18,110 @@ import { useLojas } from "@/lib/lojas-store";
 import { baixarEstoqueVenda } from "@/lib/estoque-store";
 import {
   LABEL_STATUS,
+  ajusteDoPedido,
+  rotuloAjuste,
   dataHoraCompleta,
   tipoDe,
   proximoPasso,
 } from "@/lib/pedido-ui";
 
 const num = (v: string) => Number(String(v).replace(",", ".")) || 0;
+const cent = (n: number) => Math.round(n * 100) / 100;
+// Número para mostrar num campo de texto (vírgula, sem zeros sobrando).
+const txtNum = (n: number, casas = 2) =>
+  String(Math.round(n * 10 ** casas) / 10 ** casas).replace(".", ",");
 
+// Os campos guardam o TEXTO digitado (assim "0,3" e "12,5" podem ser escritos
+// tecla a tecla). O item original fica junto: se nada for mexido, ele volta
+// para o pedido exatamente como estava — rótulo, centavos, adicionais e a
+// quantidade da baixa de estoque.
 type ItemEdit = {
   nome: string;
   produtoId?: string;
-  qtdNum: number;
   unidade: "kg" | "un";
-  precoUnit: number;
-  desconto: number;
+  qtd: string;
+  precoUnit: string;
+  desconto: string;
   pesoRealG?: number;
+  adicionais?: { nome: string; preco: number }[];
+  original?: ItemLive;
+  inicio?: string;
 };
 
+const assinatura = (e: ItemEdit) =>
+  [e.qtd, e.precoUnit, e.desconto, e.pesoRealG ?? ""].join("|");
+const mexido = (e: ItemEdit) => !e.original || assinatura(e) !== e.inicio;
+
 function itemParaEdit(it: ItemLive): ItemEdit {
+  const rotulo = String(it.qtd).toLowerCase();
+  const numero = Number(rotulo.replace(/[^\d.,]/g, "").replace(",", ".")) || 0;
+  const emGramas = /^\s*[\d.,]+\s*g\s*$/.test(rotulo);
+  const porPeso = it.unidade ? it.unidade === "kg" : emGramas || rotulo.includes("kg");
+  // Peso: vale o total da baixa de estoque (2 peças de 300 g = 0,6 kg); sem
+  // ele, o que está escrito no rótulo.
   const qtdNum =
     it.qtdNum ??
-    (Number(String(it.qtd).replace(/[^\d.,]/g, "").replace(",", ".")) || 1);
-  const unidade: "kg" | "un" =
-    it.unidade ?? (String(it.qtd).toLowerCase().includes("kg") ? "kg" : "un");
-  const precoUnit = it.precoUnit ?? (qtdNum ? it.preco / qtdNum : it.preco);
-  return {
+    (porPeso
+      ? (it.baixaQtd ?? 0) > 0
+        ? (it.baixaQtd as number)
+        : emGramas
+          ? numero / 1000
+          : numero || 1
+      : numero || it.baixaQtd || 1);
+  const desconto = it.desconto ?? 0;
+  const precoUnit = it.precoUnit ?? (qtdNum ? (it.preco + desconto) / qtdNum : it.preco);
+  const e: ItemEdit = {
     nome: it.nome,
     produtoId: it.produtoId,
-    qtdNum,
-    unidade,
-    precoUnit,
-    desconto: it.desconto ?? 0,
+    unidade: porPeso ? "kg" : "un",
+    qtd: txtNum(qtdNum, 3),
+    precoUnit: txtNum(precoUnit),
+    desconto: txtNum(desconto),
     pesoRealG: it.pesoRealG,
+    adicionais: it.adicionais,
+    original: it,
   };
+  e.inicio = assinatura(e);
+  return e;
 }
+
+// Item não mexido: o valor gravado, sem recalcular (não cria diferença de centavo).
 const subtotalEdit = (e: ItemEdit) =>
-  Math.max(0, e.qtdNum * e.precoUnit - e.desconto);
+  !mexido(e) && e.original
+    ? e.original.preco
+    : cent(Math.max(0, num(e.qtd) * num(e.precoUnit) - num(e.desconto)));
+
+const rotuloQtd = (q: number, unidade: "kg" | "un") =>
+  unidade === "un"
+    ? `${txtNum(q, 3)} un`
+    : q < 1
+      ? `${Math.round(q * 1000)}g`
+      : `${txtNum(q, 3)} kg`;
+
 function editParaItem(e: ItemEdit): ItemLive {
-  return {
+  if (!mexido(e) && e.original) return e.original;
+  const qtdNum = num(e.qtd);
+  const item: ItemLive = {
     nome: e.nome,
     produtoId: e.produtoId,
-    qtdNum: e.qtdNum,
+    qtdNum,
     unidade: e.unidade,
-    precoUnit: e.precoUnit,
-    desconto: e.desconto || undefined,
+    precoUnit: num(e.precoUnit),
+    desconto: num(e.desconto) || undefined,
     pesoRealG: e.pesoRealG,
-    qtd: `${e.qtdNum} ${e.unidade}`,
+    qtd: rotuloQtd(qtdNum, e.unidade),
     preco: subtotalEdit(e),
   };
+  if (e.adicionais?.length) item.adicionais = e.adicionais;
+  // Quantidade da baixa de estoque acompanha a edição (kg para peso, un para unidade).
+  if (e.produtoId) item.baixaQtd = qtdNum;
+  return item;
 }
+
+const FALHA_AO_GRAVAR = "Não gravou: sem resposta do servidor. Confira a internet e tente de novo.";
+
+// Formas de pagamento do painel + a que já veio no pedido (ex.: "Maquineta (cartão)").
+const FORMAS_PAGAMENTO = ["Pix", "Dinheiro", "Crédito", "Débito", "Maquineta (cartão)", "A combinar", "Outros"];
 
 export function PainelPedido({
   pedido,
@@ -86,12 +141,18 @@ export function PainelPedido({
   const [pagoStatus, setPagoStatus] = useState<PagoStatus>(
     pedido.pagoStatus ?? "pendente"
   );
-  const [valorPago, setValorPago] = useState(String(pedido.valorPago ?? 0));
+  const [valorPago, setValorPago] = useState(txtNum(pedido.valorPago ?? 0));
+  // Entrega e descontos do fechamento: fazem parte do total e NÃO somem ao
+  // editar. O operador pode corrigir (ex.: taxa de um bairro fora da tabela).
+  const [ajusteTxt, setAjusteTxt] = useState(() => txtNum(ajusteDoPedido(pedido)));
   const [addId, setAddId] = useState("");
   const [erro, setErro] = useState("");
 
-  const total = itens.reduce((s, e) => s + subtotalEdit(e), 0);
-  const pendente = Math.max(0, total - num(valorPago));
+  const somaItens = cent(itens.reduce((s, e) => s + subtotalEdit(e), 0));
+  const ajuste = cent(num(ajusteTxt));
+  const total = cent(Math.max(0, somaItens + ajuste));
+  const pendente = cent(Math.max(0, total - num(valorPago)));
+  const formas = FORMAS_PAGAMENTO.includes(pagamento) ? FORMAS_PAGAMENTO : [pagamento, ...FORMAS_PAGAMENTO];
   const zapCliente = (pedido.telefone ?? "").replace(/\D/g, "");
   const proximo = proximoPasso(pedido); // { status, label } | null — respeita o tipo
 
@@ -129,22 +190,22 @@ export function PainelPedido({
       p.tipo === "peso" ? p.faixas[0]?.kg ?? precoBase(p) : p.preco;
     setItens([
       ...itens,
-      { nome: p.nome, produtoId: p.id, qtdNum: 1, unidade, precoUnit, desconto: 0 },
+      { nome: p.nome, produtoId: p.id, unidade, qtd: "1", precoUnit: txtNum(precoUnit), desconto: "0" },
     ]);
     setAddId("");
   }
 
-  function salvar() {
+  async function salvar() {
     if (itens.length === 0) {
       setErro("O pedido precisa de pelo menos um produto.");
       return;
     }
-    if (itens.some((e) => e.qtdNum <= 0 || e.precoUnit < 0)) {
+    if (itens.some((e) => mexido(e) && (num(e.qtd) <= 0 || num(e.precoUnit) < 0 || num(e.desconto) < 0))) {
       setErro("Quantidade e preço devem ser válidos.");
       return;
     }
     setErro("");
-    salvarPedido(
+    const gravou = await salvarPedido(
       pedido.id,
       {
         itens: itens.map(editParaItem),
@@ -157,19 +218,19 @@ export function PainelPedido({
       },
       "Pedido editado"
     );
-    toast("✓ Pedido atualizado");
+    toast(gravou ? "✓ Pedido atualizado" : FALHA_AO_GRAVAR);
   }
 
-  function marcarPagoRapido() {
+  async function marcarPagoRapido() {
     setPagoStatus("pago");
-    setValorPago(String(total));
-    marcarPago(pedido.id, true);
-    toast("✓ Pagamento atualizado");
+    setValorPago(txtNum(pedido.total));
+    const gravou = await marcarPago(pedido.id, true);
+    toast(gravou ? "✓ Pagamento atualizado" : FALHA_AO_GRAVAR);
   }
-  function avancar() {
+  async function avancar() {
     if (!proximo) return;
-    definirStatus(pedido.id, proximo.status);
-    toast(`✓ ${proximo.label}`);
+    const gravou = await definirStatus(pedido.id, proximo.status);
+    toast(gravou ? `✓ ${proximo.label}` : FALHA_AO_GRAVAR);
   }
 
   return (
@@ -227,27 +288,35 @@ export function PainelPedido({
                       Remover
                     </button>
                   </div>
+                  {(e.adicionais ?? []).length > 0 && (
+                    <p className="mt-0.5 text-label-sm text-on-surface-variant">
+                      {(e.adicionais ?? []).map((a) => `+ ${a.nome}`).join(" · ")}
+                    </p>
+                  )}
                   <div className="mt-sm grid grid-cols-3 gap-sm">
                     <MiniCampo rotulo={`Qtd (${e.unidade})`}>
                       <input
-                        value={String(e.qtdNum)}
-                        onChange={(ev) => updItem(i, { qtdNum: num(ev.target.value) })}
+                        value={e.qtd}
+                        onChange={(ev) => updItem(i, { qtd: ev.target.value })}
+                        aria-label={`Quantidade de ${e.nome}`}
                         inputMode="decimal"
                         className="w-full bg-transparent text-body-md outline-none"
                       />
                     </MiniCampo>
                     <MiniCampo rotulo={`R$/${e.unidade}`}>
                       <input
-                        value={String(e.precoUnit)}
-                        onChange={(ev) => updItem(i, { precoUnit: num(ev.target.value) })}
+                        value={e.precoUnit}
+                        onChange={(ev) => updItem(i, { precoUnit: ev.target.value })}
+                        aria-label={`Preço de ${e.nome}`}
                         inputMode="decimal"
                         className="w-full bg-transparent text-body-md outline-none"
                       />
                     </MiniCampo>
                     <MiniCampo rotulo="Desconto R$">
                       <input
-                        value={String(e.desconto)}
-                        onChange={(ev) => updItem(i, { desconto: num(ev.target.value) })}
+                        value={e.desconto}
+                        onChange={(ev) => updItem(i, { desconto: ev.target.value })}
+                        aria-label={`Desconto em ${e.nome}`}
                         inputMode="decimal"
                         className="w-full bg-transparent text-body-md outline-none"
                       />
@@ -262,7 +331,7 @@ export function PainelPedido({
                             const kg = num(ev.target.value);
                             updItem(i, {
                               pesoRealG: kg ? Math.round(kg * 1000) : undefined,
-                              qtdNum: kg || e.qtdNum,
+                              qtd: kg ? txtNum(kg, 3) : e.qtd,
                             });
                           }}
                           inputMode="decimal"
@@ -304,8 +373,32 @@ export function PainelPedido({
 
           <Secao titulo="Pagamento">
             <div className="flex items-center justify-between text-body-md">
+              <span className="text-on-surface-variant">Produtos</span>
+              <span className="num text-on-surface" data-total="produtos">{brl(somaItens)}</span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-sm text-body-md">
+              <label htmlFor="ajuste-pedido" className="text-on-surface-variant">
+                {rotuloAjuste(pedido, ajuste)}
+                <span className="block text-label-sm">
+                  {pedido.modo === "entrega"
+                    ? "taxa de entrega menos descontos"
+                    : "use valor negativo para desconto"}
+                </span>
+              </label>
+              <span className="flex w-28 items-center gap-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5 focus-within:border-primary">
+                <span className="text-label-sm text-on-surface-variant">R$</span>
+                <input
+                  id="ajuste-pedido"
+                  value={ajusteTxt}
+                  onChange={(e) => setAjusteTxt(e.target.value)}
+                  inputMode="decimal"
+                  className="num w-full bg-transparent text-right text-body-md outline-none"
+                />
+              </span>
+            </div>
+            <div className="mt-sm flex items-center justify-between border-t border-outline-variant/40 pt-sm text-body-md">
               <span className="text-on-surface-variant">Total</span>
-              <span className="font-headline-md text-headline-md text-primary">
+              <span className="font-headline-md text-headline-md text-primary" data-total="pedido">
                 {brl(total)}
               </span>
             </div>
@@ -325,7 +418,7 @@ export function PainelPedido({
                   onChange={(e) => setPagamento(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-2 text-body-md outline-none focus:border-primary"
                 >
-                  {["Pix", "Dinheiro", "Crédito", "Débito", "Outros"].map((f) => (
+                  {formas.map((f) => (
                     <option key={f} value={f}>
                       {f}
                     </option>
@@ -342,7 +435,7 @@ export function PainelPedido({
                   key={s}
                   onClick={() => {
                     setPagoStatus(s);
-                    if (s === "pago") setValorPago(String(total));
+                    if (s === "pago") setValorPago(txtNum(total));
                   }}
                   className={`flex-1 rounded-lg py-2 text-label-md capitalize ${
                     pagoStatus === s
@@ -504,21 +597,32 @@ export function PainelPedido({
                 Enviar link de acompanhamento
               </button>
             )}
+            {pedido.status === "Cancelado" && (
+              <button
+                onClick={async () => {
+                  const gravou = await definirStatus(pedido.id, "Novo", "Pedido reaberto");
+                  toast(gravou ? "Pedido reaberto" : FALHA_AO_GRAVAR);
+                }}
+                className="w-full rounded-lg border border-outline-variant py-2.5 text-label-md text-on-surface"
+              >
+                Reabrir pedido
+              </button>
+            )}
             <button
+              hidden={pedido.status === "Cancelado"}
               onClick={async () => {
                 if (
                   await confirmar({
                     titulo: "Cancelar pedido",
-                    mensagem: `Cancelar o pedido #${pedido.numero}? Esta ação encerra o pedido.`,
+                    mensagem: `Cancelar o pedido #${pedido.numero}? Ele sai do quadro de Recebimento e das somas de venda, e o cliente passa a ver "Pedido cancelado". O estoque já baixado não volta sozinho.`,
                     okLabel: "Cancelar pedido",
                     cancelLabel: "Voltar",
                     perigo: true,
                   })
                 ) {
-                  definirStatus(pedido.id, "Entregue");
-                  salvarPedido(pedido.id, {}, "Pedido cancelado");
-                  toast("Pedido cancelado");
-                  onFechar();
+                  const gravou = await definirStatus(pedido.id, "Cancelado", "Pedido cancelado");
+                  toast(gravou ? "Pedido cancelado" : FALHA_AO_GRAVAR);
+                  if (gravou) onFechar();
                 }
               }}
               className="w-full rounded-lg border border-danger-red/40 py-2.5 text-label-md text-danger-red"

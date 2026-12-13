@@ -22,6 +22,8 @@ import {
 } from "@/lib/catalogo-store";
 import { acharPorCodigo, limparCodigo, mesmoCodigo, nomeDoAchado } from "@/lib/codigo-barras";
 import { LeitorCodigo } from "@/components/LeitorCodigo";
+import { MAX_SELO_NATAL, SELOS_NATAL, limparSeloNatal } from "@/lib/natal";
+import { SeloNatal } from "@/components/Natal";
 import type { Variante } from "@/lib/produto-config-store";
 
 type Faixa = { min: string; kg: string };
@@ -107,6 +109,8 @@ export function FormProduto({
   const [oculto, setOculto] = useState(false);
   const [esgotado, setEsgotado] = useState(inicial?.esgotado ?? false);
   const [novidade, setNovidade] = useState(inicial?.novidade ?? false);
+  const [natal, setNatal] = useState(inicial?.natal ?? false);
+  const [seloNatal, setSeloNatal] = useState(inicial?.seloNatal ?? "");
   const [previewModo, setPreviewModo] = useState<"vitrine" | "pagina">(
     "vitrine"
   );
@@ -335,6 +339,8 @@ export function FormProduto({
       esgotado: esgotado || undefined,
       acompanhamentos: acompanhamentos.length ? acompanhamentos : undefined,
       codigoBarras: limparCodigo(codigoBarras) || undefined,
+      natal: natal || undefined,
+      seloNatal: natal ? limparSeloNatal(seloNatal) || undefined : undefined,
     };
 
     let produto: Produto;
@@ -1070,6 +1076,51 @@ export function FormProduto({
             Marcar como <strong>Novidade</strong> (destaca com a tag na loja)
           </span>
         </label>
+        {/* Catálogo de Natal */}
+        <div className="rounded-lg border border-[#e2b74e] bg-[#fff8e3] px-md py-2.5">
+          <label className="flex items-center gap-sm">
+            <input
+              type="checkbox"
+              checked={natal}
+              onChange={(e) => setNatal(e.target.checked)}
+              aria-label="Colocar no Catálogo de Natal"
+              className="h-5 w-5 accent-[#b3261e]"
+            />
+            <span className="text-body-md text-on-surface">
+              Colocar no <strong>Catálogo de Natal</strong> (entra na seção de Natal
+              da loja, com o card enfeitado)
+            </span>
+          </label>
+          {natal && (
+            <div className="mt-2 pl-8">
+              <label className="block text-label-sm text-on-surface-variant" htmlFor="selo-natal">
+                Selo do card (opcional — sem selo, aparece só &quot;Natal&quot;)
+              </label>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <input
+                  id="selo-natal"
+                  value={seloNatal}
+                  onChange={(e) => setSeloNatal(e.target.value.slice(0, MAX_SELO_NATAL))}
+                  placeholder="Ex.: A Rainha do Natal"
+                  className="min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-md outline-none focus:border-primary"
+                />
+                <SeloNatal texto={seloNatal} />
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {SELOS_NATAL.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setSeloNatal(t)}
+                    className="rounded-full border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-label-sm text-on-surface hover:border-outline"
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
         <label className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
           <input
             type="checkbox"

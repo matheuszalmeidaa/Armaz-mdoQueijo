@@ -20,6 +20,13 @@ export default function AdminProdutos() {
         </div>
         <div className="flex gap-sm">
           <Link
+            href="/admin/catalogo"
+            className="flex items-center gap-1 rounded-lg border border-outline-variant px-md py-2.5 text-label-md text-primary active:scale-[0.98]"
+          >
+            <span className="material-symbols-outlined text-[20px]">tune</span>
+            Organizar catálogo
+          </Link>
+          <Link
             href="/admin/importar"
             className="flex items-center gap-1 rounded-lg border border-outline-variant px-md py-2.5 text-label-md text-primary active:scale-[0.98]"
           >

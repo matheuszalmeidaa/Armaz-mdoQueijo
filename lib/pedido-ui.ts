@@ -8,6 +8,7 @@ export const LABEL_STATUS: Record<StatusLive, string> = {
   Preparando: "Separado",
   "Em rota": "Em rota",
   Entregue: "Entregue",
+  Cancelado: "Cancelado",
 };
 
 export const STATUS_CHIP: Record<StatusLive, string> = {
@@ -15,6 +16,7 @@ export const STATUS_CHIP: Record<StatusLive, string> = {
   Preparando: "bg-warning-amber/20 text-secondary",
   "Em rota": "bg-primary-container/15 text-primary",
   Entregue: "bg-tertiary-container/40 text-tertiary",
+  Cancelado: "bg-surface-container text-on-surface-variant line-through",
 };
 
 export const COLUNAS = [
@@ -42,6 +44,41 @@ export function tipoDe(p: PedidoLive): "Atacado" | "Retirada" | "Delivery" {
   if (p.canal === "Atacado") return "Atacado";
   if (p.modo === "retirada") return "Retirada";
   return "Delivery";
+}
+
+// Tipo para MOSTRAR e FILTRAR na lista de pedidos. Diferente de tipoDe (que
+// decide o fluxo): aqui a venda de balcão do PDV não se mistura com a retirada
+// pedida pelo site.
+export type TipoLista = "Delivery" | "Retirada" | "Balcão" | "Atacado";
+export function tipoLista(p: PedidoLive): TipoLista {
+  if (p.canal === "Atacado") return "Atacado";
+  if (p.canal === "PDV") return "Balcão";
+  return p.modo === "retirada" ? "Retirada" : "Delivery";
+}
+export const ICONE_TIPO: Record<TipoLista, string> = {
+  Delivery: "local_shipping",
+  Retirada: "storefront",
+  Balcão: "point_of_sale",
+  Atacado: "inventory_2",
+};
+
+// Períodos da lista de pedidos.
+export type Periodo = "Hoje" | "Ontem" | "7 dias" | "Tudo";
+export function noPeriodo(ms: number, periodo: Periodo): boolean {
+  if (periodo === "Tudo") return true;
+  const inicioHoje = new Date();
+  inicioHoje.setHours(0, 0, 0, 0);
+  const dia = 24 * 60 * 60 * 1000;
+  const h = inicioHoje.getTime();
+  if (periodo === "Hoje") return ms >= h;
+  if (periodo === "Ontem") return ms >= h - dia && ms < h;
+  return ms >= h - 6 * dia; // 7 dias, contando hoje
+}
+
+// O pedido veio de um anúncio? (o código do anúncio fica na observação)
+export function anuncioDe(p: PedidoLive): string | null {
+  const m = /Anúncio:\s*([^\s|]+)/.exec(p.observacao ?? "");
+  return m ? m[1] : null;
 }
 
 // Próximo passo do fluxo conforme o TIPO do pedido. Retirada/Atacado não passam
@@ -117,4 +154,25 @@ export function resumoItens(
 ): { linhas: string[]; extra: number } {
   const linhas = itens.slice(0, max).map((it) => `${it.nome} — ${it.qtd}`);
   return { linhas, extra: Math.max(0, itens.length - max) };
+}
+
+// ---------- Total do pedido ----------
+// O pedido guarda o total já com a taxa de entrega e os descontos do
+// fechamento (Pix, cupom). A diferença entre o total e a soma dos produtos é
+// esse "ajuste": positivo = entrega maior que os descontos; negativo = o
+// contrário. Quem mostra a lista de produtos mostra também esta linha, para a
+// conta fechar na tela e no papel.
+const centavos = (n: number) => Math.round(n * 100) / 100;
+
+export function somaDosItens(itens: { preco: number }[]): number {
+  return centavos(itens.reduce((s, it) => s + (Number(it.preco) || 0), 0));
+}
+
+export function ajusteDoPedido(p: { total: number; itens: { preco: number }[] }): number {
+  return centavos((Number(p.total) || 0) - somaDosItens(p.itens));
+}
+
+export function rotuloAjuste(p: { modo: "entrega" | "retirada" }, ajuste: number): string {
+  if (p.modo === "entrega") return "Entrega e descontos";
+  return ajuste < 0 ? "Descontos" : "Acréscimos";
 }
