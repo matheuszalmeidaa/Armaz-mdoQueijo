@@ -13,11 +13,21 @@ import {
 } from "./estoque";
 
 export const DIAS_VENCE_LOGO = 7;
-export const CONFERENCIAS_GUARDADAS = 60;
+export const CONFERENCIAS_GUARDADAS = 20; // o histórico fica dentro do estoque, que o painel baixa a cada 15 s
 
 /** Uma linha da contagem: quanto há de um vencimento (validade vazia = sem data). */
 export type LinhaContagem = { validade?: string; contado: number | null };
-export type ContagemProduto = { produtoId: string; linhas: LinhaContagem[]; minimo?: number; unidade?: "un" | "kg" };
+export type ContagemProduto = {
+  produtoId: string;
+  linhas: LinhaContagem[];
+  /** Avisar quando restar N ou menos. undefined = não mexer; null = tirar o aviso. */
+  minimo?: number | null;
+  unidade?: "un" | "kg";
+  /** O que o sistema dizia QUANDO o produto foi contado. Vendas e entradas
+   * registradas depois da contagem (rascunho de um dia para o outro) são
+   * somadas por cima da contagem ao salvar, em vez de serem apagadas. */
+  base?: LinhaSistema[];
+};
 export type LinhaSistema = { validade?: string; sistema: number };
 
 const chave = (v?: string) => v || "";
@@ -148,10 +158,13 @@ export const contagemCompleta = (c?: ContagemProduto) =>
 
 /**
  * Acerta os lotes de UMA loja com o que foi contado e registra a conferência.
- * Para cada vencimento contado: se tem menos que o sistema, marca a diferença
- * como saída (mais antigos primeiro); se tem mais, soma no lote daquele
- * vencimento (ou cria um). Vencimentos do sistema que não apareceram na
- * contagem ficam zerados. Produtos não contados não mudam.
+ * Para cada vencimento, o estoque passa a ser o contado MAIS o que mudou no
+ * sistema depois da contagem (vendas e entradas registradas entre contar e
+ * salvar). Se ficou menos que o sistema, a diferença sai dos lotes mais
+ * antigos; se ficou mais, soma no lote daquele vencimento (ou cria um).
+ * Vencimentos que estavam no sistema e não apareceram na contagem ficam
+ * zerados. Produtos não contados não mudam — mas o "avisar quando restar"
+ * vale mesmo sem contar.
  */
 export function aplicarContagem(
   dados: EstoqueDados,
@@ -160,22 +173,36 @@ export function aplicarContagem(
   por: string,
   agora: number
 ): { dados: EstoqueDados; conferencia: Conferencia } {
-  const id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `conf-${agora}`;
+  const novoId = (p: string, n: number) =>
+    typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${p}-${agora}-${n}`;
+  const id = novoId("conf", 0);
   let lotes = dados.lotes.map((l) => ({ ...l }));
   const minimos = { ...dados.minimos };
   const movs: Movimento[] = [];
   const itens: ItemConferencia[] = [];
+  let produtos = 0;
   const hoje = new Date(agora);
 
   for (const c of contagens) {
+    if (c.minimo === null) delete minimos[c.produtoId];
+    else if (typeof c.minimo === "number" && Number.isFinite(c.minimo) && c.minimo >= 0)
+      minimos[c.produtoId] = c.minimo;
     if (!contagemCompleta(c)) continue;
-    const sistema = linhasDoSistema(lotes, c.produtoId, lojaId);
-    const unidade = c.unidade ?? "un";
-    const avisos = avaliar(sistema, c.linhas, hoje, unidade);
-    const linhas = juntar(sistema, c.linhas);
+    produtos++;
 
-    for (const linha of linhas) {
-      const k = chave(linha.validade);
+    const atual = linhasDoSistema(lotes, c.produtoId, lojaId);
+    const referencia = c.base ?? atual;
+    const unidade = c.unidade ?? "un";
+    const avisos = avaliar(referencia, c.linhas, hoje, unidade);
+    const linhas = juntar(referencia, c.linhas);
+
+    const qtdEm = (ls: { validade?: string; sistema: number }[], k: string) =>
+      ls.find((l) => chave(l.validade) === k)?.sistema ?? 0;
+    const chaves = new Set([...linhas.map((l) => chave(l.validade)), ...atual.map((l) => chave(l.validade))]);
+
+    for (const k of chaves) {
+      const contado = linhas.find((l) => chave(l.validade) === k)?.contado ?? 0;
+      const alvo = Math.max(0, arred(contado + qtdEm(atual, k) - qtdEm(referencia, k)));
       const doVenc = lotes
         .filter(
           (l) =>
@@ -185,59 +212,60 @@ export function aplicarContagem(
         )
         .sort((a, b) => a.entradaEm - b.entradaEm);
       const resta = arred(doVenc.reduce((s, l) => s + restanteLote(l), 0));
-      if (linha.contado < resta) {
-        let tirar = arred(resta - linha.contado);
+      if (alvo < resta) {
+        let tirar = arred(resta - alvo);
         for (const l of doVenc) {
           if (tirar <= 1e-9) break;
           const pega = Math.min(restanteLote(l), tirar);
           lotes = lotes.map((x) => (x.id === l.id ? { ...x, usado: arred(x.usado + pega) } : x));
           tirar = arred(tirar - pega);
         }
-      } else if (linha.contado > resta) {
-        const somar = arred(linha.contado - resta);
+      } else if (alvo > resta) {
+        const somar = arred(alvo - resta);
         const ultimo = doVenc[doVenc.length - 1];
         if (ultimo) lotes = lotes.map((x) => (x.id === ultimo.id ? { ...x, qtd: arred(x.qtd + somar) } : x));
         else
           lotes.push({
-            id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `lote-${agora}-${lotes.length}`,
+            id: novoId("lote", lotes.length),
             produtoId: c.produtoId,
             lojaId: lojaId || undefined,
             qtd: somar,
             usado: 0,
             entradaEm: agora,
-            validade: linha.validade || undefined,
+            validade: k || undefined,
           });
       }
     }
 
-    const totS = arred(sistema.reduce((s, l) => s + l.sistema, 0));
+    const totRef = arred(referencia.reduce((s, l) => s + l.sistema, 0));
     const totC = arred(linhas.reduce((s, l) => s + l.contado, 0));
-    if (totC !== totS)
+    if (totC !== totRef)
       movs.push({
-        id: typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `mov-${agora}-${movs.length}`,
+        id: novoId("mov", movs.length),
         tipo: "ajuste",
         produtoId: c.produtoId,
-        qtd: arred(totC - totS),
+        qtd: arred(totC - totRef),
         origemLojaId: lojaId || undefined,
         destinoLojaId: lojaId || undefined,
         em: agora,
         motivo: "conferencia",
         conferenciaId: id,
       });
-    if (typeof c.minimo === "number" && Number.isFinite(c.minimo) && c.minimo >= 0)
-      minimos[c.produtoId] = c.minimo;
 
-    itens.push({ produtoId: c.produtoId, sistema: totS, contado: totC, linhas, avisos });
+    // Só os produtos com aviso entram no histórico (o resto conferiu).
+    if (avisos.length) itens.push({ produtoId: c.produtoId, sistema: totRef, contado: totC, linhas, avisos });
   }
 
-  const conferencia: Conferencia = { id, lojaId: lojaId || undefined, em: agora, por, itens };
+  const conferencia: Conferencia = { id, lojaId: lojaId || undefined, em: agora, por, produtos, itens };
   return {
     dados: {
       ...dados,
       lotes,
       minimos,
       movimentos: [...movs, ...dados.movimentos],
-      conferencias: [conferencia, ...(dados.conferencias ?? [])].slice(0, CONFERENCIAS_GUARDADAS),
+      conferencias: produtos
+        ? [conferencia, ...(dados.conferencias ?? [])].slice(0, CONFERENCIAS_GUARDADAS)
+        : dados.conferencias ?? [],
     },
     conferencia,
   };

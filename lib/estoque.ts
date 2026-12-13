@@ -49,7 +49,8 @@ export type Conferencia = {
   lojaId?: string;
   em: number;
   por: string; // nome de quem conferiu
-  itens: ItemConferencia[];
+  produtos?: number; // quantos produtos foram contados
+  itens: ItemConferencia[]; // só os que tiveram aviso
 };
 
 export type EstoqueDados = {

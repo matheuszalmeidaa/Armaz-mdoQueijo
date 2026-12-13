@@ -20,6 +20,7 @@ import { SeloNatal } from "@/components/Natal";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
+import { useEstoque } from "@/lib/estoque-store";
 
 const SEM_CFG: ProdutoCfg = {};
 
@@ -35,6 +36,8 @@ export default function ProdutoPage() {
   const { id } = useParams<{ id: string }>();
   // Assina o catálogo vivo para re-renderizar quando carregar do Supabase.
   useCatalogo();
+  // E o estoque: selos e "Esgotado" aparecem mesmo se o estoque chegar depois.
+  useEstoque();
   const carregando = useCatalogoCarregando();
   const cfgLoja = useConfig();
   // Enquanto o catálogo deste aparelho não chega, vale o produto que o servidor

@@ -17,6 +17,7 @@ import { RodapeLoja } from "@/components/RodapeLoja";
 import { useProdutoCfg } from "@/lib/produto-config-store";
 import { CAT_NATAL, TITULO_NATAL } from "@/lib/natal";
 import { BolinhasNatal, BrilhosNatal, SeloNatal, BolinhaIcone } from "@/components/Natal";
+import { useEstoque } from "@/lib/estoque-store";
 
 const semAcento = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -28,6 +29,9 @@ export default function LojaHome() {
   const { qtdItens, total } = useCart();
   const cfg = useConfig();
   const CATALOGO = useCatalogo();
+  // Estoque real: "Esgotado", "Últimas N un" e "Mais pedido" nos cards
+  // (re-renderiza quando o estoque chega ou muda).
+  useEstoque();
   const carregando = useCatalogoCarregando();
   const cfgMapa = useCfgMapa();
   const ocultas = cfg.categoriasOcultas ?? [];

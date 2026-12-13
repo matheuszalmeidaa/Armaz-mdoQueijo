@@ -86,7 +86,22 @@ export async function proxy(request: NextRequest) {
 
   // Páginas protegidas (painel e PDV)
   if (sessao) {
-    if (paginaPermitida(sessao.perfil, pathname)) return NextResponse.next();
+    if (paginaPermitida(sessao.perfil, pathname)) {
+      const res = NextResponse.next();
+      // O menu lê o perfil de um cookie visível. Quem entrou antes de existirem
+      // perfis não tem esse cookie: o portão grava a partir da sessão verificada.
+      const perfil = sessao.perfil ?? "";
+      const atual = request.cookies.get(COOKIE_PERFIL)?.value;
+      if (atual !== perfil) {
+        res.cookies.set(COOKIE_PERFIL, perfil, {
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: Math.max(60, sessao.exp - Math.floor(Date.now() / 1000)),
+        });
+      }
+      return res;
+    }
     // Vendedor numa tela só do administrador: vai para o Recebimento.
     const inicio = request.nextUrl.clone();
     inicio.pathname = INICIO_VENDEDOR;

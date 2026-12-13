@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useEstoque } from "@/lib/estoque-store";
 import { useLojas } from "@/lib/lojas-store";
-import { lotesVencendo, minimoDe, nomeDe, restanteLote, saldoDe, unidadeDe, fmtQtd } from "@/lib/estoque";
+import { diasParaVencer, lotesVencendo, minimoDe, nomeDe, restanteLote, saldoDe, unidadeDe, fmtQtd } from "@/lib/estoque";
 import { diasDesdeConferencia } from "@/lib/conferencia";
 
 export function AlertasEstoque() {
@@ -69,7 +69,7 @@ export function AlertasEstoque() {
             )}
           </div>
           <div>
-            <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">Vence em até 7 dias</p>
+            <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">Vencidos e vencendo (7 dias)</p>
             {vencendo.length === 0 ? (
               <p className="mt-1 text-body-md text-on-surface-variant">Nenhum lote.</p>
             ) : (
@@ -77,8 +77,10 @@ export function AlertasEstoque() {
                 {vencendo.slice(0, 5).map((l) => (
                   <li key={l.id} className="flex justify-between gap-2 text-body-md">
                     <span className="truncate text-on-surface">{nomeDe(l.produtoId)}</span>
-                    <span className="shrink-0 text-warning-amber">
-                      {fmtQtd(restanteLote(l), unidadeDe(l.produtoId))} · {l.validade?.split("-").reverse().slice(0, 2).join("/")}
+                    <span className={`shrink-0 ${(diasParaVencer(l.validade) ?? 0) < 0 ? "font-medium text-danger-red" : "text-warning-amber"}`}>
+                      {fmtQtd(restanteLote(l), unidadeDe(l.produtoId))} ·{" "}
+                      {(diasParaVencer(l.validade) ?? 0) < 0 ? "vencido " : ""}
+                      {l.validade?.split("-").reverse().slice(0, 2).join("/")}
                     </span>
                   </li>
                 ))}

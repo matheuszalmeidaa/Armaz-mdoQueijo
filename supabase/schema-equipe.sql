@@ -21,6 +21,13 @@ insert into perfis (nome)
 select v.nome from (values ('Administrador'), ('Vendedor')) v(nome)
  where not exists (select 1 from perfis p where p.nome = v.nome);
 
+-- Quem foi cadastrado à mão antes dos perfis (sem perfil ou com um perfil que
+-- não é Administrador nem Vendedor) tinha acesso total: continua Administrador.
+update usuarios
+   set perfil_id = (select id from perfis where nome = 'Administrador' limit 1)
+ where perfil_id is null
+    or perfil_id not in (select id from perfis where nome in ('Administrador', 'Vendedor'));
+
 -- Quando a senha ou o perfil muda, ou a pessoa é desativada, as sessões abertas antes
 -- disso deixam de valer (o painel confere esta data).
 alter table usuarios add column if not exists sessoes_desde timestamptz;

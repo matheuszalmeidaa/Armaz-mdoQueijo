@@ -10,6 +10,11 @@ insert into perfis (nome)
 select v.nome from (values ('Administrador'), ('Vendedor')) v(nome)
  where not exists (select 1 from perfis p where p.nome = v.nome);
 
+update usuarios
+   set perfil_id = (select id from perfis where nome = 'Administrador' limit 1)
+ where perfil_id is null
+    or perfil_id not in (select id from perfis where nome in ('Administrador', 'Vendedor'));
+
 alter table usuarios add column if not exists sessoes_desde timestamptz;
 
 drop function if exists painel_criar_usuario(text, text, text);

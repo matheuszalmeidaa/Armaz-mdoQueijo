@@ -143,18 +143,23 @@ export default function AdminConferencia() {
   );
 
   const contados = Object.values(rascunho.contagens).filter(contagemCompleta);
+  // "Avisar quando restar" mudado em produto que não foi contado: vale também.
+  const soMinimo = Object.values(rascunho.contagens).filter(
+    (c) => !contagemCompleta(c) && c.minimo !== undefined
+  );
   const [hoje] = useState(() => new Date());
   const resumo = contados.map((c) => {
-    const sis = linhasDoSistema(estoque.lotes, c.produtoId, lojaId);
+    const sis = c.base ?? linhasDoSistema(estoque.lotes, c.produtoId, lojaId);
     return { c, avisos: avaliar(sis, c.linhas, hoje, unidadeDo(porId.get(c.produtoId))) };
   });
+  const temAlgo = contados.length > 0 || soMinimo.length > 0;
 
   async function salvar() {
     const comAviso = resumo.filter((r) => r.avisos.length).length;
     if (
       !(await confirmar({
         titulo: "Salvar a conferência?",
-        mensagem: `O estoque de ${nomeLoja(lojaId)} passa a ser o que foi contado em ${contados.length} produto${contados.length === 1 ? "" : "s"}${comAviso ? ` (${comAviso} com aviso)` : ""}. Os produtos não contados não mudam.`,
+        mensagem: `${contados.length ? `O estoque de ${nomeLoja(lojaId)} passa a ser o que foi contado em ${contados.length} produto${contados.length === 1 ? "" : "s"}${comAviso ? ` (${comAviso} com aviso)` : ""}. Vendas e entradas registradas depois da contagem são mantidas. Os produtos não contados não mudam.` : ""}${soMinimo.length ? ` ${soMinimo.length} aviso${soMinimo.length === 1 ? "" : "s"} de "avisar quando restar" também ${soMinimo.length === 1 ? "será salvo" : "serão salvos"}.` : ""}`.trim(),
         okLabel: "Salvar e acertar o estoque",
       }))
     )
@@ -163,7 +168,7 @@ export default function AdminConferencia() {
     setErro("");
     const r = await salvarConferencia(
       lojaId,
-      contados.map((c) => ({ ...c, unidade: unidadeDo(porId.get(c.produtoId)) })),
+      [...contados, ...soMinimo].map((c) => ({ ...c, unidade: unidadeDo(porId.get(c.produtoId)) })),
       quem || "Equipe"
     );
     setSalvando(false);
@@ -197,7 +202,7 @@ export default function AdminConferencia() {
           <span className="material-symbols-outlined text-[48px] text-tertiary">task_alt</span>
           <h1 className="mt-2 font-headline-md text-headline-md text-on-surface">Conferência salva</h1>
           <p className="mt-1 text-body-md text-on-surface-variant">
-            {nomeLoja(salva.lojaId)} · {salva.itens.length} produtos conferidos ·{" "}
+            {nomeLoja(salva.lojaId)} · {salva.produtos ?? salva.itens.length} produtos conferidos ·{" "}
             {salva.itens.filter((i) => i.avisos.length).length} com aviso. O estoque já foi acertado.
           </p>
         </div>
@@ -229,6 +234,13 @@ export default function AdminConferencia() {
           <Numero rotulo="Conferem" valor={resumo.filter((r) => !r.avisos.some((a) => a.grave)).length} cor="text-tertiary" />
           <Numero rotulo="Com problema" valor={resumo.filter((r) => r.avisos.some((a) => a.grave)).length} cor="text-danger-red" />
         </div>
+        {soMinimo.length > 0 && (
+          <p className="flex gap-1 text-body-md text-on-surface-variant">
+            <span className="material-symbols-outlined text-[18px]">notifications</span>
+            Também {soMinimo.length === 1 ? "será salvo 1 aviso" : `serão salvos ${soMinimo.length} avisos`} de
+            &quot;avisar quando restar&quot; em produtos que não foram contados.
+          </p>
+        )}
         <ListaAvisos
           itens={resumo.map((r) => ({
             produtoId: r.c.produtoId,
@@ -247,7 +259,7 @@ export default function AdminConferencia() {
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-outline-variant/40 bg-surface/95 p-md backdrop-blur lg:left-[17rem]">
           <button
             onClick={salvar}
-            disabled={salvando || contados.length === 0}
+            disabled={salvando || !temAlgo}
             className="mx-auto flex w-full max-w-[44rem] items-center justify-center gap-2 rounded-lg bg-primary py-3 text-label-md text-on-primary disabled:opacity-40"
           >
             <span className="material-symbols-outlined text-[20px]">inventory</span>
@@ -348,7 +360,7 @@ export default function AdminConferencia() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-outline-variant/40 bg-surface/95 p-md backdrop-blur lg:left-[17rem]">
         <button
           onClick={() => setEtapa("resumo")}
-          disabled={contados.length === 0}
+          disabled={!temAlgo}
           className="mx-auto flex w-full max-w-[44rem] items-center justify-center gap-2 rounded-lg bg-primary py-3 text-label-md text-on-primary disabled:opacity-40"
         >
           Ver resumo ({contados.length} contado{contados.length === 1 ? "" : "s"})
@@ -470,7 +482,7 @@ function Inicio({
                       {nomeLoja(c.lojaId)} · {quando(c.em)}
                     </span>
                     <span className="block text-caption text-on-surface-variant">
-                      {c.por} · {c.itens.length} produtos ·{" "}
+                      {c.por} · {c.produtos ?? c.itens.length} produtos ·{" "}
                       {comAviso ? `${comAviso} com problema` : "tudo conferiu"}
                     </span>
                   </span>
@@ -547,17 +559,26 @@ function CartaoProduto({
   onChange: (c: ContagemProduto | null) => void;
 }) {
   const un = unidadeDo(produto);
-  const totalSistema = sistema.reduce((s, l) => s + l.sistema, 0);
+  // O que o sistema dizia quando o produto começou a ser contado (fica no
+  // rascunho). Se mudou depois (venda ou entrada), avisa e soma ao salvar.
+  const atual = sistema;
+  const base = contagem?.base ?? atual;
+  const mudouDepois =
+    Boolean(contagem?.base) &&
+    JSON.stringify(contagem?.base ?? []) !== JSON.stringify(atual);
+  const totalSistema = base.reduce((s, l) => s + l.sistema, 0);
   const linhas =
     contagem?.linhas ??
-    (sistema.length ? sistema.map((s) => ({ validade: s.validade, contado: null })) : [{ validade: "", contado: null }]);
+    (base.length ? base.map((s) => ({ validade: s.validade, contado: null })) : [{ validade: "", contado: null }]);
   const completa = contagemCompleta(contagem);
-  const avisos = completa ? avaliar(sistema, linhas, new Date(), un) : [];
+  const avisos = completa ? avaliar(base, linhas, new Date(), un) : [];
   const grave = avisos.some((a) => a.grave);
-  const doSistema = (v?: string) => sistema.find((s) => (s.validade ?? "") === (v ?? ""));
+  const doSistema = (v?: string) => base.find((s) => (s.validade ?? "") === (v ?? ""));
 
-  const atualizar = (novas: { validade?: string; contado: number | null }[], minimo = contagem?.minimo) =>
-    onChange({ produtoId, linhas: novas, minimo });
+  const atualizar = (
+    novas: { validade?: string; contado: number | null }[],
+    minimo: number | null | undefined = contagem?.minimo
+  ) => onChange({ produtoId, linhas: novas, minimo, base });
   const passo = un === "kg" ? 0.1 : 1;
 
   return (
@@ -682,10 +703,10 @@ function CartaoProduto({
       </div>
 
       <div className="mt-sm flex flex-wrap items-center gap-2">
-        {sistema.length > 0 && (
+        {base.length > 0 && (
           <button
             type="button"
-            onClick={() => atualizar(sistema.map((s) => ({ validade: s.validade, contado: s.sistema })))}
+            onClick={() => atualizar(base.map((s) => ({ validade: s.validade, contado: s.sistema })))}
             className="flex items-center gap-1 rounded-lg border border-tertiary/40 px-sm py-1.5 text-label-md text-tertiary"
           >
             <span className="material-symbols-outlined text-[18px]">check</span>
@@ -726,17 +747,25 @@ function CartaoProduto({
           type="number"
           inputMode="numeric"
           min={0}
-          value={contagem?.minimo ?? minimoAtual ?? ""}
+          value={contagem?.minimo === null ? "" : (contagem?.minimo ?? minimoAtual ?? "")}
           placeholder="—"
           onChange={(e) => {
-            const v = e.target.value === "" ? undefined : Math.max(0, Number(e.target.value));
-            atualizar(linhas, Number.isFinite(v as number) ? v : undefined);
+            // Vazio = tirar o aviso deste produto.
+            const v = e.target.value === "" ? null : Math.max(0, Number(e.target.value));
+            atualizar(contagem?.linhas ?? linhas, v === null || Number.isFinite(v) ? v : undefined);
           }}
           className="h-8 w-16 rounded-md border border-outline-variant bg-surface-container-lowest text-center text-label-md"
         />
         {un} ou menos
       </label>
 
+      {mudouDepois && (
+        <p className="mt-sm flex gap-1 text-caption text-on-surface-variant">
+          <span className="material-symbols-outlined text-[16px]">sync</span>
+          O estoque deste produto mudou depois que você contou (venda ou entrada). Ao salvar, essas
+          mudanças são somadas à sua contagem.
+        </p>
+      )}
       {avisos.length > 0 && (
         <ul className="mt-sm space-y-1">
           {avisos.map((a, k) => (

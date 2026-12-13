@@ -9,6 +9,7 @@ const DIAS = 30;
 const MIN_PEDIDOS = 3; // um produto só vira "mais pedido" com 3+ pedidos no período
 const MAX_PRODUTOS = 6;
 const VALIDADE_MS = 10 * 60 * 1000;
+const ESPERA_SE_FALHAR_MS = 60 * 1000; // banco com problema: tenta de novo em 1 min
 
 let guardado: { ids: string[]; ate: number } | null = null;
 
@@ -21,8 +22,12 @@ export async function maisPedidos(db: SupabaseClient): Promise<string[]> {
       .from("pedidos")
       .select("itens, status")
       .gte("criado_em", desde)
+      .order("criado_em", { ascending: false })
       .limit(3000);
-    if (error) return guardado?.ids ?? [];
+    if (error) {
+      guardado = { ids: guardado?.ids ?? [], ate: agora + ESPERA_SE_FALHAR_MS };
+      return guardado.ids;
+    }
     const conta = new Map<string, number>();
     for (const p of (data ?? []) as { itens?: { produtoId?: string }[]; status?: string }[]) {
       if (p.status === "Cancelado" || !Array.isArray(p.itens)) continue;
@@ -37,6 +42,7 @@ export async function maisPedidos(db: SupabaseClient): Promise<string[]> {
     guardado = { ids, ate: agora + VALIDADE_MS };
     return ids;
   } catch {
-    return guardado?.ids ?? [];
+    guardado = { ids: guardado?.ids ?? [], ate: agora + ESPERA_SE_FALHAR_MS };
+    return guardado.ids;
   }
 }
