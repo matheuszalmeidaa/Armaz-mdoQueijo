@@ -6,7 +6,7 @@
 // arquivo — evita ciclo).
 
 import { useEffect, useState } from "react";
-import { REGRAS } from "./regras";
+import { REGRAS, type BairroEntrega } from "./regras";
 
 // Cupom configurável pelo lojista. `minimo` = "válido a partir de R$ X".
 export type CupomCfg = {
@@ -47,6 +47,12 @@ export type Excecao = {
 };
 export type Redes = { instagram: string; facebook: string; whatsapp: string };
 
+// Como a loja decide se está aberta:
+//  - "auto"    → segue o horário da semana e os dias personalizados;
+//  - "aberta"  → o lojista abriu na mão (horário estendido); vale até o fim do dia;
+//  - "fechada" → o lojista fechou na mão; fica assim até ele reabrir.
+export type ModoLoja = "auto" | "aberta" | "fechada";
+
 export type ConfigLoja = {
   frete: number; // taxa padrão de entrega (R$)
   descontoPix: number; // fração 0..1
@@ -59,7 +65,9 @@ export type ConfigLoja = {
   cashbackPercent: number; // fração 0..1
   cupons: CupomCfg[];
   promoAuto: PromoAuto; // cupons automáticos por perfil do cliente
-  aceitaPedidos: boolean; // toggle mestre do delivery
+  aceitaPedidos: boolean; // false = fechada na mão (formato antigo, ainda lido)
+  modoLoja?: ModoLoja; // abre/fecha manual (ausente = "auto")
+  abertaAte?: number; // quando termina o "aberta" manual (fim daquele dia)
   horarios: DiaHorario[]; // 0=domingo .. 6=sábado
   excecoes: Excecao[]; // dias personalizados (sobrepõem a semana)
   redes: Redes;
@@ -68,9 +76,10 @@ export type ConfigLoja = {
   heroTitulo: string; // título do banner
   pixChave: string; // chave Pix mostrada ao cliente
   pedidoMinimo: number; // valor mínimo do pedido (entrega); 0 = sem mínimo
+  bairros?: BairroEntrega[]; // bairros com taxa de entrega própria
   entregaAtiva: boolean; // oferece entrega no delivery
   retiradaAtiva: boolean; // oferece retirada na loja
-  agendamentoAtivo: boolean; // permite pedido agendado quando fechada
+  agendamentoAtivo: boolean; // aceita pedido com a loja fechada (com aviso ao cliente)
   // Regras de quantidade mínima do ATACADO (seção 4/5):
   atacadoRegraMin: "nenhum" | "produto" | "pedido" | "ambos";
   atacadoPedidoMinimo: number; // qtd mínima somada do pedido de atacado
@@ -84,7 +93,9 @@ export const CONFIG_PADRAO: ConfigLoja = {
   tempoEntregaMin: REGRAS.tempoEntregaMin,
   tempoEntregaMax: REGRAS.tempoEntregaMax,
   toleranciaCorte: 10,
-  whatsapp: "",
+  // WhatsApp da loja (o mesmo das páginas /bio e /reino). É por ele que o
+  // pedido chega; o lojista pode trocar em Configurações.
+  whatsapp: "7398141510",
   somPedido: true,
   cashbackAtivo: REGRAS.cashback.ativo,
   cashbackPercent: REGRAS.cashback.percent,
@@ -107,9 +118,12 @@ export const CONFIG_PADRAO: ConfigLoja = {
   heroTitulo: "",
   pixChave: "",
   pedidoMinimo: 0,
+  bairros: [], // o lojista cadastra em Configurações → Entrega por bairro
   entregaAtiva: true,
   retiradaAtiva: true,
-  agendamentoAtivo: false,
+  // Loja fechada: o cliente vê, pede e é avisado de que combinamos a entrega
+  // quando abrirmos. O lojista pode desligar isso em Configurações.
+  agendamentoAtivo: true,
   atacadoRegraMin: "nenhum",
   atacadoPedidoMinimo: 0,
   categorias: ["Queijos", "Doces", "Mel", "Charcutaria"],
@@ -142,19 +156,43 @@ const hmParaMin = (hm: string) => {
   return (h || 0) * 60 + (m || 0);
 };
 
-// Está aberta agora? Considera o toggle mestre, exceções do dia e o horário
-// semanal. Retorna também um motivo amigável quando fechada.
+// Modo em vigor (considera o formato antigo e o prazo do "aberta" manual).
+export function modoDaLoja(cfg: ConfigLoja, agora: Date = new Date()): ModoLoja {
+  if (cfg.modoLoja === "fechada" || cfg.aceitaPedidos === false) return "fechada";
+  if (cfg.modoLoja === "aberta") {
+    return !cfg.abertaAte || agora.getTime() < cfg.abertaAte ? "aberta" : "auto";
+  }
+  return "auto";
+}
+
+// Fim do dia de hoje (23:59:59) — até quando vale o "abrir agora".
+export function fimDoDia(agora: Date = new Date()): number {
+  const d = new Date(agora);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+const isoDe = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// Horário de um dia: o dia personalizado (se houver) ou o da semana.
+function horarioDoDia(cfg: ConfigLoja, dia: Date): DiaHorario | undefined {
+  return cfg.excecoes.find((e) => e.data === isoDe(dia)) ?? cfg.horarios[dia.getDay()];
+}
+
+// Está aberta agora? Considera o abre/fecha manual, os dias personalizados e o
+// horário semanal. Quando fechada, traz um motivo amigável.
 export function lojaAbertaAgora(
   cfg: ConfigLoja,
   agora: Date = new Date()
-): { aberta: boolean; motivo?: string } {
-  if (!cfg.aceitaPedidos)
-    return { aberta: false, motivo: "No momento não estamos aceitando pedidos." };
+): { aberta: boolean; motivo?: string; manual?: boolean } {
+  const modo = modoDaLoja(cfg, agora);
+  if (modo === "fechada")
+    return { aberta: false, motivo: "Estamos fechados no momento.", manual: true };
+  if (modo === "aberta") return { aberta: true, manual: true };
 
-  const iso = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}-${String(agora.getDate()).padStart(2, "0")}`;
   const agoraMin = agora.getHours() * 60 + agora.getMinutes();
-
-  const exc = cfg.excecoes.find((e) => e.data === iso);
+  const exc = cfg.excecoes.find((e) => e.data === isoDe(agora));
   const dia = exc ?? cfg.horarios[agora.getDay()];
   if (!dia || !dia.aberto)
     return {
@@ -166,6 +204,40 @@ export function lojaAbertaAgora(
   return dentro
     ? { aberta: true }
     : { aberta: false, motivo: `Atendemos hoje das ${dia.abre} às ${dia.fecha}.` };
+}
+
+// Quando a loja abre de novo, pelo horário cadastrado: "hoje às 09:00",
+// "amanhã às 09:00", "segunda às 09:00". null se não houver dia aberto nos
+// próximos 7 dias (ou se foi fechada na mão — aí não há previsão).
+export function proximaAbertura(cfg: ConfigLoja, agora: Date = new Date()): string | null {
+  if (modoDaLoja(cfg, agora) === "fechada") return null;
+  const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+  for (let i = 0; i < 8; i++) {
+    const dia = new Date(agora);
+    dia.setDate(agora.getDate() + i);
+    const h = horarioDoDia(cfg, dia);
+    if (!h?.aberto) continue;
+    if (i === 0 && agoraMin >= hmParaMin(h.abre)) continue; // hoje já passou da abertura
+    const quando =
+      i === 0 ? "hoje" : i === 1 ? "amanhã" : DIAS_SEMANA[dia.getDay()].toLowerCase();
+    return `${quando} às ${h.abre}`;
+  }
+  return null;
+}
+
+// O que o cliente lê quando a loja está fechada mas aceita pedidos: ele pode
+// pedir, e a loja entra em contato ao abrir para combinar a entrega/retirada.
+export function avisoLojaFechada(
+  cfg: ConfigLoja,
+  modo: "entrega" | "retirada" = "entrega",
+  agora: Date = new Date()
+): string {
+  const abre = proximaAbertura(cfg, agora);
+  return (
+    `A loja está fechada agora${abre ? ` (abre ${abre})` : ""}. ` +
+    "Você pode fazer o pedido normalmente: ele fica registrado e entramos em " +
+    `contato assim que abrirmos para combinar a ${modo === "retirada" ? "retirada" : "entrega"}.`
+  );
 }
 
 // Duas cópias no aparelho, que NUNCA se misturam:

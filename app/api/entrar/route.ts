@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { bancoForaDoAr, getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
   assinarSessao,
   COOKIE_ADMIN,
@@ -92,13 +92,14 @@ export async function POST(request: Request) {
 
   if (!padrao) {
     // 1) Usuário do banco
+    // (com o banco sabidamente fora do ar, vai direto para a senha de
+    // emergência — sem deixar o dono esperando a rede desistir)
     const db = getSupabaseAdmin();
-    if (db && email) {
+    if (db && email && !bancoForaDoAr()) {
       try {
-        const { data, error } = await db.rpc("verificar_login", {
-          p_email: email,
-          p_senha: senha,
-        });
+        const { data, error } = await db
+          .rpc("verificar_login", { p_email: email, p_senha: senha })
+          .abortSignal(AbortSignal.timeout(5000));
         if (!error && Array.isArray(data) && data.length > 0) {
           zerarLimite(chave);
           return abrirSessao(

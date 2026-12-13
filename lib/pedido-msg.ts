@@ -61,6 +61,8 @@ type Args = {
   pixChave?: string;
   lojaRetiradaNome?: string;
   agendado?: boolean;
+  origem?: string | null; // código do anúncio que trouxe o cliente (?a=)
+  taxaAConferir?: boolean; // bairro fora da tabela de entrega
 };
 
 export function mensagemPedido(a: Args): string {
@@ -76,7 +78,10 @@ export function mensagemPedido(a: Args): string {
 
   L.push("🧀 *ARMAZÉM DO QUEIJO*");
   L.push(`Pedido *#${a.numero}* · ${agora}`);
-  if (a.agendado) L.push("⏰ *AGENDADO — combinar horário*");
+  if (a.agendado)
+    L.push(
+      `⏰ *PEDIDO FORA DO HORÁRIO — combinar a ${d.modo === "retirada" ? "retirada" : "entrega"}*`
+    );
   L.push("");
 
   // Cliente
@@ -110,11 +115,15 @@ export function mensagemPedido(a: Args): string {
   // Valores
   L.push(`Subtotal: ${brl(R.subtotal)}`);
   if (d.modo !== "retirada")
-    L.push(`Entrega: ${R.frete > 0 ? brl(R.frete) : "Grátis"}`);
+    L.push(
+      `Entrega: ${R.frete > 0 ? brl(R.frete) : "Grátis"}` +
+        (a.taxaAConferir ? " ⚠️ bairro fora da tabela — conferir taxa" : "")
+    );
   if (R.descontoPix > 0) L.push(`Desconto Pix: -${brl(R.descontoPix)}`);
   if (R.descontoCupom > 0)
     L.push(`Cupom ${R.cupom?.codigo ?? ""}: -${brl(R.descontoCupom)}`);
   L.push(`*Total: ${brl(R.total)}*`);
+  if (a.origem) L.push("", `(cód. ${a.origem})`);
 
   return L.join("\n");
 }
@@ -147,7 +156,7 @@ export function comandaPedidoLive(p: PedidoComanda): string {
   const L: string[] = [];
   L.push("🧀 *ARMAZÉM DO QUEIJO*");
   L.push(`Comanda *#${p.numero}*`);
-  if (p.agendado) L.push("⏰ *AGENDADO — combinar horário*");
+  if (p.agendado) L.push("⏰ *PEDIDO FORA DO HORÁRIO — combinar*");
   L.push("");
   L.push(`👤 *${p.cliente}*`);
   if (p.telefone) L.push(`📱 ${telFmt(p.telefone)}`);

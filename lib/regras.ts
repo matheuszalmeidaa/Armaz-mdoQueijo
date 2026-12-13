@@ -122,12 +122,70 @@ export type RegrasCalculo = {
   tempoEntregaMin: number;
   tempoEntregaMax: number;
   cupons?: CupomAplicavel[];
+  bairros?: BairroEntrega[];
 };
 
-export function freteDe(dados: DadosCheckout, cfg: RegrasCalculo = REGRAS): number {
-  if (dados.modo === "retirada") return 0;
+// --- Entrega por bairro ---
+// O lojista cadastra os bairros com taxa própria (ex.: Centro R$ 5). O bairro
+// que o cliente informa no endereço decide a taxa. Bairro fora da tabela paga
+// a taxa da região (Itabuna / Ilhéus e região) e o pedido sai marcado para a
+// loja conferir.
+export type BairroEntrega = {
+  nome: string;
+  taxa: number;
+  zonaId?: string; // região a que o bairro pertence (ausente = qualquer uma)
+};
+
+// Compara nomes de bairro sem depender de acento, maiúscula ou "Bairro ...".
+export const normalizarBairro = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^(bairro|b\.)\s+/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+export function acharBairro(
+  nome: string | undefined,
+  bairros: BairroEntrega[] | undefined,
+  zonaId?: string
+): BairroEntrega | null {
+  const alvo = normalizarBairro(nome ?? "");
+  if (!alvo || !bairros?.length) return null;
+  return (
+    bairros.find(
+      (b) =>
+        normalizarBairro(b.nome) === alvo &&
+        (!b.zonaId || !zonaId || b.zonaId === zonaId)
+    ) ?? null
+  );
+}
+
+// Bairros cadastrados de uma região (para sugerir ao cliente).
+export function bairrosDaZona(
+  bairros: BairroEntrega[] | undefined,
+  zonaId?: string
+): BairroEntrega[] {
+  return (bairros ?? []).filter((b) => !b.zonaId || !zonaId || b.zonaId === zonaId);
+}
+
+// Taxa da entrega e de onde ela veio.
+export function entregaDe(
+  dados: DadosCheckout,
+  cfg: RegrasCalculo = REGRAS
+): { taxa: number; bairro: BairroEntrega | null; cadastrado: boolean } {
+  if (dados.modo === "retirada") return { taxa: 0, bairro: null, cadastrado: true };
+  const bairro = acharBairro(dados.bairro, cfg.bairros, dados.zonaId);
+  if (bairro) return { taxa: bairro.taxa, bairro, cadastrado: true };
   const z = getZona(dados.zonaId);
-  return z?.taxa ?? cfg.frete;
+  // Sem tabela de bairros, vale só a região — não há o que "conferir".
+  const temTabela = bairrosDaZona(cfg.bairros, dados.zonaId).length > 0;
+  return { taxa: z?.taxa ?? cfg.frete, bairro: null, cadastrado: !temTabela };
+}
+
+export function freteDe(dados: DadosCheckout, cfg: RegrasCalculo = REGRAS): number {
+  return entregaDe(dados, cfg).taxa;
 }
 
 export function prazoDe(dados: DadosCheckout, cfg: RegrasCalculo = REGRAS): string {

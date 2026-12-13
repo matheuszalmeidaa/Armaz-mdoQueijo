@@ -2,7 +2,7 @@
 // "Esgotado" e "Últimas unidades" saem do ESTOQUE real (por isso são de verdade
 // quando o Supabase ligar); "Novidade" e "Promoção" são tags do produto.
 
-import { getProduto } from "./catalogo";
+import { getProduto, type Produto } from "./catalogo";
 import { saldoDe, minimoDe, temControle, unidadeDe } from "./estoque";
 
 export type Badge = {
@@ -22,15 +22,17 @@ function saldoTotal(produtoId: string): number | null {
   return temControle(produtoId) ? saldoDe(produtoId) : null;
 }
 
-export function estaEsgotado(produtoId: string): boolean {
+// `produto` é opcional: a página do produto passa o que já tem em mãos (ela
+// pode estar mostrando o produto antes de o catálogo inteiro carregar).
+export function estaEsgotado(produtoId: string, produto?: Produto): boolean {
   // Esgotado manual (marcado no cadastro) OU sem saldo no estoque controlado.
-  if (getProduto(produtoId)?.esgotado) return true;
+  if ((produto ?? getProduto(produtoId))?.esgotado) return true;
   const t = saldoTotal(produtoId);
   return t !== null && t <= 0;
 }
 
-export function badgesDe(produtoId: string): Badge[] {
-  const p = getProduto(produtoId);
+export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
+  const p = produto ?? getProduto(produtoId);
   const total = saldoTotal(produtoId);
   const un = unidadeDe(produtoId);
   const badges: Badge[] = [];

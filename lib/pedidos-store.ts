@@ -92,6 +92,32 @@ export function useMeusPedidos(): MeuPedido[] {
   return lista;
 }
 
+// Produtos que este aparelho já comprou (mais recentes primeiro) — alimenta o
+// "Comprados anteriormente" da loja. Vem só dos pedidos guardados no aparelho.
+export function useCompradosAntes(max = 10): string[] {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const meus = new Set(
+        (JSON.parse(localStorage.getItem(KEY_MEUS) || "[]") as MeuPedido[]).map((p) => p.id)
+      );
+      const vistos = new Set<string>();
+      const lista: string[] = [];
+      for (const p of ler().sort((a, b) => b.criadoEm - a.criadoEm)) {
+        if (!meus.has(p.id)) continue; // só pedidos feitos pelo cliente neste aparelho
+        for (const it of p.itens) {
+          if (it.produtoId && !vistos.has(it.produtoId)) {
+            vistos.add(it.produtoId);
+            lista.push(it.produtoId);
+          }
+        }
+      }
+      setIds(lista.slice(0, max));
+    } catch {}
+  }, [max]);
+  return ids;
+}
+
 // --- localStorage (cache / reserva sem banco) ---
 function ler(): PedidoLive[] {
   if (typeof window === "undefined") return [];
@@ -178,7 +204,10 @@ async function buscarServidor(): Promise<PedidoLive[] | null> {
 // é o mesmo, então repetir nunca duplica: o servidor responde "já registrado").
 const ESPERAS_REENVIO = [0, 2000, 6000, 15000];
 
-async function enviarServidor(p: PedidoLive) {
+const PRAZO_ENVIO_MS = 15_000;
+
+async function enviarServidor(p: PedidoLive): Promise<boolean> {
+  let confirmado = false;
   const corpo = JSON.stringify({
     id: p.id,
     numero: p.numero,
@@ -200,6 +229,11 @@ async function enviarServidor(p: PedidoLive) {
   });
   for (const espera of ESPERAS_REENVIO) {
     if (espera) await new Promise((r) => setTimeout(r, espera));
+    // Cada tentativa tem prazo: um servidor que não responde não pode deixar o
+    // envio pendurado (reenviar é seguro — pedido repetido volta como "já
+    // registrado").
+    const corte = new AbortController();
+    const relogio = setTimeout(() => corte.abort(), PRAZO_ENVIO_MS);
     try {
       const res = await fetch("/api/pedidos", {
         method: "POST",
@@ -208,15 +242,60 @@ async function enviarServidor(p: PedidoLive) {
         // conclui mesmo se a página mudar (ex.: abre o WhatsApp); o navegador só
         // aceita isso para envios pequenos
         keepalive: corpo.length < 50_000,
+        signal: corte.signal,
       });
       // 409 = já registrado (reenvio). 4xx = recusado: repetir não adianta.
-      if (res.ok || res.status === 409 || (res.status >= 400 && res.status < 500 && res.status !== 429))
+      if (res.ok || res.status === 409) {
+        confirmado = true;
         break;
+      }
+      if (res.status >= 400 && res.status < 500 && res.status !== 429) break;
     } catch {
-      // sem rede: tenta de novo
+      // sem rede ou sem resposta no prazo: tenta de novo
+    } finally {
+      clearTimeout(relogio);
     }
   }
   refetch();
+  return confirmado;
+}
+
+// O servidor confirmou que gravou o pedido? (a tela usa quando não há
+// WhatsApp para levar o pedido — aí a gravação é a única via.)
+const confirmacoes = new Map<string, Promise<boolean>>();
+export function confirmacaoDoPedido(id: string): Promise<boolean> {
+  return confirmacoes.get(id) ?? Promise.resolve(false);
+}
+
+// Remove do aparelho um pedido que não chegou à loja por via nenhuma.
+export function descartarPedidoLocal(id: string) {
+  if (typeof window === "undefined") return;
+  try {
+    salvarLocal(ler().filter((p) => p.id !== id));
+    cacheLista = cacheLista.filter((p) => p.id !== id);
+    const meus = JSON.parse(localStorage.getItem(KEY_MEUS) || "[]") as MeuPedido[];
+    localStorage.setItem(KEY_MEUS, JSON.stringify(meus.filter((p) => p.id !== id)));
+    if (localStorage.getItem(KEY_ULTIMO) === id) localStorage.removeItem(KEY_ULTIMO);
+    localStorage.removeItem(chaveZap(id));
+  } catch {}
+  notificar();
+}
+
+// Link do WhatsApp com o pedido, guardado no aparelho de quem pediu: se a
+// conversa não abrir (navegador bloqueou) ou a mensagem não for enviada, o
+// cliente manda de novo pela tela de acompanhamento.
+const chaveZap = (id: string) => `armazem-zap-${id}`;
+export function guardarLinkWhatsApp(id: string, link: string) {
+  try {
+    localStorage.setItem(chaveZap(id), link);
+  } catch {}
+}
+export function lerLinkWhatsApp(id: string): string | null {
+  try {
+    return localStorage.getItem(chaveZap(id));
+  } catch {
+    return null;
+  }
 }
 
 // --- Estado compartilhado + polling (quase tempo real) ---
@@ -293,7 +372,7 @@ function inserir(
   if (opts.marcarUltimo) localStorage.setItem(KEY_ULTIMO, pedido.id);
   notificar();
   // Sobe para o Supabase em segundo plano — cruza aparelhos.
-  enviarServidor(pedido);
+  confirmacoes.set(pedido.id, enviarServidor(pedido));
   return pedido;
 }
 

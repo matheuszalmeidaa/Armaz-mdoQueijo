@@ -13,17 +13,42 @@ import {
 } from "@/lib/catalogo";
 import { useCart } from "@/lib/cart";
 import { useConfig } from "@/lib/config-store";
-import { useCatalogo } from "@/lib/catalogo-store";
-import { useProdutoCfg, type Variante } from "@/lib/produto-config-store";
+import { useCatalogo, useCatalogoCarregando } from "@/lib/catalogo-store";
+import { useProdutoCfg, type ProdutoCfg, type Variante } from "@/lib/produto-config-store";
+import { useProdutoInicial } from "@/components/ProdutoInicial";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
+import { Acompanhamentos } from "@/components/Acompanhamentos";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
+
+const SEM_CFG: ProdutoCfg = {};
+
+function idDoLink(id: string): string {
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return id;
+  }
+}
 
 export default function ProdutoPage() {
   const { id } = useParams<{ id: string }>();
   // Assina o catálogo vivo para re-renderizar quando carregar do Supabase.
   useCatalogo();
-  const produto = getProduto(id);
-  const cfgP = useProdutoCfg(id);
+  const carregando = useCatalogoCarregando();
+  const cfgLoja = useConfig();
+  // Enquanto o catálogo deste aparelho não chega, vale o produto que o servidor
+  // já mandou junto com a página — quem vem de um anúncio ou da bio vê o produto
+  // na hora. Depois que o catálogo chega, vale só o que está nele.
+  const inicial = useProdutoInicial();
+  const doCatalogo = getProduto(id);
+  const usaInicial =
+    !doCatalogo &&
+    carregando &&
+    inicial !== null &&
+    (inicial.produto.id === id || inicial.produto.id === idDoLink(id));
+  const produto = doCatalogo ?? (usaInicial ? inicial?.produto : undefined);
+  const cfgCatalogo = useProdutoCfg(id);
+  const cfgP = usaInicial ? (inicial?.cfg ?? SEM_CFG) : cfgCatalogo;
   const variantes = cfgP.variantes ?? [];
   // Adicionais ligados a um produto do catálogo somem quando ele esgota.
   const adicionaisDisponiveis = (cfgP.adicionais ?? []).filter(
@@ -38,6 +63,25 @@ export default function ProdutoPage() {
   }, [cfgP, variantes, varId]);
 
   if (!produto) {
+    // Ainda carregando: nunca dizer "não encontrado" antes de ter a resposta.
+    if (carregando) {
+      return (
+        <main className="min-h-full pb-32 lg:pb-lg" aria-busy="true">
+          <Header nome="Armazém do Queijo" />
+          <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-xl lg:px-md lg:pt-lg">
+            <div className="m-md aspect-square animate-pulse rounded-xl bg-surface-container lg:m-0" />
+            <div className="space-y-3 px-md lg:px-0">
+              <div className="h-8 w-3/4 animate-pulse rounded-lg bg-surface-container" />
+              <div className="h-5 w-1/3 animate-pulse rounded-lg bg-surface-container" />
+              <div className="h-24 w-full animate-pulse rounded-lg bg-surface-container" />
+            </div>
+          </div>
+          <p className="sr-only" role="status">
+            Carregando o produto…
+          </p>
+        </main>
+      );
+    }
     return (
       <main className="mx-auto max-w-[28rem] p-lg text-center">
         <p className="text-body-lg text-on-surface-variant">
@@ -46,6 +90,29 @@ export default function ProdutoPage() {
         <Link href="/loja" className="mt-md inline-block text-primary underline">
           Voltar à loja
         </Link>
+      </main>
+    );
+  }
+
+  // Produto (ou categoria) que o lojista ocultou não é vendido nem por link
+  // antigo: antes, ele sumia da vitrine mas o link direto ainda deixava pedir.
+  const oculto =
+    Boolean(cfgP.oculto) || (cfgLoja.categoriasOcultas ?? []).includes(produto.categoria);
+  if (oculto) {
+    return (
+      <main className="min-h-full">
+        <Header nome="Armazém do Queijo" />
+        <div className="mx-auto max-w-[28rem] p-lg text-center">
+          <p className="text-body-lg text-on-surface-variant">
+            Este produto não está disponível no momento.
+          </p>
+          <Link
+            href="/loja"
+            className="mt-md inline-block rounded-full bg-primary px-lg py-3 text-label-md text-on-primary"
+          >
+            Ver outros produtos
+          </Link>
+        </div>
       </main>
     );
   }
@@ -95,7 +162,7 @@ export default function ProdutoPage() {
           )}
           {!mostrarVideo && (
             <div className="absolute right-3 top-3 flex flex-col items-end gap-1">
-              {badgesDe(produto.id).map((b) => (
+              {badgesDe(produto.id, produto).map((b) => (
                 <span
                   key={b.label}
                   className={`rounded-full px-2.5 py-1 text-label-sm font-semibold shadow-sm ${BADGE_CLS[b.tipo]}`}
@@ -155,6 +222,8 @@ export default function ProdutoPage() {
               adicionais={adicionaisDisponiveis}
             />
           )}
+
+          <Acompanhamentos produtoId={produto.id} />
 
           {cfgP.harmonizacao && (
             <div className="mt-lg flex items-start gap-sm rounded-xl border border-secondary/30 bg-cream-surface px-md py-3">
@@ -409,7 +478,7 @@ function SeletorPeso({
   const { add } = useCart();
   const router = useRouter();
   const cfg = useConfig();
-  const esgotado = estaEsgotado(produto.id);
+  const esgotado = estaEsgotado(produto.id, produto);
   const [peso, setPeso] = useState(produto.pesos[1] ?? produto.pesos[0]);
   const { sel, toggle, escolhidos, extra, assinatura } = useAdicionais(adicionais);
 
@@ -552,7 +621,7 @@ function SeletorUnidade({
   const { add } = useCart();
   const router = useRouter();
   const cfg = useConfig();
-  const esgotado = estaEsgotado(produto.id);
+  const esgotado = estaEsgotado(produto.id, produto);
   const [qtd, setQtd] = useState(1);
   const { sel, toggle, escolhidos, extra, assinatura } = useAdicionais(adicionais);
   const precoUnit = variante?.preco ?? produto.preco;

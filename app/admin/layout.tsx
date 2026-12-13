@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useConfig, atualizarConfig, lojaAbertaAgora } from "@/lib/config-store";
+import { useState } from "react";
+import {
+  useConfig,
+  atualizarConfig,
+  lojaAbertaAgora,
+  modoDaLoja,
+  fimDoDia,
+  type ModoLoja,
+} from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
 import { usePedidosLive } from "@/lib/pedidos-store";
 
@@ -38,24 +46,55 @@ export default function AdminLayout({
   const status = lojaAbertaAgora(cfg);
   // Pedidos aguardando — vira o contador ao lado de "Recebimento".
   const novos = usePedidosLive().filter((p) => p.status === "Novo").length;
-  // Clicar liga/desliga o "aceitar pedidos" (mestre) e salva — reflete em todo
-  // o app na hora.
-  const alternarLoja = async () => {
-    // Ao FECHAR pelo botão mestre, confirma — ele mantém a loja fechada até
-    // reabrir, mesmo dentro do horário (evita fechar sem querer e esquecer).
-    if (cfg.aceitaPedidos) {
+  // Abre/fecha da loja, na mão: seguir o horário, abrir agora (horário
+  // estendido, vale até o fim do dia) ou fechar agora (até reabrir).
+  const [menuLoja, setMenuLoja] = useState(false);
+  const modo = modoDaLoja(cfg);
+  const hoje = cfg.excecoes.find((e) => e.data === new Date().toLocaleDateString("sv-SE")) ??
+    cfg.horarios[new Date().getDay()];
+  const definirModo = async (novo: ModoLoja) => {
+    setMenuLoja(false);
+    if (novo === modo) return;
+    if (novo === "fechada") {
       const ok = await confirmar({
-        titulo: "Fechar a loja?",
-        mensagem:
-          "A loja fica fechada até você reabrir aqui — mesmo dentro do horário de atendimento. Para o abre/fecha do dia a dia, use o Horário em Configurações.",
+        titulo: "Fechar a loja agora?",
+        mensagem: cfg.agendamentoAtivo
+          ? "A loja fica fechada até você reabrir aqui, mesmo dentro do horário. O cliente ainda consegue pedir, e é avisado de que combinamos a entrega quando abrirmos."
+          : "A loja fica fechada até você reabrir aqui, mesmo dentro do horário. Ninguém consegue fazer pedido enquanto isso.",
         okLabel: "Fechar loja",
         cancelLabel: "Cancelar",
         perigo: true,
       });
       if (!ok) return;
     }
-    atualizarConfig({ aceitaPedidos: !cfg.aceitaPedidos });
+    atualizarConfig(
+      novo === "aberta"
+        ? { modoLoja: "aberta", abertaAte: fimDoDia(), aceitaPedidos: true }
+        : novo === "fechada"
+          ? { modoLoja: "fechada", abertaAte: undefined, aceitaPedidos: false }
+          : { modoLoja: "auto", abertaAte: undefined, aceitaPedidos: true }
+    );
   };
+  const OPCOES_LOJA: { modo: ModoLoja; icone: string; titulo: string; sub: string }[] = [
+    {
+      modo: "auto",
+      icone: "schedule",
+      titulo: "Seguir o horário",
+      sub: hoje?.aberto ? `Hoje: ${hoje.abre} às ${hoje.fecha}` : "Hoje: fechada",
+    },
+    {
+      modo: "aberta",
+      icone: "door_open",
+      titulo: "Abrir agora",
+      sub: "Aberta até o fim de hoje, mesmo fora do horário.",
+    },
+    {
+      modo: "fechada",
+      icone: "door_front",
+      titulo: "Fechar agora",
+      sub: "Fechada até você reabrir aqui.",
+    },
+  ];
 
   const ativo = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
@@ -146,31 +185,77 @@ export default function AdminLayout({
             />
           </label>
           <div className="ml-auto flex flex-shrink-0 items-center gap-1.5">
-            <button
-              onClick={alternarLoja}
-              title={
-                status.aberta
-                  ? "Aceitando pedidos — clique para pausar"
-                  : (status.motivo ?? "Fechada — clique para reabrir")
-              }
-              className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-label-md ${
-                status.aberta
-                  ? "border-tertiary/20 bg-tertiary-container/40 text-tertiary"
-                  : "border-error/15 bg-error-container text-on-error-container"
-              }`}
-            >
-              <span className="relative flex h-2 w-2">
-                {status.aberta && (
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-60" />
+            <div className="relative">
+              <button
+                onClick={() => setMenuLoja((v) => !v)}
+                aria-haspopup="menu"
+                aria-expanded={menuLoja}
+                title={status.aberta ? "Loja aberta" : (status.motivo ?? "Loja fechada")}
+                className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-label-md ${
+                  status.aberta
+                    ? "border-tertiary/20 bg-tertiary-container/40 text-tertiary"
+                    : "border-error/15 bg-error-container text-on-error-container"
+                }`}
+              >
+                <span className="relative flex h-2 w-2">
+                  {status.aberta && (
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-tertiary opacity-60" />
+                  )}
+                  <span
+                    className={`relative h-2 w-2 rounded-full ${
+                      status.aberta ? "bg-tertiary" : "bg-error"
+                    }`}
+                  />
+                </span>
+                {status.aberta ? "Loja Aberta" : "Loja Fechada"}
+                {modo !== "auto" && (
+                  <span className="hidden text-[11px] font-normal opacity-80 sm:inline">
+                    · por você
+                  </span>
                 )}
-                <span
-                  className={`relative h-2 w-2 rounded-full ${
-                    status.aberta ? "bg-tertiary" : "bg-error"
-                  }`}
-                />
-              </span>
-              {status.aberta ? "Loja Aberta" : "Loja Fechada"}
-            </button>
+                <span className="material-symbols-outlined text-[18px]">expand_more</span>
+              </button>
+              {menuLoja && (
+                <>
+                  <button
+                    aria-label="Fechar menu"
+                    className="fixed inset-0 z-40 cursor-default"
+                    onClick={() => setMenuLoja(false)}
+                  />
+                  <div
+                    role="menu"
+                    className="absolute right-0 z-50 mt-2 w-[19rem] rounded-2xl border border-outline-variant/60 bg-surface-container-lowest p-1.5 shadow-xl"
+                  >
+                    {OPCOES_LOJA.map((o) => (
+                      <button
+                        key={o.modo}
+                        role="menuitemradio"
+                        aria-checked={modo === o.modo}
+                        onClick={() => definirModo(o.modo)}
+                        className={`flex w-full items-start gap-sm rounded-xl px-3 py-2.5 text-left hover:bg-surface-container ${
+                          modo === o.modo ? "bg-primary-container/10" : ""
+                        }`}
+                      >
+                        <span className="material-symbols-outlined mt-0.5 text-[20px] text-on-surface-variant">
+                          {o.icone}
+                        </span>
+                        <span className="min-w-0 flex-grow">
+                          <span className="block text-label-md text-on-surface">{o.titulo}</span>
+                          <span className="block text-label-sm text-on-surface-variant">
+                            {o.sub}
+                          </span>
+                        </span>
+                        {modo === o.modo && (
+                          <span className="material-symbols-outlined text-[20px] text-primary">
+                            check
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <form action="/api/sair" method="post">
               <button
                 type="submit"

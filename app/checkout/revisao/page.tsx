@@ -6,11 +6,17 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { brl, gramas, getProduto } from "@/lib/catalogo";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
-import { calcularResumo, prazoDe, getZona, LOJAS_RETIRADA } from "@/lib/regras";
+import { calcularResumo, entregaDe, getZona, LOJAS_RETIRADA } from "@/lib/regras";
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { CODIGOS_AUTO } from "@/lib/promocoes";
-import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
-import { adicionarPedido } from "@/lib/pedidos-store";
+import { lerOrigem } from "@/lib/origem";
+import { useConfig, lojaAbertaAgora, avisoLojaFechada } from "@/lib/config-store";
+import {
+  adicionarPedido,
+  confirmacaoDoPedido,
+  descartarPedidoLocal,
+  guardarLinkWhatsApp,
+} from "@/lib/pedidos-store";
 import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 
@@ -29,6 +35,7 @@ export default function Revisao() {
   const [cupomInput, setCupomInput] = useState(dados.cupom ?? "");
   const [cupomErro, setCupomErro] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState(false);
 
   // Último código já conferido com a loja nesta tela (evita conferir em dobro).
   const conferido = useRef("");
@@ -67,12 +74,16 @@ export default function Revisao() {
   const podeAgendar = agendado && cfg.agendamentoAtivo;
   const podeFinalizar = status.aberta || podeAgendar;
   const r = calcularResumo(total, dados, cfg);
+  // Bairro fora da tabela de entrega: vale a taxa da região, a loja confere.
+  const bairroFora = modo === "entrega" && !entregaDe(dados, cfg).cadastrado;
   const lojaRetirada = LOJAS_RETIRADA.find((l) => l.id === dados.lojaRetiradaId);
 
-  function finalizar() {
+  async function finalizar() {
     if (!podeFinalizar || enviando) return;
     setEnviando(true);
+    setErroEnvio(false);
 
+    const origem = lerOrigem();
     const itensMsg = itens.map((it) => ({
       nome: it.nome,
       qtd: it.pesoG ? gramas(it.pesoG) : `${it.qtd} un`,
@@ -98,6 +109,8 @@ export default function Revisao() {
       itens: itensMsg,
       total: r.total,
       agendado,
+      // De qual anúncio o cliente veio (aparece no painel junto do pedido).
+      observacao: origem ? `Anúncio: ${origem}` : undefined,
     });
 
     // Envia o pedido para o WhatsApp da loja (é como o pedido chega hoje).
@@ -106,12 +119,29 @@ export default function Revisao() {
       dados,
       itens: itensMsg,
       resumo: r,
+      taxaAConferir: bairroFora,
       pixChave: cfg.pixChave,
       lojaRetiradaNome: lojaRetirada?.nome,
       agendado,
+      origem,
     });
     const link = linkWhatsApp(cfg.whatsapp, texto);
-    if (link) window.open(link, "_blank");
+    if (link) {
+      // Guarda o link: se a conversa não abrir ou a mensagem não for enviada,
+      // o cliente manda de novo pela tela de acompanhamento.
+      guardarLinkWhatsApp(pedido.id, link);
+      window.open(link, "_blank");
+    } else {
+      // Sem WhatsApp configurado, o pedido só chega se o servidor gravar. Se
+      // não gravou, avisa o cliente — nunca fingir que o pedido foi feito.
+      const gravou = await confirmacaoDoPedido(pedido.id);
+      if (!gravou) {
+        descartarPedidoLocal(pedido.id);
+        setErroEnvio(true);
+        setEnviando(false);
+        return;
+      }
+    }
 
     // Pequena pausa para o cliente ver o "Enviando..." antes do acompanhamento.
     setTimeout(() => {
@@ -333,6 +363,12 @@ export default function Revisao() {
             valor={r.frete > 0 ? brl(r.frete) : "Grátis"}
             verde={r.frete === 0}
           />
+          {bairroFora && (
+            <p className="-mt-1 mb-1 text-label-sm text-on-surface-variant">
+              Seu bairro não está na nossa lista: se a taxa for diferente,
+              avisamos pelo WhatsApp antes de enviar.
+            </p>
+          )}
           {r.descontoPix > 0 && (
             <Linha
               rotulo={`Desconto Pix (${Math.round(cfg.descontoPix * 100)}%)`}
@@ -363,9 +399,14 @@ export default function Revisao() {
           </span>
         </div>
         {podeAgendar && (
-          <p className="mb-sm flex items-center justify-center gap-1 text-label-sm text-secondary">
-            <span className="material-symbols-outlined text-[16px]">event</span>
-            Loja fechada — enviado como AGENDADO (combinamos o horário).
+          <p
+            role="note"
+            className="mb-sm flex items-start gap-sm rounded-lg border border-warning-amber/50 bg-warning-amber/10 px-md py-2.5 text-label-md text-on-surface"
+          >
+            <span className="material-symbols-outlined text-[20px] text-secondary">
+              schedule
+            </span>
+            <span>{avisoLojaFechada(cfg, modo)}</span>
           </p>
         )}
         {!podeFinalizar && (
@@ -374,9 +415,21 @@ export default function Revisao() {
             Loja fechada — {status.motivo}
           </p>
         )}
+        {erroEnvio && (
+          <p
+            id="erro-envio"
+            role="alert"
+            className="mb-sm flex items-start gap-1 rounded-lg bg-error-container px-md py-2 text-label-md text-on-error-container"
+          >
+            <span className="material-symbols-outlined text-[18px]">error</span>
+            Não conseguimos registrar seu pedido agora. Seu carrinho continua
+            aqui — tente de novo em instantes.
+          </p>
+        )}
         <button
           onClick={finalizar}
           disabled={!podeFinalizar || enviando}
+          aria-describedby={erroEnvio ? "erro-envio" : undefined}
           className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-lg py-4 text-body-lg font-semibold text-on-primary shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60"
         >
           {enviando ? (
@@ -391,11 +444,7 @@ export default function Revisao() {
               {podeFinalizar && (
                 <span className="material-symbols-outlined">check_circle</span>
               )}
-              {podeFinalizar
-                ? podeAgendar
-                  ? "Fazer pedido agendado"
-                  : "Fazer pedido"
-                : "Loja fechada no momento"}
+              {podeFinalizar ? "Fazer pedido" : "Loja fechada no momento"}
             </>
           )}
         </button>

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   CATEGORIAS,
+  MAX_ACOMPANHAMENTOS,
   brl,
+  idsAcompanhamentos,
   precoBase,
   type Produto,
   type FaixaAtacado,
@@ -14,9 +16,12 @@ import { useConfig, atualizarConfig } from "@/lib/config-store";
 import { perguntar } from "@/components/Dialogo";
 import {
   useCatalogo,
+  useCfgMapa,
   salvarProdutoComCfg,
   lerCfg,
 } from "@/lib/catalogo-store";
+import { acharPorCodigo, limparCodigo, mesmoCodigo, nomeDoAchado } from "@/lib/codigo-barras";
+import { LeitorCodigo } from "@/components/LeitorCodigo";
 import type { Variante } from "@/lib/produto-config-store";
 
 type Faixa = { min: string; kg: string };
@@ -134,9 +139,14 @@ export function FormProduto({
   const [origem, setOrigem] = useState(inicial?.origem ?? "");
   const [fabricacao, setFabricacao] = useState("");
   const [ingredientes, setIngredientes] = useState("");
-  const [vinculadoId, setVinculadoId] = useState(inicial?.vinculadoId ?? "");
+  // Acompanhamentos (até 3 produtos sugeridos junto com este).
+  const [acompanhamentos, setAcompanhamentos] = useState<string[]>(() =>
+    idsAcompanhamentos(inicial)
+  );
   const [custo, setCusto] = useState("");
-  const [codigoBarras, setCodigoBarras] = useState("");
+  const [codigoBarras, setCodigoBarras] = useState(inicial?.codigoBarras ?? "");
+  // Leitor pela câmera aberto para: o produto ("produto") ou a variação nº i.
+  const [leitorPara, setLeitorPara] = useState<"produto" | number | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
   const [variantes, setVariantes] = useState<Variante[]>([]);
   // Atacado (fluxo à parte /pedidos-atacado)
@@ -156,6 +166,28 @@ export function FormProduto({
   const [salvo, setSalvo] = useState(false);
   const router = useRouter();
   const catalogo = useCatalogo();
+  const cfgMapa = useCfgMapa();
+  // O mesmo código de barras não pode estar em dois lugares: o PDV não saberia
+  // qual produto lançar. Devolve onde o código já está (ou null se está livre).
+  function ondeEsta(codigo: string | undefined, variacao?: number): string | null {
+    const c = limparCodigo(codigo ?? "");
+    if (!c) return null;
+    const emOutro = acharPorCodigo(
+      c,
+      catalogo.filter((p) => p.id !== inicial?.id),
+      cfgMapa
+    );
+    if (emOutro) return nomeDoAchado(emOutro);
+    if (variacao !== undefined && mesmoCodigo(codigoBarras, c)) return "este produto";
+    const repetida = variantes.findIndex(
+      (v, i) => i !== variacao && mesmoCodigo(v.codigoBarras, c)
+    );
+    if (repetida >= 0) return `a variação "${variantes[repetida].nome || repetida + 1}"`;
+    return null;
+  }
+  const codigoRepetido =
+    ondeEsta(codigoBarras) !== null ||
+    variantes.some((v, i) => ondeEsta(v.codigoBarras, i) !== null);
   const cfg = useConfig();
   const cats = cfg.categorias?.length ? cfg.categorias : CATEGORIAS;
 
@@ -301,7 +333,8 @@ export function FormProduto({
       intensidade: inicial?.intensidade,
       novidade: novidade || undefined,
       esgotado: esgotado || undefined,
-      vinculadoId: vinculadoId || undefined,
+      acompanhamentos: acompanhamentos.length ? acompanhamentos : undefined,
+      codigoBarras: limparCodigo(codigoBarras) || undefined,
     };
 
     let produto: Produto;
@@ -359,7 +392,11 @@ export function FormProduto({
       vendaPdv: { peca: pdvPeca, kg: pdvKg },
       vendaDelivery: { peca: delPeca, kg: delKg },
       variantes: variantes
-        .map((v) => ({ ...v, nome: v.nome.trim() }))
+        .map((v) => ({
+          ...v,
+          nome: v.nome.trim(),
+          codigoBarras: limparCodigo(v.codigoBarras ?? "") || undefined,
+        }))
         .filter((v) => v.nome),
       // Salva sempre que o toggle estiver ligado (mesmo sem preço ainda), para o
       // estado do "Vender no atacado" persistir. O produto só aparece no catálogo
@@ -983,13 +1020,32 @@ export function FormProduto({
             <input
               value={codigoBarras}
               onChange={(e) => setCodigoBarras(e.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Código de barras"
               placeholder="Bipe o produto ou digite o código"
               className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60"
             />
+            <button
+              type="button"
+              onClick={() => setLeitorPara("produto")}
+              className="-my-1 -mr-2 flex flex-shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-label-md text-on-primary active:scale-95"
+            >
+              <span className="material-symbols-outlined text-[18px]">photo_camera</span>
+              Ler com a câmera
+            </button>
           </div>
-          <p className="mt-1 text-label-sm text-on-surface-variant">
-            Usado pra bipar no PDV e dar baixa no estoque.
-          </p>
+          {ondeEsta(codigoBarras) ? (
+            <p className="mt-1 text-label-sm font-semibold text-danger-red" role="alert">
+              Este código já está em {ondeEsta(codigoBarras)}. Cada código só pode
+              estar em um produto.
+            </p>
+          ) : (
+            <p className="mt-1 text-label-sm text-on-surface-variant">
+              No PDV, é só ler este código (com a câmera do celular ou um leitor)
+              para lançar o produto na venda.
+            </p>
+          )}
         </div>
         <label className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
           <input
@@ -1171,30 +1227,80 @@ export function FormProduto({
         />
       </Secao>
 
-      <Secao titulo="Sugerir junto (Vai bem com)">
+      <Secao titulo={`Acompanhamentos (até ${MAX_ACOMPANHAMENTOS})`}>
         <p className="text-label-sm text-on-surface-variant">
-          Quando o cliente adiciona este produto, sugerimos o escolhido abaixo no
-          carrinho — pra subir o ticket com combinações que fazem sentido.
+          Produtos que combinam com este. Aparecem em “Combina com” na página
+          do produto e como sugestão no carrinho, com um toque para adicionar —
+          é o que aumenta o valor do pedido. Produto esgotado ou oculto some
+          sozinho das sugestões.
         </p>
-        <div className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 focus-within:border-primary">
-          <span className="material-symbols-outlined text-on-surface-variant">
-            recommend
-          </span>
-          <select
-            value={vinculadoId}
-            onChange={(e) => setVinculadoId(e.target.value)}
-            className="w-full bg-transparent text-body-lg outline-none"
-          >
-            <option value="">Nenhum</option>
-            {catalogo
-              .filter((p) => p.id !== inicial?.id)
-              .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nome}
+
+        {acompanhamentos.length > 0 && (
+          <ul className="space-y-sm">
+            {acompanhamentos.map((id, i) => {
+              const p = catalogo.find((x) => x.id === id);
+              return (
+                <li
+                  key={id}
+                  className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-container/10 text-label-sm font-semibold text-primary">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 flex-grow truncate text-body-md text-on-surface">
+                    {p ? p.nome : "Produto removido do catálogo"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAcompanhamentos(acompanhamentos.filter((x) => x !== id))
+                    }
+                    aria-label={`Remover ${p?.nome ?? "acompanhamento"}`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">close</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {acompanhamentos.length < MAX_ACOMPANHAMENTOS ? (
+          <div className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 focus-within:border-primary">
+            <span className="material-symbols-outlined text-on-surface-variant">
+              add_circle
+            </span>
+            <select
+              value=""
+              onChange={(e) => {
+                const id = e.target.value;
+                if (id && !acompanhamentos.includes(id))
+                  setAcompanhamentos([...acompanhamentos, id]);
+              }}
+              aria-label="Adicionar acompanhamento"
+              className="w-full bg-transparent text-body-lg outline-none"
+            >
+              <option value="">
+                {acompanhamentos.length === 0
+                  ? "Escolher um produto que combina…"
+                  : "Adicionar mais um…"}
               </option>
-            ))}
-          </select>
-        </div>
+              {[...catalogo]
+                .filter((p) => p.id !== inicial?.id && !acompanhamentos.includes(p.id))
+                .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome} — {p.categoria}
+                  </option>
+                ))}
+            </select>
+          </div>
+        ) : (
+          <p className="text-label-sm text-on-surface-variant">
+            Limite de {MAX_ACOMPANHAMENTOS} atingido. Remova um para trocar.
+          </p>
+        )}
       </Secao>
 
       {/* Adicionais + harmonização */}
@@ -1423,6 +1529,34 @@ export function FormProduto({
                   delete
                 </button>
               </div>
+              <div className="mt-sm flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-1.5 focus-within:border-primary">
+                <span className="material-symbols-outlined text-[18px] text-on-surface-variant">
+                  barcode
+                </span>
+                <input
+                  value={v.codigoBarras ?? ""}
+                  onChange={(e) => updVariante(i, { codigoBarras: e.target.value })}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label={`Código de barras da variante ${v.nome || i + 1}`}
+                  placeholder="Código de barras desta variante (opcional)"
+                  className="w-full bg-transparent text-body-md outline-none placeholder:text-on-surface-variant/60"
+                />
+                <button
+                  type="button"
+                  onClick={() => setLeitorPara(i)}
+                  aria-label={`Ler com a câmera o código da variante ${v.nome || i + 1}`}
+                  title="Ler com a câmera"
+                  className="material-symbols-outlined flex-shrink-0 text-[20px] text-primary"
+                >
+                  photo_camera
+                </button>
+              </div>
+              {ondeEsta(v.codigoBarras, i) && (
+                <p className="mt-1 text-label-sm font-semibold text-danger-red" role="alert">
+                  Este código já está em {ondeEsta(v.codigoBarras, i)}.
+                </p>
+              )}
               <input
                 value={v.descricao ?? ""}
                 onChange={(e) => updVariante(i, { descricao: e.target.value })}
@@ -1649,9 +1783,14 @@ export function FormProduto({
               Salvo!
             </span>
           )}
+          {codigoRepetido && (
+            <span className="text-label-md font-semibold text-danger-red" role="alert">
+              Corrija o código de barras repetido para salvar.
+            </span>
+          )}
           <button
             onClick={acao}
-            disabled={!nome}
+            disabled={!nome || codigoRepetido}
             className="rounded-lg bg-primary px-lg py-3 text-body-lg font-semibold text-on-primary shadow-lg active:scale-[0.98] disabled:opacity-40"
           >
             {rotuloAcao}
@@ -1659,6 +1798,18 @@ export function FormProduto({
         </div>
       </div>
         </div>
+
+        {leitorPara !== null && (
+          <LeitorCodigo
+            titulo="Ler o código da embalagem"
+            onFechar={() => setLeitorPara(null)}
+            onLer={(codigo) => {
+              if (leitorPara === "produto") setCodigoBarras(codigo);
+              else updVariante(leitorPara, { codigoBarras: codigo });
+              setLeitorPara(null);
+            }}
+          />
+        )}
 
         {/* Prévia ao vivo (lado direito, fica fixa enquanto o formulário rola) */}
         <aside className="hidden xl:block xl:self-start xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto">

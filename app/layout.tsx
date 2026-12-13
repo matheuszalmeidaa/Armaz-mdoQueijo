@@ -1,11 +1,22 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { CartProvider } from "@/lib/cart";
+import { OrigemAnuncio } from "@/components/OrigemAnuncio";
 
+// É o que aparece quando alguém compartilha um link da loja (WhatsApp,
+// Instagram): nome, descrição e foto.
 export const metadata: Metadata = {
-  title: "Armazém do Queijo",
+  metadataBase: new URL("https://armazemdoqueijo.com"),
+  title: { default: "Armazém do Queijo", template: "%s · Armazém do Queijo" },
   description:
-    "Sistema integrado do Armazém do Queijo — PDV, delivery, estoque e financeiro em uma só plataforma.",
+    "Queijos artesanais e iguarias selecionadas em Itabuna (BA). Peça pelo site e receba em casa ou retire na loja.",
+  openGraph: {
+    type: "website",
+    locale: "pt_BR",
+    siteName: "Armazém do Queijo",
+    images: [{ url: "/marca/capa.jpg", width: 1200, height: 630 }],
+  },
+  icons: { icon: "/marca/icone.svg" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -30,6 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-full bg-background text-on-surface selection:bg-primary-fixed selection:text-on-primary-fixed">
+        <OrigemAnuncio />
         <CartProvider>{children}</CartProvider>
       </body>
     </html>

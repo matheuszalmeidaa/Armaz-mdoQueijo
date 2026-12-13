@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { type PedidoLive, type StatusLive } from "@/lib/pedidos-store";
+import {
+  lerLinkWhatsApp,
+  type PedidoLive,
+  type StatusLive,
+} from "@/lib/pedidos-store";
 import { useConfig } from "@/lib/config-store";
 import { linkWhatsApp } from "@/lib/pedido-msg";
 import { AnimacaoPedido } from "@/components/AnimacaoPedido";
@@ -57,6 +61,12 @@ export function AcompanhamentoView({
   const [copiado, setCopiado] = useState(false);
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
+  // Link do WhatsApp com o pedido (só existe no aparelho de quem pediu).
+  const [linkZap, setLinkZap] = useState<string | null>(null);
+  const pedidoId = pedido?.id;
+  useEffect(() => {
+    setLinkZap(pedidoId ? lerLinkWhatsApp(pedidoId) : null);
+  }, [pedidoId]);
 
   const status: StatusLive = pedido?.status ?? "Novo";
   const retirada = pedido?.modo === "retirada";
@@ -182,6 +192,23 @@ export function AcompanhamentoView({
 
       {/* Ações: compartilhar link + ajuda */}
       <section className="space-y-sm px-md pt-md">
+        {linkZap && status === "Novo" && (
+          <div className="rounded-xl border border-tertiary/30 bg-tertiary/5 p-md">
+            <p className="text-label-md text-on-surface">
+              O pedido chega à loja pelo WhatsApp. Se a conversa não abriu ou
+              você não enviou a mensagem, envie agora:
+            </p>
+            <a
+              href={linkZap}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-sm flex items-center justify-center gap-sm rounded-lg bg-tertiary px-md py-3 text-body-md font-semibold text-on-tertiary active:scale-[0.99]"
+            >
+              <span className="material-symbols-outlined">send</span>
+              Enviar pedido pelo WhatsApp
+            </a>
+          </div>
+        )}
         <button
           onClick={copiarLink}
           className="flex w-full items-center justify-center gap-sm rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-md py-3 text-body-md text-on-surface active:scale-[0.99]"

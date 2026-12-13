@@ -4,37 +4,75 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CATEGORIAS, brl, precoBase, naCategoria, type Produto } from "@/lib/catalogo";
-import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
+import { useCatalogo, useCfgMapa, useCategoriasReserva, useCatalogoCarregando } from "@/lib/catalogo-store";
 import { useCart } from "@/lib/cart";
+import { useCompradosAntes } from "@/lib/pedidos-store";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
 import { flyToCart } from "@/lib/anim";
 import { MenuLoja } from "@/components/MenuLoja";
-import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
+import {
+  useConfig,
+  lojaAbertaAgora,
+  proximaAbertura,
+  avisoLojaFechada,
+} from "@/lib/config-store";
 import { linksRedes } from "@/lib/redes";
 import { RodapeLoja } from "@/components/RodapeLoja";
 import { useProdutoCfg } from "@/lib/produto-config-store";
 
+const semAcento = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
 export default function LojaHome() {
   const [cat, setCat] = useState<string>("Todos");
+  const [busca, setBusca] = useState("");
+  const compradosIds = useCompradosAntes();
   const { qtdItens, total } = useCart();
   const cfg = useConfig();
   const CATALOGO = useCatalogo();
+  const carregando = useCatalogoCarregando();
   const cfgMapa = useCfgMapa();
   const ocultas = cfg.categoriasOcultas ?? [];
-  const CATS = (cfg.categorias?.length ? cfg.categorias : CATEGORIAS).filter(
-    (c) => !ocultas.includes(c)
+  // Ordem das categorias: a do lojista (config) — ou a da cópia do catálogo,
+  // quando o banco está fora. Categoria que tem produto mas não está na lista
+  // entra no fim: nenhum produto fica "sumido" por faltar a categoria na config.
+  const reserva = useCategoriasReserva();
+  const baseCats = reserva ?? (cfg.categorias?.length ? cfg.categorias : CATEGORIAS);
+  const emUso = CATALOGO.flatMap((p) => [p.categoria, ...(p.categoriasExtras ?? [])]);
+  const CATS = [...new Set([...baseCats, ...emUso])].filter(
+    (c) => c && !ocultas.includes(c)
   );
+  // A categoria do link vale mesmo escrita com maiúsculas/acentos diferentes
+  // (um link antigo "Zero Lactose" continua abrindo "Zero lactose").
+  const catAtual =
+    cat === "Todos"
+      ? "Todos"
+      : CATS.find((c) => semAcento(c) === semAcento(cat)) ?? cat;
   const status = lojaAbertaAgora(cfg);
+  const abre = status.aberta ? null : proximaAbertura(cfg);
   const [avisoVisto, setAvisoVisto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
   // Lê a categoria do link (ex.: /loja?categoria=Zero%20Lactose) ao abrir —
   // permite mandar ao cliente um link já filtrado por categoria.
   useEffect(() => {
-    const c = new URLSearchParams(window.location.search).get("categoria");
+    const q = new URLSearchParams(window.location.search);
+    const c = q.get("categoria");
     if (c) setCat(c);
+    const b = q.get("busca");
+    if (b) setBusca(b);
   }, []);
+
+  // Busca: atualiza a URL (sem recarregar) para o resultado ser compartilhável.
+  function mudarBusca(v: string) {
+    setBusca(v);
+    const q = new URLSearchParams(window.location.search);
+    if (v.trim()) q.set("busca", v.trim());
+    else q.delete("busca");
+    const txt = q.toString();
+    window.history.replaceState(null, "", window.location.pathname + (txt ? `?${txt}` : ""));
+  }
 
   const [linkCopiado, setLinkCopiado] = useState(false);
   // Clicar no filtro atualiza a URL (sem recarregar) para ficar compartilhável.
@@ -60,7 +98,33 @@ export default function LojaHome() {
     (p) => !cfgMapa[p.id]?.oculto && !ocultas.includes(p.categoria)
   );
   const lista =
-    cat === "Todos" ? visiveis : visiveis.filter((p) => naCategoria(p, cat));
+    catAtual === "Todos"
+      ? visiveis
+      : visiveis.filter((p) => naCategoria(p, catAtual));
+
+  // Busca por nome, categoria ou descrição — sem depender de acento/maiúscula;
+  // todas as palavras digitadas precisam aparecer. Nome que bate vem primeiro.
+  const termos = semAcento(busca).split(/\s+/).filter(Boolean);
+  const buscando = termos.length > 0;
+  const resultados = buscando
+    ? visiveis
+        .map((p) => {
+          const nome = semAcento(p.nome);
+          const resto = semAcento(
+            [p.categoria, ...(p.categoriasExtras ?? []), p.descricao ?? ""].join(" ")
+          );
+          const bate = termos.every((t) => nome.includes(t) || resto.includes(t));
+          return { p, bate, noNome: termos.every((t) => nome.includes(t)) };
+        })
+        .filter((x) => x.bate)
+        .sort((a, b) => Number(b.noNome) - Number(a.noNome))
+        .map((x) => x.p)
+    : [];
+
+  // "Comprados anteriormente": o que este aparelho já pediu e ainda está à venda.
+  const compradosAntes = compradosIds
+    .map((id) => visiveis.find((p) => p.id === id))
+    .filter((p): p is Produto => Boolean(p));
 
   const tituloHero =
     cfg.heroTitulo || "Queijos artesanais e iguarias selecionadas";
@@ -101,9 +165,9 @@ export default function LojaHome() {
         <div className="flex items-center justify-center gap-2 border-b border-secondary-container bg-secondary-container/50 px-md py-2 text-center text-label-md font-medium text-on-secondary-container">
           <span className="material-symbols-outlined text-[18px]">schedule</span>
           <span>
-            Loja fechada — {status.motivo}{" "}
+            Loja fechada agora{abre ? ` — abre ${abre}` : ""}.{" "}
             {cfg.agendamentoAtivo
-              ? "Você pode agendar seu pedido."
+              ? "Você pode pedir: combinamos a entrega quando abrirmos."
               : "Fique à vontade para ver o catálogo."}
           </span>
         </div>
@@ -138,15 +202,82 @@ export default function LojaHome() {
           </div>
         </section>
 
+        {/* Busca */}
+        <section className="mt-md px-md lg:mt-lg">
+          <label className="flex items-center gap-sm rounded-full border border-outline-variant bg-surface-container-lowest px-md py-2.5 shadow-card focus-within:border-primary">
+            <span className="material-symbols-outlined text-on-surface-variant">search</span>
+            <input
+              type="search"
+              value={busca}
+              onChange={(e) => mudarBusca(e.target.value)}
+              placeholder="Buscar queijo, doce, geleia…"
+              aria-label="Buscar produtos"
+              enterKeyHint="search"
+              className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => mudarBusca("")}
+                aria-label="Limpar busca"
+                className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            )}
+          </label>
+        </section>
+
+        {/* Resultado da busca */}
+        {buscando && (
+          <section className="mt-lg px-md" aria-live="polite">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h3 className="font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+                Resultado da busca
+              </h3>
+              <span className="num text-label-sm text-on-surface-variant">
+                {carregando && resultados.length === 0
+                  ? ""
+                  : `${resultados.length} ${resultados.length === 1 ? "produto" : "produtos"}`}
+              </span>
+            </div>
+            {resultados.length === 0 && carregando ? (
+              <p className="rounded-3xl border border-outline-variant/70 bg-cream-surface p-lg text-center text-body-md text-on-surface-variant" role="status">
+                Procurando…
+              </p>
+            ) : resultados.length === 0 ? (
+              <div className="rounded-3xl border border-outline-variant/70 bg-cream-surface p-lg text-center">
+                <p className="text-body-md text-on-surface-variant">
+                  Não achamos nada com “{busca.trim()}”. Tente outra palavra ou
+                  veja as categorias.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => mudarBusca("")}
+                  className="mt-md rounded-full border border-outline-variant px-lg py-2 text-label-md text-on-surface"
+                >
+                  Ver todos os produtos
+                </button>
+              </div>
+            ) : (
+              <div className="mb-xl grid grid-cols-2 gap-gutter sm:grid-cols-3 lg:grid-cols-4 lg:gap-md xl:grid-cols-5">
+                {resultados.map((p) => (
+                  <CardProduto key={p.id} produto={p} />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Categorias */}
-        <section className="mt-md lg:mt-lg">
+        <section className={`mt-md lg:mt-lg ${buscando ? "hidden" : ""}`}>
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-md lg:flex-wrap">
             {["Todos", ...CATS].map((c) => (
               <button
                 key={c}
                 onClick={() => escolherCat(c)}
                 className={`flex-shrink-0 rounded-full border px-4 py-2 text-label-md ${
-                  cat === c
+                  catAtual === c
                     ? "border-primary bg-primary text-on-primary shadow-sm"
                     : "border-outline-variant bg-surface-container-lowest text-on-surface hover:border-outline"
                 }`}
@@ -157,13 +288,32 @@ export default function LojaHome() {
           </div>
         </section>
 
+        {/* Comprados anteriormente (neste aparelho) */}
+        {!buscando && catAtual === "Todos" && compradosAntes.length > 0 && (
+          <section className="mt-lg">
+            <div className="mb-3 flex items-baseline justify-between gap-3 px-md">
+              <h3 className="font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+                Comprados anteriormente
+              </h3>
+              <span className="text-label-sm text-on-surface-variant">neste aparelho</span>
+            </div>
+            <div className="no-scrollbar flex gap-gutter overflow-x-auto px-md pb-1">
+              {compradosAntes.map((p) => (
+                <div key={p.id} className="w-[44vw] max-w-[13rem] flex-shrink-0">
+                  <CardProduto produto={p} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Grade de produtos agrupada por categoria */}
-        <section className="mt-lg px-md">
-          {cat !== "Todos" && (
+        <section className={`mt-lg px-md ${buscando ? "hidden" : ""}`}>
+          {catAtual !== "Todos" && (
             <div className="mb-md flex flex-wrap items-center justify-between gap-sm rounded-2xl border border-outline-variant/70 bg-surface-container-lowest px-md py-2.5">
               <span className="text-label-md font-medium text-on-surface-variant">
                 Filtrando por{" "}
-                <strong className="font-semibold text-on-surface">{cat}</strong>
+                <strong className="font-semibold text-on-surface">{catAtual}</strong>
               </span>
               <button
                 onClick={copiarLinkCategoria}
@@ -176,7 +326,28 @@ export default function LojaHome() {
               </button>
             </div>
           )}
-          {lista.length === 0 && (
+          {/* Carregando: cartões "fantasma" no lugar de dizer que a vitrine
+              está vazia antes de ter a resposta. */}
+          {lista.length === 0 && carregando && (
+            <div aria-busy="true">
+              <div className="mb-3 h-7 w-40 animate-pulse rounded-lg bg-surface-container" />
+              <div className="mb-xl grid grid-cols-2 gap-gutter sm:grid-cols-3 lg:grid-cols-4 lg:gap-md xl:grid-cols-5">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="overflow-hidden rounded-2xl border border-outline-variant/60 bg-surface-container-lowest">
+                    <div className="aspect-square animate-pulse bg-surface-container" />
+                    <div className="space-y-2 p-3">
+                      <div className="h-4 w-4/5 animate-pulse rounded bg-surface-container" />
+                      <div className="h-4 w-1/3 animate-pulse rounded bg-surface-container" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="sr-only" role="status">
+                Carregando os produtos…
+              </p>
+            </div>
+          )}
+          {lista.length === 0 && !carregando && (
             <div className="mx-auto max-w-[28rem] rounded-3xl border border-outline-variant/70 bg-cream-surface p-lg text-center">
               <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-surface-container text-on-surface-variant">
                 <span className="material-symbols-outlined text-[28px]">
@@ -184,14 +355,15 @@ export default function LojaHome() {
                 </span>
               </span>
               <p className="mt-md text-body-md text-on-surface-variant">
-                Nossa vitrine está sendo preparada. Volte em instantes — em breve
-                os produtos aparecem aqui.
+                {catAtual === "Todos"
+                  ? "Nossa vitrine está sendo preparada. Volte em instantes — em breve os produtos aparecem aqui."
+                  : "Nenhum produto nesta categoria no momento."}
               </p>
             </div>
           )}
           {/* Com filtro: só a categoria escolhida. Em "Todos": cada categoria
               que tem produto (um produto pode aparecer em mais de uma). */}
-          {(cat === "Todos" ? CATS : [cat]).filter((c) => lista.some((p) => naCategoria(p, c))).map(
+          {(catAtual === "Todos" ? CATS : [catAtual]).filter((c) => lista.some((p) => naCategoria(p, c))).map(
             (c) => {
               const itens = lista.filter((p) => naCategoria(p, c));
               return (
@@ -280,10 +452,9 @@ export default function LojaHome() {
               Estamos fechados no momento
             </h2>
             <p className="mt-1.5 text-body-md text-on-surface-variant">
-              {status.motivo}{" "}
               {cfg.agendamentoAtivo
-                ? "Você ainda pode montar o pedido e enviar como agendado — combinamos o horário."
-                : "Fique à vontade para ver o catálogo — é só fechar este aviso."}
+                ? avisoLojaFechada(cfg)
+                : `${status.motivo ?? ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
             </p>
 
             {linksRedes(cfg.redes, cfg.whatsapp).length > 0 && (
@@ -314,7 +485,7 @@ export default function LojaHome() {
               onClick={() => setAvisoVisto(true)}
               className="mt-lg w-full rounded-full bg-primary py-3 text-body-lg font-semibold text-on-primary active:scale-[0.98]"
             >
-              Ver catálogo
+              {cfg.agendamentoAtivo ? "Ver catálogo e pedir" : "Ver catálogo"}
             </button>
           </div>
         </div>

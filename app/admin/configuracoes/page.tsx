@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ZONAS } from "@/lib/regras";
+import { ZONAS, normalizarBairro } from "@/lib/regras";
 import {
   CONFIG_PADRAO,
   carregarConfig,
@@ -10,7 +10,10 @@ import {
   FOTOS_VITRINE,
   PROMO_PADRAO,
   lojaAbertaAgora,
+  modoDaLoja,
+  fimDoDia,
   type ConfigLoja,
+  type ModoLoja,
   type CupomCfg,
   type PromoAuto,
   type DiaHorario,
@@ -35,7 +38,6 @@ export default function Configuracoes() {
   );
   const [cupons, setCupons] = useState<CupomCfg[]>(CONFIG_PADRAO.cupons);
   const [promoAuto, setPromoAuto] = useState<PromoAuto>(CONFIG_PADRAO.promoAuto);
-  const [aceitaPedidos, setAceitaPedidos] = useState(CONFIG_PADRAO.aceitaPedidos);
   const [entregaAtiva, setEntregaAtiva] = useState(CONFIG_PADRAO.entregaAtiva);
   const [retiradaAtiva, setRetiradaAtiva] = useState(CONFIG_PADRAO.retiradaAtiva);
   const [agendamentoAtivo, setAgendamentoAtivo] = useState(
@@ -63,12 +65,27 @@ export default function Configuracoes() {
   );
   const [salvo, setSalvo] = useState(false);
   const [erroSalvar, setErroSalvar] = useState(false);
+  // Config como veio do servidor. Tudo o que esta tela não edita (ex.: bairros
+  // de entrega, abre/fecha manual) é preservado ao salvar.
+  const [base, setBase] = useState<ConfigLoja>(CONFIG_PADRAO);
+  // Entrega por bairro: linhas editáveis (taxa como texto enquanto digita).
+  const [bairros, setBairros] = useState<{ nome: string; taxa: string; zonaId: string }[]>([]);
+  const [modoLoja, setModoLoja] = useState<ModoLoja>("auto");
 
   // Carrega o config atual do servidor (Supabase) ao abrir a tela.
   useEffect(() => {
     let vivo = true;
     carregarConfig().then((c) => {
       if (!vivo) return;
+      setBase(c);
+      setModoLoja(modoDaLoja(c));
+      setBairros(
+        (c.bairros ?? []).map((b) => ({
+          nome: b.nome,
+          taxa: String(b.taxa).replace(".", ","),
+          zonaId: b.zonaId ?? ZONAS[0].id,
+        }))
+      );
     setTaxa(String(c.frete));
     setPix(String(Math.round(c.descontoPix * 100)));
     setPreparoMin(String(c.tempoEntregaMin));
@@ -79,7 +96,6 @@ export default function Configuracoes() {
     setCashbackPct(String(Math.round(c.cashbackPercent * 100)));
     setCupons(c.cupons);
     setPromoAuto(c.promoAuto ?? PROMO_PADRAO);
-    setAceitaPedidos(c.aceitaPedidos);
     setHorarios(c.horarios);
     setExcecoes(c.excecoes);
     setInstagram(c.redes.instagram);
@@ -104,6 +120,9 @@ export default function Configuracoes() {
 
   function salvar() {
     const c: ConfigLoja = {
+      ...base,
+      modoLoja,
+      abertaAte: modoLoja === "aberta" ? (base.abertaAte ?? fimDoDia()) : undefined,
       frete: num(taxa),
       descontoPix: num(pix) / 100,
       tempoEntregaMin: num(preparoMin),
@@ -117,7 +136,17 @@ export default function Configuracoes() {
         .map((cp) => ({ ...cp, codigo: cp.codigo.trim().toUpperCase() }))
         .filter((cp) => cp.codigo),
       promoAuto,
-      aceitaPedidos,
+      aceitaPedidos: modoLoja !== "fechada",
+      // Bairros com nome e taxa válidos; nomes repetidos ficam com a 1ª linha.
+      bairros: bairros
+        .map((b) => ({ nome: b.nome.trim(), taxa: num(b.taxa), zonaId: b.zonaId }))
+        .filter(
+          (b, i, lista) =>
+            b.nome &&
+            lista.findIndex(
+              (x) => normalizarBairro(x.nome) === normalizarBairro(b.nome) && x.zonaId === b.zonaId
+            ) === i
+        ),
       horarios,
       excecoes: excecoes.filter((e) => e.data),
       redes: {
@@ -200,7 +229,8 @@ export default function Configuracoes() {
       <Secao icone="storefront" titulo="Status da loja (delivery)">
         {(() => {
           const st = lojaAbertaAgora({
-            aceitaPedidos,
+            aceitaPedidos: modoLoja !== "fechada",
+            modoLoja,
             horarios,
             excecoes,
           } as ConfigLoja);
@@ -227,26 +257,39 @@ export default function Configuracoes() {
             </div>
           );
         })()}
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-label-md text-on-surface">Aceitar pedidos</p>
-            <p className="text-label-sm text-on-surface-variant">
-              Desligado, a loja aparece como fechada no delivery (o cliente ainda
-              navega o catálogo).
-            </p>
+        <div>
+          <p className="text-label-md text-on-surface">Abrir e fechar</p>
+          <p className="mb-sm text-label-sm text-on-surface-variant">
+            No dia a dia a loja segue o horário abaixo. Use “Aberta agora” para
+            um horário estendido (vale até o fim do dia) e “Fechada agora” para
+            fechar a qualquer momento, até você reabrir. O mesmo controle fica
+            no topo do painel.
+          </p>
+          <div role="radiogroup" aria-label="Abrir e fechar a loja" className="grid gap-sm sm:grid-cols-3">
+            {(
+              [
+                ["auto", "schedule", "Seguir o horário"],
+                ["aberta", "door_open", "Aberta agora"],
+                ["fechada", "door_front", "Fechada agora"],
+              ] as [ModoLoja, string, string][]
+            ).map(([m, icone, rotulo]) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={modoLoja === m}
+                onClick={() => setModoLoja(m)}
+                className={`flex items-center gap-sm rounded-lg border px-md py-2.5 text-left text-label-md ${
+                  modoLoja === m
+                    ? "border-primary bg-primary-container/10 text-on-surface"
+                    : "border-outline-variant text-on-surface-variant"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[20px]">{icone}</span>
+                {rotulo}
+              </button>
+            ))}
           </div>
-          <button
-            onClick={() => setAceitaPedidos((v) => !v)}
-            className={`relative h-7 w-12 flex-shrink-0 rounded-full transition-colors ${
-              aceitaPedidos ? "bg-tertiary" : "bg-outline-variant"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
-                aceitaPedidos ? "left-[22px]" : "left-0.5"
-              }`}
-            />
-          </button>
         </div>
       </Secao>
 
@@ -265,8 +308,8 @@ export default function Configuracoes() {
           onToggle={() => setRetiradaAtiva((v) => !v)}
         />
         <ToggleLinha
-          titulo="Permitir pedidos agendados"
-          sub="Com a loja fechada, o cliente ainda envia o pedido como AGENDADO (vocês combinam o horário no WhatsApp)."
+          titulo="Aceitar pedidos com a loja fechada"
+          sub="O cliente vê o catálogo e pede normalmente; antes de fechar o pedido ele é avisado de que a loja está fechada e que vocês entram em contato ao abrir para combinar a entrega. Desligado, com a loja fechada ninguém consegue pedir."
           ativo={agendamentoAtivo}
           onToggle={() => setAgendamentoAtivo((v) => !v)}
         />
@@ -603,6 +646,76 @@ export default function Configuracoes() {
           mesmas áreas do cardápio do ola.click. Retirada na loja é sempre
           grátis.
         </p>
+
+        <div>
+          <p className="text-label-md text-on-surface">Taxa por bairro</p>
+          <p className="mb-sm text-label-sm text-on-surface-variant">
+            Cadastre os bairros que têm taxa própria (ex.: Centro R$ 5). O
+            cliente informa o bairro no endereço e a taxa certa entra sozinha.
+            Bairro que não estiver aqui paga a taxa da região, e o pedido chega
+            marcado “conferir taxa”.
+          </p>
+          {bairros.length > 0 && (
+            <div className="mb-sm space-y-sm">
+              {bairros.map((b, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-sm">
+                  <input
+                    value={b.nome}
+                    onChange={(e) =>
+                      setBairros(bairros.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))
+                    }
+                    placeholder="Nome do bairro"
+                    aria-label="Nome do bairro"
+                    className="min-w-[10rem] flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2 text-body-md outline-none focus:border-primary"
+                  />
+                  <select
+                    value={b.zonaId}
+                    onChange={(e) =>
+                      setBairros(bairros.map((x, j) => (j === i ? { ...x, zonaId: e.target.value } : x)))
+                    }
+                    aria-label="Região"
+                    className="rounded-lg border border-outline-variant bg-surface-container-lowest px-sm py-2 text-body-md outline-none focus:border-primary"
+                  >
+                    {ZONAS.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.nome}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-sm py-2 focus-within:border-primary">
+                    <span className="text-label-md text-on-surface-variant">R$</span>
+                    <input
+                      value={b.taxa}
+                      onChange={(e) =>
+                        setBairros(bairros.map((x, j) => (j === i ? { ...x, taxa: e.target.value } : x)))
+                      }
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      aria-label="Taxa de entrega do bairro"
+                      className="w-16 bg-transparent text-body-md outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setBairros(bairros.filter((_, j) => j !== i))}
+                    aria-label={`Remover ${b.nome || "bairro"}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container"
+                  >
+                    <span className="material-symbols-outlined text-[20px]">delete</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setBairros([...bairros, { nome: "", taxa: "", zonaId: ZONAS[0].id }])}
+            className="flex items-center gap-1 rounded-lg border border-outline-variant px-md py-2 text-label-md text-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]">add</span>
+            Adicionar bairro
+          </button>
+        </div>
       </Secao>
 
       {/* Cupons */}

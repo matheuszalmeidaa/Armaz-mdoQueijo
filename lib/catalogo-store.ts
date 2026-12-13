@@ -30,23 +30,116 @@ function notificar() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVT));
 }
 
+// --- Reserva: cópia do catálogo publicada junto com o site ---
+// Se o banco estiver fora do ar, ainda não existir ou estiver vazio (recém-
+// criado, antes da importação), a LOJA DO CLIENTE não fica vazia: mostra o
+// catálogo de /dados/catalogo-ola.json. O painel e o PDV nunca usam a reserva —
+// lá o lojista precisa ver a situação real do banco.
+// Assim que o banco responde com produtos, vale só o que está no banco.
+let bancoRespondeu = false;
+let reservaCategorias: string[] | null = null; // != null: a reserva está em uso
+// A primeira resposta do catálogo (do banco ou da reserva) já chegou?
+let primeiraCarga = false;
+
+type ReservaJson = {
+  categorias?: string[];
+  itens?: { produto: Produto; cfg?: ProdutoCfg }[];
+};
+
+function telaInterna(): boolean {
+  if (typeof window === "undefined") return false;
+  return /^\/(admin|pdv)(\/|$)/.test(window.location.pathname);
+}
+
+// Baixa a cópia (uma vez só). Baixar não é usar: ela só entra na tela se o
+// banco falhar ou estiver vazio.
+let reservaBaixando: Promise<ReservaJson | null> | null = null;
+function baixarReserva(): Promise<ReservaJson | null> {
+  if (!reservaBaixando) {
+    reservaBaixando = fetch("/dados/catalogo-ola.json")
+      .then((r) => (r.ok ? (r.json() as Promise<ReservaJson>) : null))
+      .catch(() => null)
+      .then((j) => {
+        if (!j) reservaBaixando = null; // falha de rede: tenta de novo depois
+        return j;
+      });
+  }
+  return reservaBaixando;
+}
+
+async function carregarReserva() {
+  if (reservaCategorias !== null || bancoRespondeu || telaInterna()) return;
+  const j = await baixarReserva();
+  if (!j || !Array.isArray(j.itens) || j.itens.length === 0 || bancoRespondeu) return;
+  cacheProdutos = j.itens.map((i) => i.produto);
+  const cfg: CfgMapa = {};
+  for (const i of j.itens) if (i.cfg) cfg[i.produto.id] = i.cfg;
+  cacheCfg = cfg;
+  reservaCategorias = Array.isArray(j.categorias) ? j.categorias : [];
+}
+
+// Na loja do cliente, o catálogo não fica esperando para sempre uma resposta
+// que não vem: passou disso, vale como falha (e entra a cópia).
+const ESPERA_CATALOGO_MS = 6000;
+
 async function refetch() {
+  const publica = !telaInterna();
+  const semBancoAinda = publica && !bancoRespondeu;
+  let usarReserva = false;
+
+  // Enquanto o banco não responde, a cópia já vem sendo baixada em paralelo —
+  // se ele falhar, ela está pronta e a loja aparece sem uma segunda espera.
+  const adiantar = semBancoAinda ? setTimeout(() => void baixarReserva(), 300) : null;
+  const corte = semBancoAinda ? new AbortController() : null;
+  const relogio = corte ? setTimeout(() => corte.abort(), ESPERA_CATALOGO_MS) : null;
+
   try {
-    const res = await fetch("/api/catalogo", { cache: "no-store" });
+    const res = await fetch("/api/catalogo", { cache: "no-store", signal: corte?.signal });
     const j = await res.json();
-    if (j.semBanco || j.error) {
+    if (j.semBanco || j.error || !res.ok) {
       modoServidor = false;
+      usarReserva = true;
     } else {
       modoServidor = true;
-      if (Array.isArray(j.produtos) && j.produtos.length)
-        cacheProdutos = j.produtos as Produto[];
-      cacheCfg = j.cfg && typeof j.cfg === "object" ? (j.cfg as CfgMapa) : {};
+      const lista = Array.isArray(j.produtos) ? (j.produtos as Produto[]) : [];
+      if (lista.length === 0 && semBancoAinda) {
+        // Banco no ar, mas ainda sem nenhum produto: segue com a cópia.
+        usarReserva = true;
+      } else {
+        // Saindo da reserva: passa a valer exatamente o que está no banco.
+        if (lista.length || reservaCategorias !== null) cacheProdutos = lista;
+        cacheCfg = j.cfg && typeof j.cfg === "object" ? (j.cfg as CfgMapa) : {};
+        bancoRespondeu = true;
+        reservaCategorias = null;
+      }
     }
   } catch {
     modoServidor = false;
+    usarReserva = true;
+  } finally {
+    if (adiantar) clearTimeout(adiantar);
+    if (relogio) clearTimeout(relogio);
   }
+  if (usarReserva && !bancoRespondeu) await carregarReserva();
+  primeiraCarga = true;
   setLive(cacheProdutos);
   notificar();
+}
+
+// true até o catálogo responder pela primeira vez — as telas mostram
+// "carregando" em vez de "não encontrado"/"vitrine vazia" nesse intervalo.
+export function useCatalogoCarregando(): boolean {
+  const [c, setC] = useState(!primeiraCarga);
+  useEffect(() => assinar(() => setC(!primeiraCarga)), []);
+  return c;
+}
+
+// Categorias da reserva (na ordem do cardápio) enquanto a loja estiver usando
+// a cópia do catálogo; null quando o catálogo vem do banco.
+export function useCategoriasReserva(): string[] | null {
+  const [cats, setCats] = useState<string[] | null>(reservaCategorias);
+  useEffect(() => assinar(() => setCats(reservaCategorias)), []);
+  return cats;
 }
 
 // Reflete a mudança na tela na hora (o servidor confirma em seguida).
@@ -87,13 +180,14 @@ async function enviar(ids: string[]): Promise<{ ok: boolean; erro?: string }> {
   }
 }
 
+// Devolve se o servidor confirmou a gravação (quem não precisa, ignora).
 export function salvarProduto(p: Produto) {
   const existe = cacheProdutos.some((x) => x.id === p.id);
   cacheProdutos = existe
     ? cacheProdutos.map((x) => (x.id === p.id ? p : x))
     : [...cacheProdutos, p];
   refletir();
-  enviar([p.id]);
+  return enviar([p.id]);
 }
 
 // Salva o produto E a config numa ÚNICA chamada.
@@ -104,7 +198,7 @@ export function salvarProdutoComCfg(p: Produto, cfg: ProdutoCfg) {
     : [...cacheProdutos, p];
   cacheCfg = { ...cacheCfg, [p.id]: cfg };
   refletir();
-  enviar([p.id]);
+  return enviar([p.id]);
 }
 
 // Excluir é sempre explícito: um produto por vez, pelo id.

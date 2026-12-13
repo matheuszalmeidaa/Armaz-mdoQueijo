@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useConfig } from "@/lib/config-store";
-import { ZONAS } from "@/lib/regras";
+import { ZONAS, acharBairro, bairrosDaZona } from "@/lib/regras";
 import { brl } from "@/lib/catalogo";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
@@ -39,6 +39,19 @@ export default function Endereco() {
   );
   const cfg = useConfig();
   const enderecos = useEnderecos();
+
+  // Entrega por bairro: bairros que o lojista cadastrou com taxa própria.
+  const bairrosZona = bairrosDaZona(cfg.bairros, zonaId || undefined);
+  const zonaAtual = ZONAS.find((z) => z.id === zonaId);
+  const taxaRegiao = zonaAtual ? (zonaAtual.taxa ?? cfg.frete) : null;
+  const bairroCadastrado = acharBairro(bairro, cfg.bairros, zonaId || undefined);
+  // "R$ 5,00 a R$ 7,00" quando a região tem bairros com taxas diferentes.
+  function faixaDaZona(id: string, padrao: number): string {
+    const taxas = [padrao, ...bairrosDaZona(cfg.bairros, id).filter((b) => b.zonaId === id).map((b) => b.taxa)];
+    const min = Math.min(...taxas);
+    const max = Math.max(...taxas);
+    return min === max ? brl(min) : `${brl(min)} a ${brl(max)}`;
+  }
 
   const valido =
     rua.trim().length > 2 &&
@@ -214,8 +227,8 @@ export default function Endereco() {
                     </span>
                   )}
                 </span>
-                <span className="num text-label-md font-semibold text-primary">
-                  {brl(z.taxa ?? cfg.frete)}
+                <span className="num whitespace-nowrap text-label-md font-semibold text-primary">
+                  {faixaDaZona(z.id, z.taxa ?? cfg.frete)}
                 </span>
               </button>
             );
@@ -353,6 +366,7 @@ export default function Endereco() {
           />
           <CampoEnd
             rotulo="Bairro"
+            lista="bairros-entrega"
             valor={bairro}
             onChange={(v) => {
               setBairro(v);
@@ -360,6 +374,29 @@ export default function Endereco() {
             }}
             placeholder="Seu bairro"
           />
+          <datalist id="bairros-entrega">
+            {bairrosZona.map((b) => (
+              <option key={b.nome} value={b.nome} />
+            ))}
+          </datalist>
+          {taxaRegiao !== null && bairro.trim().length > 1 && (
+            <p
+              className={`-mt-1 flex items-start gap-1 text-label-sm ${
+                bairroCadastrado || bairrosZona.length === 0
+                  ? "text-tertiary"
+                  : "text-on-surface-variant"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">
+                {bairroCadastrado || bairrosZona.length === 0 ? "local_shipping" : "info"}
+              </span>
+              {bairroCadastrado
+                ? `Entrega em ${bairroCadastrado.nome}: ${brl(bairroCadastrado.taxa)}`
+                : bairrosZona.length === 0
+                  ? `Entrega: ${brl(taxaRegiao)}`
+                  : `Este bairro não está na nossa lista. Vale a taxa de ${zonaAtual?.nome}: ${brl(taxaRegiao)} — se for diferente, avisamos pelo WhatsApp antes de enviar.`}
+            </p>
+          )}
           <CampoEnd
             rotulo="Ponto de referência (opcional)"
             valor={referencia}
@@ -392,12 +429,14 @@ function CampoEnd({
   onChange,
   placeholder,
   className,
+  lista,
 }: {
   rotulo: string;
   valor: string;
   onChange: (v: string) => void;
   placeholder?: string;
   className?: string;
+  lista?: string; // id de um <datalist> com sugestões
 }) {
   return (
     <div className={className}>
@@ -406,6 +445,8 @@ function CampoEnd({
         value={valor}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        list={lista}
+        autoComplete={lista ? "off" : undefined}
         className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
       />
     </div>

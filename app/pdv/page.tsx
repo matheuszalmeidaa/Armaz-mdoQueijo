@@ -9,7 +9,9 @@ import {
   brl,
   gramas,
   naCategoria,
+  bateNome,
   type Produto,
+  type Variante,
 } from "@/lib/catalogo";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import {
@@ -18,7 +20,19 @@ import {
   type PedidoLive,
 } from "@/lib/pedidos-store";
 import { comandaPedidoLive, linkWhatsApp } from "@/lib/pedido-msg";
-import { useCatalogo } from "@/lib/catalogo-store";
+import {
+  useCatalogo,
+  useCfgMapa,
+  salvarProduto,
+  salvarProdutoComCfg,
+} from "@/lib/catalogo-store";
+import {
+  acharPorCodigo,
+  limparCodigo,
+  nomeDoAchado,
+  pareceCodigo,
+} from "@/lib/codigo-barras";
+import { LeitorCodigo } from "@/components/LeitorCodigo";
 import { useConfig } from "@/lib/config-store";
 import { useLojas } from "@/lib/lojas-store";
 import { useLojaAparelho } from "@/lib/loja-aparelho";
@@ -115,13 +129,25 @@ export default function PDV() {
   const [entregaOk, setEntregaOk] = useState<PedidoLive | null>(null);
 
   const CATALOGO = useCatalogo();
+  const cfgMapa = useCfgMapa();
   const cfgLoja = useConfig();
   const CATS = cfgLoja.categorias?.length ? cfgLoja.categorias : CATEGORIAS;
+  // Código de barras: leitor pela câmera, aviso da última leitura, código lido
+  // que ainda não está em nenhum produto, e escolha de variação.
+  const [leitorAberto, setLeitorAberto] = useState(false);
+  const [avisoLeitura, setAvisoLeitura] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
+  const [vincularAberto, setVincularAberto] = useState(false);
+  const [variantesDe, setVariantesDe] = useState<Produto | null>(null);
   const lista = useMemo(() => {
-    const q = busca.trim().toLowerCase();
+    const q = busca.trim();
+    const codigo = limparCodigo(q);
     return CATALOGO.filter((p) => {
       const okCat = cat === "Todos" || naCategoria(p, cat);
-      const okBusca = !q || p.nome.toLowerCase().includes(q);
+      const okBusca =
+        !q ||
+        bateNome(p.nome, q) ||
+        (codigo.length >= 4 && (p.codigoBarras ?? "").includes(codigo));
       return okCat && okBusca;
     });
   }, [busca, cat, CATALOGO]);
@@ -143,6 +169,9 @@ export default function PDV() {
 
   function clicarProduto(p: Produto) {
     if (p.tipo === "peso") setProdutoPeso(p);
+    // Produto com variações (ex.: 400 g / 500 g): pergunta qual, porque cada
+    // uma tem o seu preço. Antes, o PDV lançava sempre o preço mais baixo.
+    else if ((cfgMapa[p.id]?.variantes ?? []).length > 0) setVariantesDe(p);
     else
       addItem({
         key: p.id,
@@ -152,6 +181,68 @@ export default function PDV() {
         qtd: 1,
         precoLinha: p.preco,
       });
+  }
+
+  function venderVariante(p: Produto, v: Variante) {
+    addItem({
+      key: `${p.id}-${v.id}`,
+      produtoId: p.id,
+      nome: `${p.nome} — ${v.nome}`,
+      icone: p.icone,
+      qtd: 1,
+      precoLinha: v.preco ?? (p.tipo === "unidade" ? p.preco : 0),
+    });
+  }
+
+  // Um código foi lido (câmera, leitor de mão ou digitado): lança o produto.
+  function aoLerCodigo(bruto: string) {
+    const codigo = limparCodigo(bruto);
+    if (!codigo) return;
+    const achado = acharPorCodigo(codigo, CATALOGO, cfgMapa);
+    if (!achado) {
+      setCodigoNovo(codigo);
+      setAvisoLeitura({ ok: false, texto: `Código ${codigo} ainda não cadastrado` });
+      // Lido pela câmera: já abre a escolha do produto para gravar o código.
+      if (leitorAberto) {
+        setLeitorAberto(false);
+        setVincularAberto(true);
+      }
+      return;
+    }
+    setCodigoNovo(null);
+    if (achado.variante) venderVariante(achado.produto, achado.variante);
+    else clicarProduto(achado.produto);
+    setAvisoLeitura({ ok: true, texto: `+ ${nomeDoAchado(achado)}` });
+  }
+
+  // Liga o código lido a um produto (ou variação) e já lança na venda.
+  async function vincularCodigo(p: Produto, v?: Variante) {
+    const codigo = codigoNovo;
+    if (!codigo) return;
+    const cfg = cfgMapa[p.id] ?? {};
+    const r = v
+      ? await salvarProdutoComCfg(p, {
+          ...cfg,
+          variantes: (cfg.variantes ?? []).map((x) =>
+            x.id === v.id ? { ...x, codigoBarras: codigo } : x
+          ),
+        })
+      : await salvarProduto({ ...p, codigoBarras: codigo });
+    setVincularAberto(false);
+    if (!r.ok) {
+      setAvisoLeitura({
+        ok: false,
+        texto: `Não foi possível gravar o código: ${r.erro ?? "tente de novo"}`,
+      });
+      return;
+    }
+    setCodigoNovo(null);
+    if (v) venderVariante(p, v);
+    else clicarProduto(p);
+    setAvisoLeitura({
+      ok: true,
+      texto: `Código gravado em ${v ? `${p.nome} — ${v.nome}` : p.nome}`,
+    });
   }
 
   function addItem(item: ItemVenda) {
@@ -185,8 +276,15 @@ export default function PDV() {
   const remover = (key: string) =>
     setItens((prev) => prev.filter((x) => x.key !== key));
 
-  // Scanner: Enter na busca com 1 resultado adiciona direto
+  // Enter na busca: leitor de mão (digita o código e dá Enter) lança o produto
+  // do código; busca por nome com 1 resultado adiciona direto.
   function onBuscaEnter() {
+    const q = busca.trim();
+    if (pareceCodigo(q)) {
+      aoLerCodigo(q);
+      setBusca("");
+      return;
+    }
     if (lista.length === 1) {
       clicarProduto(lista[0]);
       setBusca("");
@@ -370,7 +468,55 @@ export default function PDV() {
                   <span className="material-symbols-outlined">close</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  setAvisoLeitura(null);
+                  setLeitorAberto(true);
+                }}
+                aria-label="Ler código de barras com a câmera"
+                title="Ler código de barras com a câmera"
+                className="-my-1 -mr-2 flex flex-shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-label-md text-on-primary active:scale-95"
+              >
+                <span className="material-symbols-outlined text-[20px]">barcode_scanner</span>
+                <span className="hidden sm:inline">Ler código</span>
+              </button>
             </div>
+            {/* Resultado da última leitura (fora do leitor: leitor de mão/teclado) */}
+            {!leitorAberto && avisoLeitura && (
+              <div
+                role="status"
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-md py-2 text-label-md ${
+                  avisoLeitura.ok
+                    ? "bg-tertiary-container/40 text-tertiary"
+                    : "bg-warning-amber/30 text-on-surface"
+                }`}
+              >
+                <span>{avisoLeitura.texto}</span>
+                <span className="flex items-center gap-2">
+                  {codigoNovo && (
+                    <button
+                      type="button"
+                      onClick={() => setVincularAberto(true)}
+                      className="rounded-full bg-primary px-3 py-1 text-label-md text-on-primary"
+                    >
+                      Ligar a um produto
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAvisoLeitura(null);
+                      setCodigoNovo(null);
+                    }}
+                    aria-label="Dispensar aviso"
+                    className="text-on-surface-variant"
+                  >
+                    <span className="material-symbols-outlined text-[18px]">close</span>
+                  </button>
+                </span>
+              </div>
+            )}
             <div className="no-scrollbar flex gap-sm overflow-x-auto">
               {["Todos", ...CATS].map((c) => (
                 <button
@@ -522,6 +668,38 @@ export default function PDV() {
       )}
 
       {/* Modal de pesagem */}
+      {leitorAberto && (
+        <LeitorCodigo
+          titulo="Ler código para vender"
+          continuo
+          aviso={avisoLeitura}
+          onLer={aoLerCodigo}
+          onFechar={() => setLeitorAberto(false)}
+        />
+      )}
+
+      {variantesDe && (
+        <ModalVariantes
+          produto={variantesDe}
+          variantes={cfgMapa[variantesDe.id]?.variantes ?? []}
+          onFechar={() => setVariantesDe(null)}
+          onEscolher={(v) => {
+            venderVariante(variantesDe, v);
+            setVariantesDe(null);
+          }}
+        />
+      )}
+
+      {vincularAberto && codigoNovo && (
+        <ModalVincular
+          codigo={codigoNovo}
+          produtos={CATALOGO}
+          variantesDe={(id) => cfgMapa[id]?.variantes ?? []}
+          onFechar={() => setVincularAberto(false)}
+          onEscolher={vincularCodigo}
+        />
+      )}
+
       {produtoPeso && (
         <ModalPeso
           produto={produtoPeso}
@@ -859,6 +1037,163 @@ function PainelVenda({
 }
 
 // ---------------- Modal de pesagem ----------------
+// Produto com variações: escolhe qual vender (cada uma com o seu preço).
+function ModalVariantes({
+  produto,
+  variantes,
+  onEscolher,
+  onFechar,
+}: {
+  produto: Produto;
+  variantes: Variante[];
+  onEscolher: (v: Variante) => void;
+  onFechar: () => void;
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Escolher variação de ${produto.nome}`}
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={onFechar}
+    >
+      <div
+        className="w-full max-w-[26rem] rounded-t-3xl bg-surface-container-lowest p-5 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-title-lg font-semibold text-on-surface">{produto.nome}</h3>
+        <p className="mt-1 text-body-md text-on-surface-variant">Qual variação?</p>
+        <div className="mt-4 grid gap-2">
+          {variantes.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => onEscolher(v)}
+              className="flex items-center justify-between rounded-xl border border-outline-variant bg-surface px-4 py-3 text-left active:scale-[0.99]"
+            >
+              <span className="text-body-lg text-on-surface">{v.nome}</span>
+              <span className="text-label-lg font-semibold text-primary">
+                {brl(v.preco ?? (produto.tipo === "unidade" ? produto.preco : 0))}
+              </span>
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={onFechar}
+          className="mt-4 w-full rounded-xl border border-outline-variant py-2.5 text-label-lg text-on-surface"
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Código lido que ainda não é de nenhum produto: escolhe de qual é.
+function ModalVincular({
+  codigo,
+  produtos,
+  variantesDe,
+  onEscolher,
+  onFechar,
+}: {
+  codigo: string;
+  produtos: Produto[];
+  variantesDe: (id: string) => Variante[];
+  onEscolher: (p: Produto, v?: Variante) => void;
+  onFechar: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [gravando, setGravando] = useState(false);
+  const achados = produtos.filter((p) => !q.trim() || bateNome(p.nome, q)).slice(0, 30);
+  const escolher = (p: Produto, v?: Variante) => {
+    if (gravando) return;
+    setGravando(true);
+    onEscolher(p, v);
+  };
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Ligar código a um produto"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={onFechar}
+    >
+      <div
+        className="flex max-h-[85dvh] w-full max-w-[30rem] flex-col rounded-t-3xl bg-surface-container-lowest shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-outline-variant/40 p-5">
+          <h3 className="text-title-lg font-semibold text-on-surface">
+            De qual produto é este código?
+          </h3>
+          <p className="mt-1 text-body-md text-on-surface-variant">
+            Código <span className="num font-semibold text-on-surface">{codigo}</span>. Escolha o
+            produto: o código fica gravado nele e, da próxima vez, é só ler.
+          </p>
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Buscar produto pelo nome"
+            aria-label="Buscar produto pelo nome"
+            className="mt-3 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2.5 text-body-lg outline-none focus:border-primary"
+          />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+          {achados.length === 0 && (
+            <p className="p-4 text-center text-body-md text-on-surface-variant">
+              Nenhum produto com esse nome.
+            </p>
+          )}
+          {achados.map((p) => {
+            const vs = variantesDe(p.id);
+            return (
+              <div key={p.id} className="border-b border-outline-variant/30 py-1 last:border-0">
+                <button
+                  type="button"
+                  disabled={gravando}
+                  onClick={() => escolher(p)}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-surface-container disabled:opacity-50"
+                >
+                  <span className="text-body-lg text-on-surface">{p.nome}</span>
+                  {p.codigoBarras && (
+                    <span className="flex-shrink-0 text-caption text-on-surface-variant">
+                      já tem código
+                    </span>
+                  )}
+                </button>
+                {vs.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    disabled={gravando}
+                    onClick={() => escolher(p, v)}
+                    className="ml-4 flex w-[calc(100%-1rem)] items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-body-md text-on-surface-variant hover:bg-surface-container disabled:opacity-50"
+                  >
+                    <span>só a variação {v.nome}</span>
+                    {v.codigoBarras && <span className="text-caption">já tem código</span>}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+        <div className="border-t border-outline-variant/40 p-3">
+          <button
+            type="button"
+            onClick={onFechar}
+            className="w-full rounded-xl border border-outline-variant py-2.5 text-label-lg text-on-surface"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ModalPeso({
   produto,
   onFechar,

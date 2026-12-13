@@ -50,6 +50,12 @@ export function CardPedido({
       <p className="mt-0.5 line-clamp-1 text-body-md font-medium text-on-surface">
         {pedido.cliente}
       </p>
+      {pedido.agendado && pedido.status === "Novo" && (
+        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-secondary">
+          <span className="material-symbols-outlined text-[14px]">schedule</span>
+          Fora do horário — combinar entrega
+        </p>
+      )}
 
       {/* Prévia dos itens */}
       <div className="mt-1 space-y-0.5">
@@ -68,11 +74,11 @@ export function CardPedido({
         )}
       </div>
 
-      <div className="mt-1.5 flex items-center justify-between border-t border-outline-variant/15 pt-1.5">
-        <span className="text-caption text-on-surface-variant">
+      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 border-t border-outline-variant/15 pt-1.5">
+        <span className="whitespace-nowrap text-caption text-on-surface-variant">
           {dataHora(pedido.criadoEm)}
         </span>
-        <span className="font-headline-md text-headline-md text-primary">
+        <span className="num whitespace-nowrap text-body-lg font-semibold text-primary">
           {brl(pedido.total)}
         </span>
       </div>

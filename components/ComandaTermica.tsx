@@ -60,7 +60,7 @@ export function ComandaTermica({ pedido }: { pedido: PedidoLive | null }) {
               {pedido.canal}
             </div>
             {pedido.agendado && (
-              <div style={{ fontWeight: 700 }}>*** AGENDADO ***</div>
+              <div style={{ fontWeight: 700 }}>*** FORA DO HORARIO - COMBINAR ***</div>
             )}
           </div>
 

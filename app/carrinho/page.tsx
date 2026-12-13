@@ -4,22 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/lib/cart";
-import {
-  brl,
-  gramas,
-  getProduto,
-  precoBase,
-  type Produto,
-} from "@/lib/catalogo";
-import { useCatalogo } from "@/lib/catalogo-store";
+import { brl, gramas, getProduto } from "@/lib/catalogo";
+import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
+import { estaEsgotado } from "@/lib/badges";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
+import { useAcompanhamentos, ItemAcompanhamento } from "@/components/Acompanhamentos";
 import { calcularResumo, LOJAS_RETIRADA } from "@/lib/regras";
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
 
 export default function Carrinho() {
   const router = useRouter();
-  const { itens, add, alterarQtd, remover, limpar, total, dados, setDados } =
+  const { itens, alterarQtd, remover, limpar, total, dados, setDados } =
     useCart();
   const pagamento = dados.pagamento ?? "pix";
   const modo = dados.modo ?? "entrega";
@@ -29,6 +25,7 @@ export default function Carrinho() {
 
   const cfg = useConfig();
   const CATALOGO = useCatalogo();
+  const cfgMapa = useCfgMapa();
   const faltaMinimo =
     modo === "entrega" && cfg.pedidoMinimo > 0 && total < cfg.pedidoMinimo;
 
@@ -47,30 +44,28 @@ export default function Carrinho() {
 
   const noCarrinho = (id: string) => itens.some((i) => i.produtoId === id);
 
-  // "Vai bem com": produtos que o lojista vinculou aos itens do carrinho.
-  const vinculados = (() => {
-    const vistos = new Set<string>();
-    const out: Produto[] = [];
-    for (const i of itens) {
-      const vid = getProduto(i.produtoId)?.vinculadoId;
-      if (!vid || vistos.has(vid) || noCarrinho(vid)) continue;
-      const vp = getProduto(vid);
-      if (vp) {
-        vistos.add(vid);
-        out.push(vp);
-      }
-    }
-    return out.slice(0, 2);
-  })();
+  // "Combina com": os acompanhamentos que o lojista escolheu para os itens do
+  // carrinho (até 3; sem os que já estão no carrinho, ocultos ou esgotados).
+  const vinculados = useAcompanhamentos(
+    itens.map((i) => i.produtoId),
+    itens.map((i) => i.produtoId),
+    3
+  );
 
-  // Sem vínculo cadastrado: cai no upsell genérico (unidades fora do carrinho).
+  // Sem acompanhamento cadastrado: sugestão genérica (unidades disponíveis que
+  // não estão no carrinho).
   const genericos = CATALOGO.filter(
-    (p) => p.tipo === "unidade" && !noCarrinho(p.id)
+    (p) =>
+      p.tipo === "unidade" &&
+      !noCarrinho(p.id) &&
+      !cfgMapa[p.id]?.oculto &&
+      !(cfgMapa[p.id]?.variantes?.length) &&
+      !estaEsgotado(p.id)
   ).slice(0, 2);
 
   const sugestoes = vinculados.length > 0 ? vinculados : genericos;
   const tituloUpsell =
-    vinculados.length > 0 ? "Vai bem com" : "Combine com seu pedido";
+    vinculados.length > 0 ? "Combina com seu pedido" : "Leve também";
 
   async function aplicarCupom() {
     const c = await conferirCupom(cupomInput, cfg.cupons);
@@ -94,7 +89,7 @@ export default function Carrinho() {
         {podeAgendar && (
           <p className="mb-sm flex items-center justify-center gap-1 text-label-sm text-secondary">
             <span className="material-symbols-outlined text-[16px]">event</span>
-            Loja fechada — seu pedido será enviado como AGENDADO.
+            Loja fechada agora — você pode pedir; combinamos a entrega quando abrirmos.
           </p>
         )}
         {faltaMinimo && !soVisualiza && (
@@ -112,9 +107,7 @@ export default function Carrinho() {
           <span className="flex items-center gap-2 text-body-lg font-semibold">
             {soVisualiza
               ? "Loja fechada"
-              : podeAgendar
-                ? "Agendar pedido"
-                : "Continuar"}
+              : "Continuar"}
             {!soVisualiza && (
               <span className="material-symbols-outlined">arrow_forward</span>
             )}
@@ -240,74 +233,17 @@ export default function Carrinho() {
             ))}
           </ul>
 
-          {/* Upsell — produto vinculado ("Vai bem com") ou sugestão genérica */}
+          {/* Sugestões — acompanhamentos escolhidos pelo lojista (ou genérico) */}
           {sugestoes.length > 0 && (
             <section className="mt-lg px-md">
               <h3 className="mb-sm font-headline-md text-headline-md text-on-surface">
                 {tituloUpsell}
               </h3>
-              <div className="grid grid-cols-2 gap-gutter">
+              <ul className="space-y-sm">
                 {sugestoes.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex flex-col overflow-hidden rounded-xl border border-outline-variant/10 bg-surface-container-lowest p-sm"
-                  >
-                    <ProdutoImagem
-                      src={p.img}
-                      alt={p.nome}
-                      icone={p.icone}
-                      className="mb-sm aspect-video rounded-lg"
-                      iconSize={32}
-                    />
-                    <h4 className="line-clamp-1 text-label-md text-on-surface">
-                      {p.nome}
-                    </h4>
-                    <div className="mt-auto flex items-end justify-between pt-sm">
-                      <div className="flex flex-col leading-tight">
-                        {p.tipo === "peso" && (
-                          <span className="text-caption text-on-surface-variant">
-                            a partir de
-                          </span>
-                        )}
-                        <span className="font-headline-md text-headline-md text-primary">
-                          {brl(precoBase(p))}
-                        </span>
-                      </div>
-                      {p.tipo === "unidade" ? (
-                        <button
-                          aria-label={`Adicionar ${p.nome}`}
-                          onClick={() =>
-                            add({
-                              key: p.id,
-                              produtoId: p.id,
-                              nome: p.nome,
-                              icone: p.icone,
-                              img: p.img,
-                              qtd: 1,
-                              precoLinha: p.preco,
-                            })
-                          }
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container text-white active:scale-90"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            add
-                          </span>
-                        </button>
-                      ) : (
-                        <Link
-                          href={`/produto/${p.id}`}
-                          aria-label={`Escolher peso de ${p.nome}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-container text-white active:scale-90"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            scale
-                          </span>
-                        </Link>
-                      )}
-                    </div>
-                  </div>
+                  <ItemAcompanhamento key={p.id} produto={p} noCarrinho={false} />
                 ))}
-              </div>
+              </ul>
             </section>
           )}
 

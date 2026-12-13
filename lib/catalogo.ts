@@ -21,8 +21,17 @@ type Base = {
   intensidade?: string;
   novidade?: boolean; // tag manual "Novidade"
   esgotado?: boolean; // tag manual "Esgotado" (sem precisar de controle de estoque)
-  vinculadoId?: string; // "Vai bem com" — produto sugerido junto no carrinho
+  // Código de barras da embalagem (EAN/UPC ou etiqueta própria): o PDV lança a
+  // venda lendo o código com a câmera do celular ou com um leitor.
+  codigoBarras?: string;
+  // Acompanhamentos: até 3 produtos que combinam com este (ex.: provolone →
+  // geleia de pimenta, mel, salame). Aparecem na página do produto e no
+  // carrinho para o cliente levar junto.
+  acompanhamentos?: string[];
+  vinculadoId?: string; // formato antigo (1 só sugestão); lido como acompanhamento
 };
+
+export const MAX_ACOMPANHAMENTOS = 3;
 
 export type Produto = Base &
   (
@@ -37,6 +46,7 @@ export type Variante = {
   id: string;
   nome: string;
   preco?: number; // só se aplica a produto por UNIDADE
+  codigoBarras?: string; // código de barras próprio desta variação (opcional)
   descricao?: string;
   fotoUrl?: string;
 };
@@ -96,15 +106,38 @@ export function setLive(l: Produto[]) {
 
 export const getProduto = (id: string) => LIVE.find((p) => p.id === id);
 
+// Busca por nome: sem depender de acento, maiúscula ou pontuação, e palavra por
+// palavra ("reino cuia" acha "Queijo Reino (Cuia)"; "parmesao" acha "Parmesão").
+const paraBusca = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+export function bateNome(nome: string, termo: string): boolean {
+  const alvo = paraBusca(nome);
+  return paraBusca(termo)
+    .split(" ")
+    .filter(Boolean)
+    .every((palavra) => alvo.includes(palavra));
+}
+
 // O produto aparece nesta categoria? (principal ou extra)
 export const naCategoria = (p: Produto, categoria: string) =>
   p.categoria === categoria || (p.categoriasExtras?.includes(categoria) ?? false);
 
-// "Vai bem com": o produto que o lojista vinculou a este (sugerido no carrinho).
-export const getVinculado = (id: string) => {
-  const p = getProduto(id);
-  return p?.vinculadoId ? getProduto(p.vinculadoId) : undefined;
-};
+// Ids dos acompanhamentos escolhidos pelo lojista para o produto (até 3).
+// Aceita o formato antigo, que guardava uma única sugestão.
+export function idsAcompanhamentos(p?: Produto): string[] {
+  if (!p) return [];
+  const ids = p.acompanhamentos?.length
+    ? p.acompanhamentos
+    : p.vinculadoId
+      ? [p.vinculadoId]
+      : [];
+  return [...new Set(ids)].filter((id) => id && id !== p.id).slice(0, MAX_ACOMPANHAMENTOS);
+}
 
 // --- Helpers de preço ---
 export function precoPorKg(p: Extract<Produto, { tipo: "peso" }>, pesoG: number) {

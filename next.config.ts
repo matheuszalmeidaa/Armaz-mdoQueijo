@@ -33,12 +33,21 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
       { key: "Cache-Control", value: "no-store" },
     ];
+    // Painel e PDV: além disso, a câmera pode ser usada (ler código de barras).
+    // No resto do site ela continua desligada.
+    const interno = [
+      ...privado,
+      {
+        key: "Permissions-Policy",
+        value: "geolocation=(self), camera=(self), microphone=(), payment=(), usb=()",
+      },
+    ];
     return [
       { source: "/:path*", headers: base },
-      { source: "/admin", headers: privado },
-      { source: "/admin/:path*", headers: privado },
-      { source: "/pdv", headers: privado },
-      { source: "/pdv/:path*", headers: privado },
+      { source: "/admin", headers: interno },
+      { source: "/admin/:path*", headers: interno },
+      { source: "/pdv", headers: interno },
+      { source: "/pdv/:path*", headers: interno },
       { source: "/entrar", headers: privado },
       { source: "/checkout/:path*", headers: privado },
       { source: "/pedido", headers: privado },
@@ -46,12 +55,18 @@ const nextConfig: NextConfig = {
       { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
-  // URL limpa /reino para a página de campanha (arquivo em public/reino.html).
-  async rewrites() {
+  // A antiga página de campanha /reino saiu: quem chega por ela (anúncio ou
+  // link antigo) vai direto para o Queijo do Reino no catálogo. O que vier na
+  // URL (?a=código do anúncio) segue junto.
+  async redirects() {
     return [
-      { source: "/reino", destination: "/reino.html" },
-      { source: "/bio", destination: "/bio.html" },
+      { source: "/reino", destination: "/produto/queijo-reino-cuia", permanent: false },
+      { source: "/reino.html", destination: "/produto/queijo-reino-cuia", permanent: false },
     ];
+  },
+  // URL limpa /bio para a página da bio (arquivo em public/bio.html).
+  async rewrites() {
+    return [{ source: "/bio", destination: "/bio.html" }];
   },
 };
 
