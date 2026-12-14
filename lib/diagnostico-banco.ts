@@ -44,7 +44,11 @@ function explicarFalha(e: unknown): string {
 async function testar(url: string, chave: string, caminho: string): Promise<{ ok: boolean; detalhe: string }> {
   try {
     const r = await fetch(url + caminho, {
-      headers: { apikey: chave, Authorization: `Bearer ${chave}` },
+      // Chaves novas (sb_publishable_/sb_secret_) vão só no apikey; as antigas
+      // (JWT) também como Bearer — igual à biblioteca do Supabase.
+      headers: /^sb_(publishable|secret)_/.test(chave)
+        ? { apikey: chave }
+        : { apikey: chave, Authorization: `Bearer ${chave}` },
       signal: AbortSignal.timeout(6000),
       cache: "no-store",
     });
@@ -89,6 +93,12 @@ export async function diagnosticarLigacao(): Promise<Ligacao> {
   }
   if (chaveServico.papel && chaveServico.papel !== "service_role" && !lig.problemaEndereco)
     lig.problemaEndereco = "na SUPABASE_SERVICE_ROLE_KEY foi colada a chave pública (anon), não a service_role";
+  const servicoBruta = (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  if (servicoBruta.startsWith("sb_publishable_") && !lig.problemaEndereco)
+    lig.problemaEndereco = "na SUPABASE_SERVICE_ROLE_KEY foi colada a Publishable key; ali vai a Secret key (sb_secret_...)";
+  const publicaBruta = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+  if (publicaBruta.startsWith("sb_secret_") && !lig.problemaEndereco)
+    lig.problemaEndereco = "na NEXT_PUBLIC_SUPABASE_ANON_KEY foi colada a Secret key — ela é secreta e não pode ir ali; use a Publishable key (sb_publishable_...) e troque a Secret no Supabase";
 
   if (lig.endereco) {
     if (chavePublica.presente)
