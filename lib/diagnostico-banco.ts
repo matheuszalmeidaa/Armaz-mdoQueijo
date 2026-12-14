@@ -53,8 +53,14 @@ async function testar(url: string, chave: string, caminho: string): Promise<{ ok
       cache: "no-store",
     });
     if (r.ok) return { ok: true, detalhe: "respondeu" };
-    if (r.status === 401 || r.status === 403)
-      return { ok: false, detalhe: "o endereço respondeu, mas recusou a chave (ela não é deste projeto)" };
+    if (r.status === 401 || r.status === 403) {
+      // "Invalid API key" = chave de outro projeto. Qualquer outro motivo
+      // (ex.: sem permissão de ler direto) quer dizer que a chave é deste projeto.
+      const corpo = await r.text().catch(() => "");
+      if (/invalid api key|no api key|invalid jwt|jwt expired/i.test(corpo))
+        return { ok: false, detalhe: "o endereço respondeu, mas recusou a chave (ela não é deste projeto)" };
+      return { ok: true, detalhe: "chave aceita (sem acesso direto às tabelas, como deve ser)" };
+    }
     if (r.status === 404) return { ok: true, detalhe: "respondeu" };
     if (r.status === 540 || r.status === 503) return { ok: false, detalhe: `o projeto do Supabase está pausado ou indisponível (código ${r.status})` };
     return { ok: false, detalhe: `o endereço respondeu com erro ${r.status}` };
@@ -102,7 +108,7 @@ export async function diagnosticarLigacao(): Promise<Ligacao> {
 
   if (lig.endereco) {
     if (chavePublica.presente)
-      lig.testePublico = await testar(lig.endereco, (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim(), "/rest/v1/");
+      lig.testePublico = await testar(lig.endereco, (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim(), "/auth/v1/settings");
     if (chaveServico.presente)
       lig.testeServico = await testar(lig.endereco, (process.env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim(), "/rest/v1/config_app?select=id&limit=1");
   }
