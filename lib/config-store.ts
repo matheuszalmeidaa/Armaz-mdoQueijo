@@ -365,13 +365,39 @@ export function salvarConfig(c: ConfigLoja): boolean {
 
 // Altera só alguns campos, sempre por cima da versão mais nova do servidor.
 // Use este no lugar de montar a config inteira a partir de um valor em tela.
+// Só devolve true quando o banco CONFIRMOU que salvou (ex.: abrir/fechar a loja).
 export async function atualizarConfig(
   mudar: Partial<ConfigLoja> | ((atual: ConfigLoja) => Partial<ConfigLoja>)
 ): Promise<boolean> {
   if (modoServidor !== false && !completoCarregado) await refetchCfg();
   const base = snapshotCfg();
   const parte = typeof mudar === "function" ? mudar(base) : mudar;
-  return salvarConfig({ ...base, ...parte });
+  const nova = { ...base, ...parte };
+  if (modoServidor === false) return salvarConfig(nova); // sem banco: só neste aparelho
+  if (!(telaInterna() && completoCarregado)) return false; // banco não respondeu
+  servidorCfg = nova; // otimista
+  notificar();
+  try {
+    const res = await fetch("/api/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dados: nova }),
+    });
+    if (!res.ok) {
+      await refetchCfg(); // volta ao que está no banco
+      return false;
+    }
+  } catch {
+    await refetchCfg();
+    return false;
+  }
+  try {
+    localStorage.setItem(KEY_PAINEL, JSON.stringify(nova));
+  } catch {
+    /* sem armazenamento */
+  }
+  refetchCfg();
+  return true;
 }
 
 // A página chega do servidor desenhada com a configuração padrão. O primeiro

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { confirmar } from "@/components/Dialogo";
 import { MIN_SENHA_EQUIPE, problemaDaSenha } from "@/lib/senhas";
+import { loginValido, normalizarLogin } from "@/lib/login";
 
 type Perfil = "Administrador" | "Vendedor";
-type Pessoa = { id: string; nome: string; email: string; ativo: boolean; criado_em: string; perfil: Perfil };
+type Pessoa = { id: string; nome: string; login?: string | null; email?: string | null; ativo: boolean; criado_em: string; perfil: Perfil };
 
 const SOBRE_PERFIL: Record<Perfil, { icone: string; texto: string }> = {
   Administrador: { icone: "admin_panel_settings", texto: "Tudo: pedidos, clientes, números, produtos, equipe e configurações." },
@@ -79,7 +80,7 @@ export default function AdminEquipe() {
       <div>
         <h1 className="font-headline-lg text-headline-lg text-primary">Equipe</h1>
         <p className="mt-1 text-body-md text-on-surface-variant">
-          Quem pode entrar no painel. Cada pessoa entra com o próprio email e senha, e você
+          Quem pode entrar no painel. Cada pessoa entra com o nome e sobrenome e a própria senha, e você
           pode tirar o acesso de alguém a qualquer momento.
         </p>
       </div>
@@ -168,17 +169,17 @@ function CampoSenha({
   valor,
   onChange,
   id,
-  email,
+  quem,
   autoFocus,
 }: {
   valor: string;
   onChange: (v: string) => void;
   id: string;
-  email?: string;
+  quem?: string;
   autoFocus?: boolean;
 }) {
   const [ver, setVer] = useState(false);
-  const problema = valor ? problemaDaSenha(valor, email) : null;
+  const problema = valor ? problemaDaSenha(valor, quem) : null;
   return (
     <div>
       <div className="flex gap-2">
@@ -221,31 +222,29 @@ function CampoSenha({
 
 function NovaPessoa({ desabilitado, onCriou }: { desabilitado: boolean; onCriou: () => void }) {
   const [nome, setNome] = useState("");
-  const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [perfil, setPerfil] = useState<Perfil>("Vendedor");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
-  const [criada, setCriada] = useState<{ nome: string; email: string; senha: string; perfil: Perfil } | null>(null);
+  const [criada, setCriada] = useState<{ nome: string; senha: string; perfil: Perfil } | null>(null);
   const [copiado, setCopiado] = useState(false);
 
-  const pronto =
-    nome.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) && !problemaDaSenha(senha, email);
+  const nomeOk = loginValido(normalizarLogin(nome));
+  const pronto = nomeOk && !problemaDaSenha(senha, nome);
 
   async function salvar(ev: React.FormEvent) {
     ev.preventDefault();
     if (!pronto || salvando) return;
     setSalvando(true);
     setErro("");
-    const { ok, j } = await chamar("/api/equipe", "POST", { nome, email, senha, perfil });
+    const { ok, j } = await chamar("/api/equipe", "POST", { nome, senha, perfil });
     setSalvando(false);
     if (!ok) {
       setErro(j.error || "Não deu para salvar agora.");
       return;
     }
-    setCriada({ nome: nome.trim(), email: email.trim().toLowerCase(), senha, perfil });
+    setCriada({ nome: nome.trim().replace(/\s+/g, " "), senha, perfil });
     setNome("");
-    setEmail("");
     setSenha("");
     setPerfil("Vendedor");
     onCriou();
@@ -260,34 +259,27 @@ function NovaPessoa({ desabilitado, onCriou }: { desabilitado: boolean; onCriou:
         <span className="material-symbols-outlined text-secondary">person_add</span>
         Adicionar pessoa
       </h2>
-      <div className="grid gap-md sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-label-md text-on-surface-variant">Nome</span>
-          <input
-            value={nome}
-            onChange={(ev) => setNome(ev.target.value)}
-            maxLength={80}
-            placeholder="Como aparece no painel"
-            className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-label-md text-on-surface-variant">Email (é o login)</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(ev) => setEmail(ev.target.value)}
-            maxLength={200}
-            autoComplete="off"
-            placeholder="pessoa@email.com"
-            className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
-          />
-        </label>
-      </div>
+      <label className="block space-y-1">
+        <span className="text-label-md text-on-surface-variant">Nome e sobrenome (é o login)</span>
+        <input
+          value={nome}
+          onChange={(ev) => setNome(ev.target.value)}
+          maxLength={80}
+          autoComplete="off"
+          autoCapitalize="words"
+          placeholder="Ex.: Maria Silva"
+          className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
+        />
+        <span className="block text-caption text-on-surface-variant">
+          {nome.trim() && !nomeOk
+            ? "Escreva o nome e o sobrenome (duas palavras ou mais)."
+            : "Para entrar, a pessoa escreve o nome e o sobrenome assim. Maiúsculas e acentos não importam."}
+        </span>
+      </label>
       <label className="block space-y-1" htmlFor="senha-nova-pessoa">
         <span className="text-label-md text-on-surface-variant">Senha</span>
       </label>
-      <CampoSenha id="senha-nova-pessoa" valor={senha} onChange={setSenha} email={email} />
+      <CampoSenha id="senha-nova-pessoa" valor={senha} onChange={setSenha} quem={nome} />
 
       <fieldset className="space-y-1">
         <legend className="text-label-md text-on-surface-variant">Perfil</legend>
@@ -334,7 +326,7 @@ function NovaPessoa({ desabilitado, onCriou }: { desabilitado: boolean; onCriou:
         <div className="space-y-2 rounded-lg border border-tertiary/30 bg-tertiary-container/30 p-md text-body-md text-on-surface">
           <p>
             <b>{criada.nome}</b> ({criada.perfil}) já pode entrar em{" "}
-            <b>armazemdoqueijo.com/entrar</b> com o email <b>{criada.email}</b>.
+            <b>armazemdoqueijo.com/entrar</b> escrevendo <b>{criada.nome}</b> no nome e a senha abaixo.
           </p>
           <p className="text-on-surface-variant">
             Passe a senha pessoalmente (ou por ligação). Ela não aparece de novo depois que você
@@ -393,7 +385,7 @@ function LinhaPessoa({
   const router = useRouter();
 
   async function salvarSenha() {
-    if (problemaDaSenha(senha, pessoa.email) || ocupado) return;
+    if (problemaDaSenha(senha, pessoa.nome) || ocupado) return;
     setOcupado(true);
     const { ok, j } = await chamar(`/api/equipe/${pessoa.id}`, "PATCH", { senha });
     setOcupado(false);
@@ -466,7 +458,9 @@ function LinhaPessoa({
             {pessoa.nome}
             {souEu && <span className="ml-2 text-label-sm text-on-surface-variant">(você)</span>}
           </p>
-          <p className="truncate text-caption text-on-surface-variant">{pessoa.email}</p>
+          <p className="truncate text-caption text-on-surface-variant">
+            {pessoa.login ? `Entra como: ${pessoa.nome}` : pessoa.email ? `Entra pelo email: ${pessoa.email}` : ""}
+          </p>
         </div>
         <span className="flex items-center gap-1 rounded-full bg-surface-container px-3 py-1 text-label-sm text-on-surface">
           <span className="material-symbols-outlined text-[16px]">{SOBRE_PERFIL[pessoa.perfil]?.icone ?? "person"}</span>
@@ -531,13 +525,13 @@ function LinhaPessoa({
             id={`senha-${pessoa.id}`}
             valor={senha}
             onChange={setSenha}
-            email={pessoa.email}
+            quem={pessoa.nome}
             autoFocus
           />
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={ocupado || !senha || Boolean(problemaDaSenha(senha, pessoa.email))}
+              disabled={ocupado || !senha || Boolean(problemaDaSenha(senha, pessoa.nome))}
               onClick={salvarSenha}
               className="rounded-lg bg-primary px-md py-2 text-label-md text-on-primary disabled:opacity-40"
             >

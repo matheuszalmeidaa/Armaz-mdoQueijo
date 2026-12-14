@@ -3,11 +3,10 @@ import { bancoForaDoAr, getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, ipDe, limitar, muitasTentativas, SEM_CACHE, texto } from "@/lib/guarda";
 import { problemaDaSenha } from "@/lib/senhas";
 import { PERFIS, type Perfil } from "@/lib/permissoes";
-import { EMAIL_RE, respostaDoErro } from "./erros";
+import { respostaDoErro } from "./erros";
+import { loginValido, normalizarLogin } from "@/lib/login";
 
 export const dynamic = "force-dynamic";
-
-const NADA = "00000000-0000-0000-0000-000000000000";
 
 // GET /api/equipe — quem tem acesso ao painel (nunca devolve a senha nem o hash).
 export async function GET(request: Request) {
@@ -22,11 +21,15 @@ export async function GET(request: Request) {
     );
 
   const [{ data, error }, perfis] = await Promise.all([
-    db.from("usuarios").select("id, nome, email, ativo, criado_em, perfil_id").order("criado_em", { ascending: true }),
+    db.from("usuarios").select("id, nome, login, email, ativo, criado_em, perfil_id").order("criado_em", { ascending: true }),
     db.from("perfis").select("id, nome"),
   ]);
   if (error) {
-    const r = respostaDoErro(error);
+    // Coluna "login" ainda não existe: falta rodar a etapa 8 nova.
+    const r =
+      error.code === "42703"
+        ? { status: 503, motivo: "sem_etapa_8", error: "Falta rodar a etapa 8 (equipe) no Supabase." }
+        : respostaDoErro(error);
     return NextResponse.json({ ...r, equipe: [], eu: g.sessao.sub }, { status: r.status, headers: SEM_CACHE });
   }
   const nomePerfil = new Map((perfis.data ?? []).map((p: { id: string; nome: string }) => [p.id, p.nome]));
@@ -35,10 +38,10 @@ export async function GET(request: Request) {
     perfil: (perfil_id && nomePerfil.get(perfil_id)) || "Vendedor",
   }));
 
-  // A etapa 8 (versão com perfil) já rodou? Testa a função com um id que não
-  // existe — não muda nada no banco.
-  const teste = await db.rpc("painel_alterar_usuario", {
-    p_id: NADA, p_nome: null, p_senha: null, p_ativo: null, p_perfil: null,
+  // A etapa 8 (versão com login por nome) já rodou? Chama a função com campos
+  // vazios: ela recusa ("nome vazio") sem gravar nada; sem a etapa, nem existe.
+  const teste = await db.rpc("painel_criar_usuario", {
+    p_nome: "", p_login: "", p_senha: "", p_perfil: "",
   });
   const etapa8 = !teste.error || !["PGRST202", "42883"].includes(teste.error.code ?? "");
 
@@ -61,20 +64,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "O banco está fora do ar agora." }, { status: 503 });
 
   const b = await request.json().catch(() => null);
-  const nome = texto(b?.nome, 80);
-  const email = texto(b?.email, 200).toLowerCase();
+  const nome = texto(b?.nome, 80).replace(/\s+/g, " ");
+  const login = normalizarLogin(nome);
   const senha = typeof b?.senha === "string" ? b.senha : "";
   const perfil = b?.perfil as Perfil;
   if (!PERFIS.includes(perfil))
     return NextResponse.json({ error: "Escolha o perfil: Administrador ou Vendedor." }, { status: 400 });
 
-  if (!nome) return NextResponse.json({ error: "Informe o nome." }, { status: 400 });
-  if (!EMAIL_RE.test(email)) return NextResponse.json({ error: "Email inválido." }, { status: 400 });
-  const problema = problemaDaSenha(senha, email);
+  if (!nome) return NextResponse.json({ error: "Informe o nome e o sobrenome." }, { status: 400 });
+  if (!loginValido(login))
+    return NextResponse.json({ error: "Escreva o nome e o sobrenome (ex.: Maria Silva)." }, { status: 400 });
+  const problema = problemaDaSenha(senha, nome);
   if (problema) return NextResponse.json({ error: problema }, { status: 400 });
 
   const { data, error } = await db.rpc("painel_criar_usuario", {
-    p_nome: nome, p_email: email, p_senha: senha, p_perfil: perfil,
+    p_nome: nome, p_login: login, p_senha: senha, p_perfil: perfil,
   });
   if (error) {
     const r = respostaDoErro(error);

@@ -155,10 +155,11 @@ Resultado esperado: "Catálogo de Natal pronto", com produtos_de_natal = 5.
 
 **ETAPA 8 (equipe): equipe do painel**
 
-Perfis Administrador e Vendedor, e as funções para criar pessoas, trocar
-senha e perfil em Admin → Equipe. A senha é guardada só como hash: quem
-cria o hash é o banco, e ela nunca fica em texto. Precisa da etapa 3.
-Resultado esperado: "etapa 8 concluída", com funcoes = 2 e perfis = 2.
+Perfis Administrador e Vendedor, login por nome e sobrenome, e as funções
+para criar pessoas, trocar senha e perfil em Admin → Equipe. A senha é
+guardada só como hash: quem cria o hash é o banco, e ela nunca fica em
+texto. Precisa da etapa 3. Pode rodar de novo.
+Resultado esperado: "etapa 8 concluída", com funcoes = 2, login_por_nome = 1 e perfis = 2.
 
 ## conferir.sql
 

@@ -2,10 +2,14 @@
 
 import { brl } from "@/lib/catalogo";
 import { usePedidosLive } from "@/lib/pedidos-store";
+import { useMontado } from "@/lib/montado";
+import { useState } from "react";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 export default function AdminRelatorios() {
+  const montado = useMontado();
+  const [agora] = useState(() => Date.now());
   // Relatórios somam vendas: pedido cancelado fica de fora.
   const pedidos = usePedidosLive().filter((p) => p.status !== "Cancelado");
 
@@ -23,8 +27,8 @@ export default function AdminRelatorios() {
   ];
   const totalCanal = receita || 1;
 
-  // Últimos 7 dias
-  const hoje = new Date();
+  // Últimos 7 dias (calculados no navegador: dependem de "hoje")
+  const hoje = new Date(montado ? agora : 0);
   hoje.setHours(0, 0, 0, 0);
   const DIAS = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(hoje.getTime() - (6 - i) * DIA_MS);
@@ -33,8 +37,8 @@ export default function AdminRelatorios() {
       .filter((p) => p.criadoEm >= d.getTime() && p.criadoEm < fim)
       .reduce((s, p) => s + p.total, 0);
     return {
-      rotulo: d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", ""),
-      valor,
+      rotulo: montado ? d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "") : "",
+      valor: montado ? valor : 0,
     };
   });
   const maxDia = Math.max(1, ...DIAS.map((d) => d.valor));

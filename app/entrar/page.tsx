@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 export default function EntrarPage() {
   const router = useRouter();
-  const [email, setEmail] = useState(""); // conferido na tabela usuarios do Supabase
+  const [login, setLogin] = useState(""); // nome e sobrenome, conferido na tabela usuarios
   const [senha, setSenha] = useState("");
   const [verSenha, setVerSenha] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
@@ -34,7 +34,7 @@ export default function EntrarPage() {
       r = await fetch("/api/entrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, senha, lembrar }),
+        body: JSON.stringify({ login, senha, lembrar }),
       });
     } catch {
       setEnviando(false);
@@ -65,12 +65,12 @@ export default function EntrarPage() {
       );
     } else if (j?.motivo === "banco_fora") {
       setErro(
-        "Não deu para conferir seu email agora: o site não está conseguindo falar com o banco de dados. Enquanto isso, só a senha mestra entra (deixe o email em branco)."
+        "Não deu para conferir seu nome agora: o site não está conseguindo falar com o banco de dados. Enquanto isso, só a senha mestra entra (deixe o nome em branco)."
       );
     } else if (j?.motivo === "indisponivel") {
       setErro("Login indisponível: o servidor ainda não está configurado.");
     } else {
-      setErro("Email ou senha incorretos.");
+      setErro("Nome ou senha incorretos. Escreva o nome e o sobrenome como foram cadastrados na Equipe.");
     }
   }
 
@@ -108,23 +108,22 @@ export default function EntrarPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/marca/icone.svg" alt="" className="h-14 w-14" />
               <h2 className="mt-md font-headline-md text-headline-md text-on-surface">Painel da equipe</h2>
-              <p className="mt-1 text-body-md text-on-surface-variant">Entre com seu email e senha.</p>
+              <p className="mt-1 text-body-md text-on-surface-variant">Entre com seu nome e sobrenome e a sua senha.</p>
             </div>
 
             <form onSubmit={entrar} className="mt-lg space-y-md" noValidate>
               <div>
-                <label htmlFor="email" className="block text-label-md text-on-surface">
-                  Email
+                <label htmlFor="login" className="block text-label-md text-on-surface">
+                  Nome e sobrenome
                 </label>
                 <input
-                  id="email"
-                  type="email"
-                  inputMode="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="voce@email.com"
+                  id="login"
+                  type="text"
+                  value={login}
+                  onChange={(e) => setLogin(e.target.value)}
+                  placeholder="Ex.: Maria Silva"
                   autoComplete="username"
-                  autoCapitalize="none"
+                  autoCapitalize="words"
                   spellCheck={false}
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary focus:ring-2 focus:ring-primary/15"
                 />
@@ -207,7 +206,7 @@ export default function EntrarPage() {
               </p>
               <p className="flex gap-2">
                 <span className="material-symbols-outlined text-[16px]">key</span>
-                <span>Usando a senha mestra? O email pode ficar em branco.</span>
+                <span>Usando a senha mestra? O nome pode ficar em branco.</span>
               </p>
             </div>
           </div>

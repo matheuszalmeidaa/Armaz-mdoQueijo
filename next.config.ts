@@ -60,6 +60,8 @@ const nextConfig: NextConfig = {
   // URL (?a=código do anúncio) segue junto.
   async redirects() {
     return [
+      // armazemdoqueijo.com abre direto no catálogo (mantém ?a=... dos anúncios).
+      { source: "/", destination: "/loja", permanent: false },
       { source: "/reino", destination: "/produto/queijo-reino-cuia", permanent: false },
       { source: "/reino.html", destination: "/produto/queijo-reino-cuia", permanent: false },
     ];

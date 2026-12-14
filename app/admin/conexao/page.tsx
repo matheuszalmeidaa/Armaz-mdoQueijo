@@ -18,7 +18,33 @@ const TABELAS = [
 type Resultado = { tabela: string; ok: boolean; detalhe: string };
 type Contagem = { tabela: string; count: number; erro: string | null };
 
+type Teste = { ok: boolean; detalhe: string };
+type Ligacao = {
+  endereco: string | null;
+  problemaEndereco?: string;
+  chavePublica: { presente: boolean; formato: string | null; projeto?: string };
+  chaveServico: { presente: boolean; formato: string | null; projeto?: string; papel?: string };
+  testePublico?: Teste;
+  testeServico?: Teste;
+  resumo: string;
+};
+
+function Item({ ok, titulo, detalhe }: { ok: boolean | null; titulo: string; detalhe: string }) {
+  return (
+    <li className="flex items-start gap-2">
+      <span className={`material-symbols-outlined text-[20px] ${ok === null ? "text-on-surface-variant" : ok ? "text-tertiary" : "text-danger-red"}`}>
+        {ok === null ? "help" : ok ? "check_circle" : "cancel"}
+      </span>
+      <span>
+        <span className="block text-body-md text-on-surface">{titulo}</span>
+        <span className="block text-label-sm text-on-surface-variant">{detalhe}</span>
+      </span>
+    </li>
+  );
+}
+
 export default function Conexao() {
+  const [ligacao, setLigacao] = useState<Ligacao | null>(null);
   const [resultados, setResultados] = useState<Resultado[]>([]);
   const [testando, setTestando] = useState(false);
   const [servidor, setServidor] = useState<string>("verificando...");
@@ -39,6 +65,7 @@ export default function Conexao() {
     fetch("/api/diagnostico")
       .then((r) => r.json())
       .then((j) => {
+        setLigacao(j.ligacao ?? null);
         setEmUso(j.emUso ?? []);
         setAguardando(j.aguardando ?? []);
       })
@@ -85,6 +112,39 @@ export default function Conexao() {
         <p className="mt-1 text-body-md text-on-surface-variant">
           Diagnóstico da ligação com o banco de dados.
         </p>
+      </div>
+
+      {/* Ligação: endereço e chaves configurados na Vercel (as chaves nunca aparecem) */}
+      <div className={`rounded-xl border p-md ${ligacao?.testeServico?.ok && !ligacao?.problemaEndereco ? "border-tertiary/40 bg-tertiary-container/20" : "border-danger-red/40 bg-error-container/30"}`}>
+        <h2 className="font-headline-md text-headline-md text-on-surface">Ligação com o banco</h2>
+        {!ligacao ? (
+          <p className="mt-1 text-body-md text-on-surface-variant">Testando…</p>
+        ) : (
+          <>
+            <p className="mt-1 text-body-lg font-semibold text-on-surface">{ligacao.resumo}</p>
+            <ul className="mt-sm space-y-2">
+              <Item
+                ok={Boolean(ligacao.endereco) && !ligacao.problemaEndereco}
+                titulo={`Endereço (NEXT_PUBLIC_SUPABASE_URL): ${ligacao.endereco ?? "não configurado"}`}
+                detalhe={ligacao.problemaEndereco ?? "Tem que ser igual à Project URL do projeto onde as etapas foram rodadas (Supabase → Project Settings → API)."}
+              />
+              <Item
+                ok={ligacao.chavePublica.presente ? (ligacao.testePublico ? ligacao.testePublico.ok : null) : false}
+                titulo="Chave pública (NEXT_PUBLIC_SUPABASE_ANON_KEY)"
+                detalhe={!ligacao.chavePublica.presente ? "não configurada" : ligacao.testePublico?.detalhe ?? "presente"}
+              />
+              <Item
+                ok={ligacao.chaveServico.presente ? (ligacao.testeServico ? ligacao.testeServico.ok : null) : false}
+                titulo="Chave de serviço (SUPABASE_SERVICE_ROLE_KEY)"
+                detalhe={!ligacao.chaveServico.presente ? "não configurada" : ligacao.testeServico?.detalhe ?? "presente"}
+              />
+            </ul>
+            <p className="mt-sm text-label-sm text-on-surface-variant">
+              Depois de corrigir na Vercel (projeto armaz-mdo-queijo, ambiente Production), faça o
+              Redeploy e abra esta tela de novo.
+            </p>
+          </>
+        )}
       </div>
 
       <div

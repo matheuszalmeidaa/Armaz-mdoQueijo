@@ -10,6 +10,7 @@ import {
 } from "@/lib/sessao";
 import { estourou, ipDe, limitar, muitasTentativas, zerarLimite } from "@/lib/guarda";
 import { MIN_SENHA_MESTRA, senhaBloqueada } from "@/lib/senhas";
+import { normalizarLogin } from "@/lib/login";
 import { COOKIE_PERFIL } from "@/lib/permissoes";
 
 export const dynamic = "force-dynamic";
@@ -68,8 +69,10 @@ export async function POST(request: Request) {
   if (bloqueio) return muitasTentativas(bloqueio);
 
   const body = await request.json().catch(() => ({}));
-  const email =
-    typeof body?.email === "string" ? body.email.trim().slice(0, 200) : "";
+  // Login = nome e sobrenome (sem acento/maiúsculas); quem foi cadastrado com
+  // email continua entrando pelo email.
+  const bruto = typeof body?.login === "string" ? body.login : typeof body?.email === "string" ? body.email : "";
+  const login = normalizarLogin(bruto.slice(0, 200));
   const senha = typeof body?.senha === "string" ? body.senha.slice(0, 200) : "";
   const lembrar = Boolean(body?.lembrar);
 
@@ -78,7 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, motivo: "indisponivel" }, { status: 503 });
 
   const padrao = senhaBloqueada(senha);
-  // O banco chegou a conferir o email? (falha de rede não tem código de erro)
+  // O banco chegou a conferir o login? (falha de rede não tem código de erro)
   let bancoRespondeu = false;
 
   if (!padrao) {
@@ -86,17 +89,17 @@ export async function POST(request: Request) {
     // (com o banco sabidamente fora do ar, vai direto para a senha de
     // emergência — sem deixar o dono esperando a rede desistir)
     const db = getSupabaseAdmin();
-    if (db && email && !bancoForaDoAr()) {
+    if (db && login && !bancoForaDoAr()) {
       try {
         const { data, error } = await db
-          .rpc("verificar_login", { p_email: email, p_senha: senha })
+          .rpc("verificar_login", { p_email: login, p_senha: senha })
           .abortSignal(AbortSignal.timeout(5000));
         bancoRespondeu = !error || Boolean(error.code);
         if (!error && Array.isArray(data) && data.length > 0) {
           zerarLimite(chave);
           return abrirSessao(
             {
-              id: String(data[0].id ?? email),
+              id: String(data[0].id ?? login),
               nome: data[0].nome ?? "Usuário",
               perfil: data[0].perfil ?? "Vendedor",
             },
@@ -131,13 +134,13 @@ export async function POST(request: Request) {
   // Ajuda o dono a entender por que não entra (não ajuda um invasor: nesses
   // casos ninguém entra de jeito nenhum).
   const emergencia = process.env.ADMIN_SENHA ?? "";
-  // Quando o email não pôde ser conferido (sem email ou banco fora do ar), só a
-  // senha mestra entra: diz o que impede, em vez de "email ou senha incorretos".
+  // Quando o login não pôde ser conferido (em branco ou banco fora do ar), só a
+  // senha mestra entra: diz o que impede, em vez de "nome ou senha incorretos".
   const soMestra = !bancoRespondeu;
   let motivo: string | undefined;
   if (padrao) motivo = "senha_padrao";
   else if (soMestra && !emergencia) motivo = "sem_senha";
   else if (soMestra && emergencia.length < MIN_SENHA_MESTRA) motivo = "senha_curta";
-  else if (email && !bancoRespondeu) motivo = "banco_fora";
+  else if (login && !bancoRespondeu) motivo = "banco_fora";
   return NextResponse.json({ ok: false, ...(motivo ? { motivo } : {}) }, { status: 401 });
 }

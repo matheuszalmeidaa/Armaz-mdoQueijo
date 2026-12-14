@@ -12,7 +12,7 @@ import {
   useStatusLoja,
 } from "@/lib/config-store";
 import { DialogHost, confirmar } from "@/components/Dialogo";
-import { usePedidosLive } from "@/lib/pedidos-store";
+import { usePedidosLive, useConexaoPainel } from "@/lib/pedidos-store";
 import { useQuemEntrou } from "@/lib/quem-entrou";
 import { ehAdministrador, paginaPermitida } from "@/lib/permissoes";
 
@@ -60,6 +60,9 @@ export default function AdminLayout({
   // Abre/fecha da loja, na mão: seguir o horário, abrir agora (horário
   // estendido, vale até o fim do dia) ou fechar agora (até reabrir).
   const [menuLoja, setMenuLoja] = useState(false);
+  const [avisoLoja, setAvisoLoja] = useState<{ ok: boolean; texto: string } | null>(null);
+  // O painel está falando com o banco? (sem isso, nada salva nem chega)
+  const conexao = useConexaoPainel();
   const modo = modoDaLoja(cfg);
   const hoje = cfg.excecoes.find((e) => e.data === new Date().toLocaleDateString("sv-SE")) ??
     cfg.horarios[new Date().getDay()];
@@ -78,13 +81,28 @@ export default function AdminLayout({
       });
       if (!ok) return;
     }
-    atualizarConfig(
+    setAvisoLoja(null);
+    const salvou = await atualizarConfig(
       novo === "aberta"
         ? { modoLoja: "aberta", abertaAte: fimDoDia(), aceitaPedidos: true }
         : novo === "fechada"
           ? { modoLoja: "fechada", abertaAte: undefined, aceitaPedidos: false }
           : { modoLoja: "auto", abertaAte: undefined, aceitaPedidos: true }
     );
+    setAvisoLoja(
+      salvou
+        ? {
+            ok: true,
+            texto:
+              novo === "aberta"
+                ? "Loja aberta até o fim de hoje."
+                : novo === "fechada"
+                  ? "Loja fechada até você reabrir."
+                  : "Loja seguindo o horário.",
+          }
+        : { ok: false, texto: "Não deu para salvar: o painel está sem conexão com o banco. Tente de novo em instantes." }
+    );
+    setTimeout(() => setAvisoLoja(null), salvou ? 4000 : 8000);
   };
   const OPCOES_LOJA: { modo: ModoLoja; icone: string; titulo: string; sub: string }[] = [
     {
@@ -235,6 +253,16 @@ export default function AdminLayout({
                 )}
                 {admin && <span className="material-symbols-outlined text-[18px]">expand_more</span>}
               </button>
+              {avisoLoja && !menuLoja && (
+                <p
+                  role="status"
+                  className={`absolute right-0 z-50 mt-2 w-[19rem] rounded-xl px-3 py-2 text-label-sm shadow-lg ${
+                    avisoLoja.ok ? "bg-tertiary text-on-tertiary" : "bg-error-container text-on-error-container"
+                  }`}
+                >
+                  {avisoLoja.texto}
+                </p>
+              )}
               {menuLoja && (
                 <>
                   <button
@@ -296,6 +324,20 @@ export default function AdminLayout({
             </form>
           </div>
         </header>
+
+        {/* Sem conexão com o banco: nada chega nem salva — avisa no topo. */}
+        {conexao === "fora" && (
+          <div role="alert" className="flex items-start gap-2 border-b border-danger-red/30 bg-error-container px-md py-2 text-label-md text-on-error-container lg:px-lg">
+            <span className="material-symbols-outlined text-[20px]">cloud_off</span>
+            <span>
+              O painel não está conseguindo falar com o banco de dados. Produtos, pedidos e estoque não
+              aparecem e as mudanças não são salvas até a conexão voltar.{" "}
+              <Link href="/admin/conexao" className="font-semibold underline">
+                Ver o que está errado
+              </Link>
+            </span>
+          </div>
+        )}
 
         {/* Nav mobile (scroll horizontal) */}
         <nav className="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-outline-variant/60 bg-surface px-md py-2 lg:hidden">

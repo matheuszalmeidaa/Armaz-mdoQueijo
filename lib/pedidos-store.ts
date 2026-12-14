@@ -190,15 +190,19 @@ function telaInterna(): boolean {
 }
 
 // Retorna a lista do servidor, ou null quando não há banco (modo local).
-async function buscarServidor(): Promise<PedidoLive[] | null> {
-  if (!telaInterna()) return null;
+// Resposta do servidor: a lista, "sem banco" (site sem banco configurado:
+// modo local de demonstração) ou "fora" (banco configurado mas sem responder).
+type Busca = { lista: PedidoLive[] } | { semBanco: true } | { fora: true };
+async function buscarServidor(): Promise<Busca> {
+  if (!telaInterna()) return { semBanco: true };
   try {
     const res = await fetch("/api/pedidos", { cache: "no-store" });
-    const j = await res.json();
-    if (j.semBanco || j.error) return null;
-    return (j.pedidos ?? []).map(rowParaLive);
+    const j = await res.json().catch(() => ({}));
+    if (j.semBanco) return { semBanco: true };
+    if (!res.ok || j.error) return { fora: true };
+    return { lista: (j.pedidos ?? []).map(rowParaLive) };
   } catch {
-    return null;
+    return { fora: true };
   }
 }
 
@@ -306,30 +310,49 @@ let modoServidor: boolean | null = null;
 let cacheLista: PedidoLive[] = [];
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let assinantes = 0;
+// Conexão do painel com o banco: "ok", "fora" (não responde) ou null (ainda não sabemos).
+let conexao: "ok" | "fora" | null = null;
 
 function notificar() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(EVT));
 }
 
 async function refetch() {
-  const srv = await buscarServidor();
-  if (srv === null) {
-    modoServidor = false;
+  const r = await buscarServidor();
+  if ("lista" in r) {
+    modoServidor = true;
+    conexao = "ok";
+    cacheLista = r.lista;
+    // No painel, o cache do aparelho passa a espelhar o banco: pedidos velhos
+    // ou de teste guardados neste navegador não voltam a aparecer.
+    if (telaInterna()) salvarLocal(r.lista);
+  } else if ("semBanco" in r) {
+    modoServidor = false; // site sem banco configurado: modo local
+    conexao = null;
     cacheLista = ler();
   } else {
-    modoServidor = true;
-    cacheLista = srv;
+    // Banco fora do ar: mantém o que veio do banco da última vez (nunca o
+    // cache do aparelho, que pode ter pedidos velhos) e avisa na tela.
+    conexao = "fora";
   }
   notificar();
 }
 
+const aoVoltar = () => {
+  if (document.visibilityState === "visible") refetch();
+};
+
 function iniciarPoll() {
   assinantes += 1;
   if (pollTimer) return;
-  // Enquanto o servidor não responde, mostra o cache local na hora.
-  if (modoServidor === null) cacheLista = ler();
+  // Loja do cliente: mostra o cache do aparelho enquanto carrega. No painel,
+  // só o que vem do banco.
+  if (modoServidor === null && !telaInterna()) cacheLista = ler();
   refetch();
+  // Quase tempo real: a cada 5 s e na hora em que a aba volta a ficar visível.
   pollTimer = setInterval(refetch, 5000);
+  document.addEventListener("visibilitychange", aoVoltar);
+  window.addEventListener("focus", aoVoltar);
 }
 
 function pararPoll() {
@@ -337,7 +360,24 @@ function pararPoll() {
   if (assinantes === 0 && pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+    document.removeEventListener("visibilitychange", aoVoltar);
+    window.removeEventListener("focus", aoVoltar);
   }
+}
+
+/** O painel está conseguindo falar com o banco? ("fora" = não responde) */
+export function useConexaoPainel(): "ok" | "fora" | null {
+  const [c, setC] = useState(conexao);
+  useEffect(() => {
+    const h = () => setC(conexao);
+    window.addEventListener(EVT, h);
+    iniciarPoll();
+    return () => {
+      window.removeEventListener(EVT, h);
+      pararPoll();
+    };
+  }, []);
+  return c;
 }
 
 // Fonte de verdade para as telas: banco quando disponível, senão localStorage.

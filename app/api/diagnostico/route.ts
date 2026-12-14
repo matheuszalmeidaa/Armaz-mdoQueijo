@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
-import { exigirAdmin } from "@/lib/guarda";
+import { exigirAdmin, SEM_CACHE } from "@/lib/guarda";
+import { diagnosticarLigacao } from "@/lib/diagnostico-banco";
 
 export const dynamic = "force-dynamic";
 
@@ -43,10 +44,14 @@ export async function GET(request: Request) {
   const g = await exigirAdmin(request);
   if (!g.ok) return g.resposta;
 
+  // Ligação (endereço e chaves, sem revelar as chaves) — funciona mesmo com o banco fora.
+  const ligacao = await diagnosticarLigacao();
   const db = getSupabaseAdmin();
-  if (!db) return NextResponse.json({ semBanco: true });
+  if (!db) return NextResponse.json({ semBanco: true, ligacao }, { headers: SEM_CACHE });
+  if (!ligacao.testeServico?.ok)
+    return NextResponse.json({ ligacao, emUso: [], aguardando: [] }, { headers: SEM_CACHE });
 
   const emUso = await Promise.all(EM_USO.map((t) => contar(db, t)));
   const aguardando = await Promise.all(AGUARDANDO.map((t) => contar(db, t)));
-  return NextResponse.json({ emUso, aguardando });
+  return NextResponse.json({ ligacao, emUso, aguardando }, { headers: SEM_CACHE });
 }

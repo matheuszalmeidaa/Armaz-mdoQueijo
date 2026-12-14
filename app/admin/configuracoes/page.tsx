@@ -20,10 +20,13 @@ import {
   type Excecao,
 } from "@/lib/config-store";
 import { brl } from "@/lib/catalogo";
+import { useMontado } from "@/lib/montado";
 
 const num = (v: string) => Number(v.replace(",", ".")) || 0;
 
 export default function Configuracoes() {
+  // Situação de agora (depende do relógio): só no navegador.
+  const montado = useMontado();
   const [taxa, setTaxa] = useState(String(CONFIG_PADRAO.frete));
   const [pix, setPix] = useState(String(Math.round(CONFIG_PADRAO.descontoPix * 100)));
   const [preparoMin, setPreparoMin] = useState(String(CONFIG_PADRAO.tempoEntregaMin));
@@ -227,7 +230,9 @@ export default function Configuracoes() {
 
       {/* Status da loja */}
       <Secao icone="storefront" titulo="Status da loja (delivery)">
-        {(() => {
+        {!montado ? (
+          <p className="text-body-md text-on-surface-variant">Conferindo a situação de agora…</p>
+        ) : (() => {
           const st = lojaAbertaAgora({
             aceitaPedidos: modoLoja !== "fechada",
             modoLoja,

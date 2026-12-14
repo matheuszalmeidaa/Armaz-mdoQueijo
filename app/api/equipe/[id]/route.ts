@@ -53,8 +53,8 @@ export async function PATCH(
     );
 
   if (senha !== null) {
-    const { data: pessoa } = await db.from("usuarios").select("email").eq("id", id).maybeSingle();
-    const problema = problemaDaSenha(senha, pessoa?.email ?? "");
+    const { data: pessoa } = await db.from("usuarios").select("nome").eq("id", id).maybeSingle();
+    const problema = problemaDaSenha(senha, pessoa?.nome ?? "");
     if (problema) return NextResponse.json({ error: problema }, { status: 400 });
   }
 

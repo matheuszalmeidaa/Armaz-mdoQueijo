@@ -418,6 +418,7 @@ select case
            then 'Rode as partes da etapa 5 que faltam'
          when s.catalogo is distinct from 'concluida' then 'Rode a etapa 6'
          when not exists (select 1 from pg_proc where proname = 'painel_criar_usuario' and pronargs = 4)
+           or not exists (select 1 from information_schema.columns where table_name = 'usuarios' and column_name = 'login')
            then 'Rode a etapa 8 (equipe): ela libera criar as pessoas da equipe no painel'
          when s.produtos_de_natal = 0
            then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
@@ -469,10 +470,11 @@ const etapa8 =
     8,
     "equipe do painel",
     [
-      "Perfis Administrador e Vendedor, e as funções para criar pessoas, trocar",
-      "senha e perfil em Admin → Equipe. A senha é guardada só como hash: quem",
-      "cria o hash é o banco, e ela nunca fica em texto. Precisa da etapa 3.",
-      'Resultado esperado: "etapa 8 concluída", com funcoes = 2 e perfis = 2.',
+      "Perfis Administrador e Vendedor, login por nome e sobrenome, e as funções",
+      "para criar pessoas, trocar senha e perfil em Admin → Equipe. A senha é",
+      "guardada só como hash: quem cria o hash é o banco, e ela nunca fica em",
+      "texto. Precisa da etapa 3. Pode rodar de novo.",
+      'Resultado esperado: "etapa 8 concluída", com funcoes = 2, login_por_nome = 1 e perfis = 2.',
     ],
     " (equipe)"
   ) + ler("schema-equipe.sql");
