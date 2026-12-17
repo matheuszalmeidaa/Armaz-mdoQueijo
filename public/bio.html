@@ -78,13 +78,13 @@ footer a{color:var(--terra2);font-weight:600}
 <nav class="banners" aria-label="Seções do Armazém">
 
   <!-- Queijo do Reino · Natal -->
-  <a class="banner esq" data-loja style="--c1:#96301e;--c2:#5a0f08;--acc:#ffcf6a" href="/produto/queijo-reino-cuia">
+  <a class="banner esq" style="--c1:#96301e;--c2:#5a0f08;--acc:#ffcf6a" href="https://armazem-do-queijo.ola.click/tabua-de-frios/queijo-reino-cuia">
     <div class="media"><img src="/produtos/reino.webp" alt="" loading="lazy"></div>
     <div class="txt"><span class="pil">Natal 2026</span><h2>Queijo do <b>Reino</b></h2><p>Da Serra da Canastra · <b>R$ 50 a peça</b></p><span class="cta">Ver e pedir <i>›</i></span></div>
   </a>
 
   <!-- Catálogo -->
-  <a class="banner dir" data-loja style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="/loja">
+  <a class="banner dir" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="https://armazem-do-queijo.ola.click/">
     <div class="media"><img src="/produtos/tetra.webp" alt="" loading="lazy"></div>
     <div class="txt"><h2>Catálogo <b>completo</b></h2><p>Queijos, doces, mel e charcutaria</p><span class="cta">Ver a loja <i>›</i></span></div>
   </a>
@@ -131,9 +131,5 @@ const linkZap = () => 'https://wa.me/' + ZAP + '?text=' + encodeURIComponent(ZAP
 const bz = $('#zapbtn');
 bz.href = linkZap(); bz.target = '_blank'; bz.rel = 'noopener';
 
-// Links para a loja levam o código do anúncio (?a=) — ele acompanha o pedido.
-if (anuncio) document.querySelectorAll('a[data-loja]').forEach(a => {
-  a.href = a.getAttribute('href') + '?a=' + encodeURIComponent(anuncio);
-});
 }</script>
 </body></html>
