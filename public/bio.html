@@ -67,6 +67,12 @@ a.banner:active{transform:scale(.985)}
 
 footer{text-align:center;color:var(--suave);font-size:12.5px;margin-top:26px;line-height:1.6}
 footer a{color:var(--terra2);font-weight:600}
+.ck-mudar{background:none;border:0;padding:6px 0 0;font:inherit;color:var(--suave);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.cookies{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;max-width:34rem;margin:0 auto;background:#fffaf1;border:1px solid #e3d3b8;border-radius:18px;padding:14px 16px;box-shadow:0 18px 40px -16px #5a3c1f80;font-size:13.5px;line-height:1.45}
+.cookies[hidden],.ck-mudar[hidden]{display:none}
+.cookies div{display:flex;gap:8px;margin-top:10px}
+.cookies button{flex:1;border-radius:12px;padding:10px;font:600 14px/1 "Inter",system-ui,sans-serif;cursor:pointer;border:1px solid #cdb995;background:transparent;color:var(--tinta)}
+.cookies button.sim{background:var(--terra2);border-color:var(--terra2);color:#fff8ef}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <main>
@@ -78,19 +84,19 @@ footer a{color:var(--terra2);font-weight:600}
 <nav class="banners" aria-label="Seções do Armazém">
 
   <!-- Queijo do Reino · Natal -->
-  <a class="banner esq" style="--c1:#96301e;--c2:#5a0f08;--acc:#ffcf6a" href="https://armazem-do-queijo.ola.click/tabua-de-frios/queijo-reino-cuia">
+  <a class="banner esq" data-medir="reino" style="--c1:#96301e;--c2:#5a0f08;--acc:#ffcf6a" href="https://armazem-do-queijo.ola.click/tabua-de-frios/queijo-reino-cuia">
     <div class="media"><img src="/produtos/reino.webp" alt="" loading="lazy"></div>
     <div class="txt"><span class="pil">Natal 2026</span><h2>Queijo do <b>Reino</b></h2><p>Da Serra da Canastra · <b>R$ 50 a peça</b></p><span class="cta">Ver e pedir <i>›</i></span></div>
   </a>
 
   <!-- Catálogo -->
-  <a class="banner dir" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="https://armazem-do-queijo.ola.click/">
+  <a class="banner dir" data-medir="catalogo" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="https://armazem-do-queijo.ola.click/">
     <div class="media"><img src="/produtos/tetra.webp" alt="" loading="lazy"></div>
     <div class="txt"><h2>Catálogo <b>completo</b></h2><p>Queijos, doces, mel e charcutaria</p><span class="cta">Ver a loja <i>›</i></span></div>
   </a>
 
   <!-- WhatsApp -->
-  <a class="banner esq" id="zapbtn" style="--c1:#22ab5d;--c2:#0f7a44;--acc:#eafff1">
+  <a class="banner esq" id="zapbtn" data-medir="whatsapp" style="--c1:#22ab5d;--c2:#0f7a44;--acc:#eafff1">
     <div class="media"><svg class="glifo" viewBox="-56 -56 112 112" aria-hidden="true"><path fill="#fff" d="M0,-50 A50,50 0 1 1 -26,43 L-54,52 L-45,25 A50,50 0 0 1 0,-50 Z"/><path fill="#0f7a44" d="M-20,-26 q8,-8 14,4 q4,8 -2,14 q8,16 24,22 q8,-8 16,-2 q12,8 2,16 q-12,12 -34,-2 q-22,-14 -28,-34 q-2,-12 8,-18 Z"/></svg></div>
     <div class="txt"><h2>Fale no <b>WhatsApp</b></h2><p>Tire dúvidas e faça seu pedido</p><span class="cta">Chamar agora <i>›</i></span></div>
   </a>
@@ -99,14 +105,14 @@ footer a{color:var(--terra2);font-weight:600}
   <div class="banner lojas" style="--c1:#65753a;--c2:#404d1c;--acc:#e9f3cf">
     <div class="txt"><h2>Nossas <b>lojas</b></h2>
       <div class="duas">
-        <a href="https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20Centro%20Itabuna&query_place_id=ChIJd_ntdQCrOQcRf5aI-vsYi2c" target="_blank" rel="noopener"><b>Centro</b><span>Rua Almirante Barroso, 179</span><small>Seg a sex, 9h às 18h30<br>Sáb, 9h às 12h</small><i>Como chegar ›</i></a>
-        <a href="https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20S%C3%A3o%20Caetano%20Itabuna&query_place_id=ChIJvVj9AB-rOQcRbgbTklxt8fg" target="_blank" rel="noopener"><b>São Caetano</b><span>Rua Floresta, 16</span><small>Seg a sex, 9h às 12h e 13h30 às 18h<br>Sáb, 9h às 12h</small><i>Como chegar ›</i></a>
+        <a data-medir="loja-centro" href="https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20Centro%20Itabuna&query_place_id=ChIJd_ntdQCrOQcRf5aI-vsYi2c" target="_blank" rel="noopener"><b>Centro</b><span>Rua Almirante Barroso, 179</span><small>Seg a sex, 9h às 18h30<br>Sáb, 9h às 12h</small><i>Como chegar ›</i></a>
+        <a data-medir="loja-sao-caetano" href="https://www.google.com/maps/search/?api=1&query=Armaz%C3%A9m%20do%20Queijo%20S%C3%A3o%20Caetano%20Itabuna&query_place_id=ChIJvVj9AB-rOQcRbgbTklxt8fg" target="_blank" rel="noopener"><b>São Caetano</b><span>Rua Floresta, 16</span><small>Seg a sex, 9h às 12h e 13h30 às 18h<br>Sáb, 9h às 12h</small><i>Como chegar ›</i></a>
       </div>
     </div>
   </div>
 
   <!-- Instagram -->
-  <a class="banner dir" style="--c1:#96573a;--c2:#58301b;--acc:#ffd9a8" href="https://www.instagram.com/armazemdoqueijo_ba/" target="_blank" rel="noopener">
+  <a class="banner dir" data-medir="instagram" style="--c1:#96573a;--c2:#58301b;--acc:#ffd9a8" href="https://www.instagram.com/armazemdoqueijo_ba/" target="_blank" rel="noopener">
     <div class="media"><svg class="glifo" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.2 6.8h.01"/></svg></div>
     <div class="txt"><h2>Siga no <b>Instagram</b></h2><p>@armazemdoqueijo_ba</p><span class="cta">Seguir <i>›</i></span></div>
   </a>
@@ -115,8 +121,14 @@ footer a{color:var(--terra2);font-weight:600}
 
 <footer>
   Armazém do Queijo · Itabuna, Bahia<br>
-  <a href="tel:+5573998141510">(73) 99814-1510</a>
+  <a data-medir="telefone" href="tel:+5573998141510">(73) 99814-1510</a>
+  <br><button type="button" id="ck-mudar" class="ck-mudar" hidden></button>
 </footer>
+
+<div id="cookies" class="cookies" role="dialog" aria-label="Cookies de anúncios" hidden>
+  <p>Usamos cookies do Facebook e do Instagram para medir nossos anúncios e mostrar ofertas do Armazém para você. Nenhum dado pessoal seu (nome, telefone ou endereço) é enviado.</p>
+  <div><button type="button" id="ck-sim" class="sim">Aceitar</button><button type="button" id="ck-nao">Agora não</button></div>
+</div>
 </main>
 
 <script>{
@@ -130,6 +142,71 @@ const linkZap = () => 'https://wa.me/' + ZAP + '?text=' + encodeURIComponent(ZAP
 
 const bz = $('#zapbtn');
 bz.href = linkZap(); bz.target = '_blank'; bz.rel = 'noopener';
+
+// --- Pixel da Meta: mesmo ID e mesma permissão do painel (Configurações) ---
+// Mede visitas e cliques nos botões. Nunca envia nome, telefone ou endereço.
+const CHAVE = 'armazem-medicao-anuncios'; // a mesma escolha vale na loja
+const lerEscolha = () => { try { const v = localStorage.getItem(CHAVE); return v === 'sim' || v === 'nao' ? v : null; } catch { return null; } };
+const gravarEscolha = v => { try { v ? localStorage.setItem(CHAVE, v) : localStorage.removeItem(CHAVE); } catch {} };
+let pixelId = '', pedir = true, iniciado = false, ligado = false;
+
+function ligar() {
+  if (ligado || !/^\d{10,20}$/.test(pixelId)) return;
+  try {
+    if (!window.fbq) { // trecho oficial da Meta
+      const n = window.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+      if (!window._fbq) window._fbq = n;
+      n.push = n; n.loaded = true; n.version = '2.0'; n.queue = [];
+      const sc = document.createElement('script'); sc.async = true; sc.src = 'https://connect.facebook.net/en_US/fbevents.js';
+      document.head.appendChild(sc);
+    }
+    if (iniciado) fbq('consent', 'grant'); else { fbq('init', pixelId); iniciado = true; }
+    ligado = true;
+    fbq('track', 'PageView');
+  } catch {}
+}
+function desligar() {
+  if (!ligado) return;
+  ligado = false;
+  try { fbq('consent', 'revoke'); } catch {}
+}
+function medir(botao) {
+  if (!ligado) return;
+  try {
+    fbq('trackCustom', 'CliqueBio', { botao, origem: anuncio || 'direto' });
+    if (botao === 'reino') fbq('track', 'ViewContent', { content_ids: ['queijo-reino-cuia'], content_name: 'Queijo Reino (Cuia)', content_type: 'product', value: 50, currency: 'BRL' });
+    else if (botao === 'whatsapp' || botao === 'telefone') fbq('track', 'Contact');
+    else if (botao.startsWith('loja-')) fbq('track', 'FindLocation');
+  } catch {}
+}
+
+const aviso = $('#cookies'), mudar = $('#ck-mudar');
+function mostrar() {
+  const valido = /^\d{10,20}$/.test(pixelId), escolha = lerEscolha();
+  aviso.hidden = !(valido && pedir && escolha === null);
+  mudar.hidden = !(valido && pedir && escolha !== null);
+  mudar.textContent = 'Cookies de anúncios: ' + (escolha === 'sim' ? 'aceitos' : 'recusados') + ' (mudar)';
+  if (valido && (!pedir || escolha === 'sim')) ligar(); else desligar();
+}
+$('#ck-sim').onclick = () => { gravarEscolha('sim'); mostrar(); };
+$('#ck-nao').onclick = () => { gravarEscolha('nao'); mostrar(); };
+mudar.onclick = () => { gravarEscolha(null); mostrar(); };
+
+fetch('/api/config').then(r => r.ok ? r.json() : null).then(j => {
+  const d = (j && j.dados) || {};
+  pixelId = String(d.metaPixelId || '').trim();
+  pedir = d.pixelPedirConsentimento !== false;
+  mostrar();
+}).catch(() => {});
+
+document.querySelectorAll('[data-medir]').forEach(a => a.addEventListener('click', e => {
+  const botao = a.dataset.medir;
+  if (!ligado) return;
+  medir(botao);
+  // Link na mesma aba (ola.click): espera um instante para a medição sair antes de trocar de página.
+  const mesmaAba = !a.target && /^https?:/.test(a.href) && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+  if (mesmaAba) { e.preventDefault(); setTimeout(() => { location.href = a.href; }, 300); }
+}));
 
 }</script>
 </body></html>
