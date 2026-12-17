@@ -85,6 +85,8 @@ export type ConfigLoja = {
   atacadoPedidoMinimo: number; // qtd mínima somada do pedido de atacado
   categorias: string[]; // categorias do catálogo (editáveis pelo lojista)
   categoriasOcultas: string[]; // categorias escondidas do cliente
+  metaPixelId?: string; // ID do Pixel da Meta (Facebook/Instagram Ads); "" = desligado
+  pixelPedirConsentimento?: boolean; // pede permissão antes de medir (LGPD); padrão: sim
 };
 
 export const CONFIG_PADRAO: ConfigLoja = {
@@ -128,6 +130,8 @@ export const CONFIG_PADRAO: ConfigLoja = {
   atacadoPedidoMinimo: 0,
   categorias: ["Queijos", "Doces", "Mel", "Charcutaria"],
   categoriasOcultas: [],
+  metaPixelId: "",
+  pixelPedirConsentimento: true,
 };
 
 // Fotos disponíveis para o banner sem upload (as que já vêm no projeto).

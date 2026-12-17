@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   getProduto,
+  precoBase,
   precoPorKg,
   brl,
   gramas,
@@ -21,6 +22,7 @@ import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
 import { useEstoque } from "@/lib/estoque-store";
+import { rastrear, reais } from "@/lib/pixel";
 
 const SEM_CFG: ProdutoCfg = {};
 
@@ -60,6 +62,21 @@ export default function ProdutoPage() {
   );
   const [varId, setVarId] = useState<string | null>(null);
   const [mostrarVideo, setMostrarVideo] = useState(false);
+
+  // Pixel: produto visto (uma vez por produto aberto).
+  const pid = produto?.id;
+  const pnome = produto?.nome;
+  const pvalor = produto ? reais(precoBase(produto)) : 0;
+  useEffect(() => {
+    if (!pid) return;
+    rastrear("ViewContent", {
+      content_ids: [pid],
+      content_name: pnome,
+      content_type: "product",
+      value: pvalor,
+      currency: "BRL",
+    });
+  }, [pid, pnome, pvalor]);
 
   // Seleciona a primeira variante automaticamente quando existirem.
   useEffect(() => {

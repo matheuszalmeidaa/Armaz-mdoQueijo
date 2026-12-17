@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { CupomAplicavel } from "./regras";
+import { rastrear, reais } from "./pixel";
 
 export type ItemCarrinho = {
   key: string; // produtoId + peso (para diferenciar pesos do mesmo produto)
@@ -91,6 +92,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setDadosState((prev) => ({ ...prev, ...patch }));
 
   function add(item: ItemCarrinho) {
+    rastrear("AddToCart", {
+      content_ids: [item.produtoId],
+      content_name: item.nome,
+      content_type: "product",
+      contents: [{ id: item.produtoId, quantity: item.qtd }],
+      value: reais(item.precoLinha),
+      currency: "BRL",
+    });
     setItens((prev) => {
       const i = prev.findIndex((x) => x.key === item.key);
       if (i === -1) return [...prev, item];

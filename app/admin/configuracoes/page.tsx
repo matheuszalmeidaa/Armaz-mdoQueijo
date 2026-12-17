@@ -59,6 +59,8 @@ export default function Configuracoes() {
   const [excecoes, setExcecoes] = useState<Excecao[]>(CONFIG_PADRAO.excecoes);
   const [instagram, setInstagram] = useState(CONFIG_PADRAO.redes.instagram);
   const [facebook, setFacebook] = useState(CONFIG_PADRAO.redes.facebook);
+  const [pixelId, setPixelId] = useState("");
+  const [pixelConsentimento, setPixelConsentimento] = useState(true);
   const [heroImg, setHeroImg] = useState(CONFIG_PADRAO.heroImg);
   const [heroTag, setHeroTag] = useState(CONFIG_PADRAO.heroTag);
   const [heroTitulo, setHeroTitulo] = useState(CONFIG_PADRAO.heroTitulo);
@@ -103,6 +105,8 @@ export default function Configuracoes() {
     setExcecoes(c.excecoes);
     setInstagram(c.redes.instagram);
     setFacebook(c.redes.facebook);
+    setPixelId(c.metaPixelId ?? "");
+    setPixelConsentimento(c.pixelPedirConsentimento !== false);
     setHeroImg(c.heroImg);
     setHeroTag(c.heroTag);
     setHeroTitulo(c.heroTitulo);
@@ -169,6 +173,8 @@ export default function Configuracoes() {
       atacadoPedidoMinimo: num(atacadoPedidoMinimo),
       categorias: categorias.map((s) => s.trim()).filter(Boolean),
       categoriasOcultas,
+      metaPixelId: pixelId.replace(/\D/g, ""),
+      pixelPedirConsentimento: pixelConsentimento,
     };
     // Só confirma "Salvo!" quando a config realmente pôde ser enviada.
     if (!salvarConfig(c)) {
@@ -917,6 +923,29 @@ export default function Configuracoes() {
       </Secao>
 
       {/* Atendimento */}
+      <Secao icone="campaign" titulo="Anúncios (Facebook e Instagram)">
+        <Campo
+          rotulo="ID do Pixel da Meta"
+          valor={pixelId}
+          onChange={(v) => setPixelId(v.replace(/\D/g, "").slice(0, 20))}
+          dica="No Gerenciador de Eventos da Meta → Fontes de dados → o número do seu Pixel (15 ou 16 dígitos). Deixe vazio para desligar."
+        />
+        {pixelId && !/^\d{10,20}$/.test(pixelId) && (
+          <p className="text-label-sm text-danger-red">O ID do Pixel tem só números (15 ou 16 dígitos).</p>
+        )}
+        <ToggleLinha
+          titulo="Pedir permissão ao cliente antes de medir (LGPD)"
+          sub="Mostra um aviso de cookies na loja; o Pixel só mede quem aceitar. Recomendado."
+          ativo={pixelConsentimento}
+          onToggle={() => setPixelConsentimento((v) => !v)}
+        />
+        <p className="text-label-sm text-on-surface-variant">
+          Mede na loja: visitas, produto visto, adicionar ao carrinho, início da finalização e pedido
+          feito (com o valor). Não mede o painel nem o PDV, e não envia nome, telefone ou endereço do
+          cliente.
+        </p>
+      </Secao>
+
       <Secao icone="support_agent" titulo="Atendimento">
         <Campo
           rotulo="WhatsApp de atendimento"

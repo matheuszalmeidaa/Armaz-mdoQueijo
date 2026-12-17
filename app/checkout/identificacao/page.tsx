@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useClientes } from "@/lib/pedidos-store";
 import { useConfig } from "@/lib/config-store";
 import { cupomAutomatico, CODIGOS_AUTO } from "@/lib/promocoes";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
+import { rastrear, reais } from "@/lib/pixel";
 
 // Lembra o aniversário por telefone (neste aparelho) para não pedir de novo.
 const ANIV_KEY = "armazem-aniversarios";
@@ -39,8 +40,21 @@ function mascararTelefone(v: string) {
 
 export default function Identificacao() {
   const router = useRouter();
-  const { dados, setDados } = useCart();
+  const { dados, setDados, itens, total, qtdItens } = useCart();
   const clientes = useClientes();
+  // Pixel: começou a finalizar (uma vez ao abrir o checkout com itens).
+  const marcouCheckout = useRef(false);
+  useEffect(() => {
+    if (marcouCheckout.current || !itens.length) return;
+    marcouCheckout.current = true;
+    rastrear("InitiateCheckout", {
+      content_ids: itens.map((i) => i.produtoId),
+      content_type: "product",
+      num_items: qtdItens,
+      value: reais(total),
+      currency: "BRL",
+    });
+  }, [itens, total, qtdItens]);
   const cfg = useConfig();
   const [telefone, setTelefone] = useState(dados.telefone ?? "");
   const [nome, setNome] = useState(dados.nome ?? "");

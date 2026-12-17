@@ -19,6 +19,7 @@ import {
 } from "@/lib/pedidos-store";
 import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
+import { rastrear, reais } from "@/lib/pixel";
 
 const PAG_LABEL: Record<string, string> = {
   pix: "Pix",
@@ -112,6 +113,20 @@ export default function Revisao() {
       // De qual anúncio o cliente veio (aparece no painel junto do pedido).
       observacao: origem ? `Anúncio: ${origem}` : undefined,
     });
+
+    // Pixel: pedido feito (o id do pedido evita contar duas vezes).
+    rastrear(
+      "Purchase",
+      {
+        content_ids: itens.map((it) => it.produtoId),
+        content_type: "product",
+        contents: itens.map((it) => ({ id: it.produtoId, quantity: it.qtd })),
+        num_items: itens.reduce((s, it) => s + it.qtd, 0),
+        value: reais(r.total),
+        currency: "BRL",
+      },
+      pedido.id
+    );
 
     // Envia o pedido para o WhatsApp da loja (é como o pedido chega hoje).
     const texto = mensagemPedido({

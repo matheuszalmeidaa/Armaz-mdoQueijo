@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useConfig, DIAS_SEMANA, type DiaHorario } from "@/lib/config-store";
 import { LOJAS_RETIRADA } from "@/lib/regras";
 import { linksRedes } from "@/lib/redes";
+import { PreferenciasCookies } from "@/components/MetaPixel";
 
 // Agrupa dias seguidos com o mesmo horário (começando na segunda):
 // "Seg a Sex · 08:00–18:00", "Sáb · 08:00–12:00", "Dom · fechado".
@@ -136,6 +137,7 @@ export function RodapeLoja() {
           <span suppressHydrationWarning>
             © {new Date().getFullYear()} Armazém do Queijo
           </span>
+          <PreferenciasCookies />
           <span>Itabuna · Bahia</span>
         </div>
 
