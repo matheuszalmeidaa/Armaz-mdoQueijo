@@ -10,6 +10,7 @@ import {
   type ClienteAgg,
   type PedidoLive,
 } from "@/lib/pedidos-store";
+import { perfilDoCliente, ROTULO_ESTILO, type PerfilCliente } from "@/lib/perfil-compra";
 
 function rotuloRecencia(dias: number) {
   if (dias <= 0) return "hoje";
@@ -163,9 +164,9 @@ function DetalheCliente({
   cashbackPercent: number;
   onFechar: () => void;
 }) {
-  const historico = pedidos
-    .filter((p) => chaveCliente(p) === cliente.chave)
-    .slice(0, 8);
+  const doCliente = pedidos.filter((p) => chaveCliente(p) === cliente.chave);
+  const historico = doCliente.slice(0, 8);
+  const perfil = perfilDoCliente(doCliente);
   const cashback = cliente.totalGasto * cashbackPercent;
   const zap = soDigitos(cliente.telefone);
 
@@ -223,6 +224,8 @@ function DetalheCliente({
           )}
         </div>
 
+        <PerfilCompra perfil={perfil} />
+
         {/* Histórico */}
         <div>
           <h3 className="mb-sm text-label-sm uppercase tracking-wide text-on-surface-variant">
@@ -270,6 +273,42 @@ function DetalheCliente({
           </a>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Como o cliente compra: repete o de sempre ou gosta de novidade, e se leva o
+// que o "Leve também" oferece. A loja já usa isso sozinha no carrinho; aqui é
+// para o lojista enxergar (e acertar a mensagem do WhatsApp).
+function PerfilCompra({ perfil }: { perfil: PerfilCliente }) {
+  const pct = Math.round(perfil.repeticao * 100);
+  const dica =
+    perfil.estilo === "novo"
+      ? "Ainda tem poucas compras. O Leve também começa mostrando o que combina com o carrinho."
+      : perfil.estilo === "fiel"
+        ? `Repete ${pct}% do que compra: lembre do que ele sempre leva e ofereça 1 complemento.`
+        : perfil.estilo === "explorador"
+          ? `Só ${pct}% das compras repetem produto: gosta de novidade, ofereça lançamentos e itens da mesma seção.`
+          : `Repete ${pct}% do que compra: mistura o de sempre com novidades.`;
+  return (
+    <div className="rounded-lg border border-outline-variant/20 p-sm">
+      <span className="mb-sm flex items-center gap-1 text-label-sm uppercase tracking-wide text-on-surface-variant">
+        <span className="material-symbols-outlined text-[18px] text-secondary">psychology</span>
+        Perfil de compra
+      </span>
+      <div className="grid grid-cols-3 gap-sm">
+        <Stat rotulo="Estilo" valor={ROTULO_ESTILO[perfil.estilo]} />
+        <Stat
+          rotulo="Levou sugestão"
+          valor={perfil.compras ? `${perfil.comSugestao}/${perfil.compras}` : "—"}
+        />
+        <Stat rotulo="Ticket médio" valor={brl(perfil.ticketMedio)} />
+      </div>
+      <p className="mt-sm text-label-sm text-on-surface-variant">
+        {dica}
+        {perfil.valorSugestoes > 0 &&
+          ` Já comprou ${brl(perfil.valorSugestoes)} pelo Leve também.`}
+      </p>
     </div>
   );
 }

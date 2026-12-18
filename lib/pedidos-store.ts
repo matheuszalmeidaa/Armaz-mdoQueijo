@@ -29,6 +29,7 @@ export type ItemLive = {
   desconto?: number; // desconto em R$ na linha
   pesoRealG?: number; // peso realmente separado (atacado)
   baixaQtd?: number; // quantidade p/ baixa de estoque (kg p/ peso, un p/ unidade)
+  sugestao?: string; // veio do "Leve também" (estratégia: combina|secao|habitual|novidade)
 };
 export type PagoStatus = "pendente" | "pago" | "parcial";
 export type EventoHistorico = { em: number; texto: string };
@@ -119,6 +120,33 @@ export function useCompradosAntes(max = 10): string[] {
     } catch {}
   }, [max]);
   return ids;
+}
+
+// Cestas (ids de produto) das compras feitas NESTE aparelho, da mais antiga
+// para a mais nova, sem as canceladas. Alimenta o "Leve também" (o que o cliente
+// sempre leva e se ele é fiel ou gosta de novidade). Nada sai do aparelho.
+export function historicoDoAparelho(max = 20): string[][] {
+  if (typeof window === "undefined") return [];
+  try {
+    const meus = new Set(
+      (JSON.parse(localStorage.getItem(KEY_MEUS) || "[]") as MeuPedido[]).map((p) => p.id)
+    );
+    return ler()
+      .filter((p) => meus.has(p.id) && p.status !== "Cancelado")
+      .sort((a, b) => a.criadoEm - b.criadoEm)
+      .slice(-max)
+      .map((p) =>
+        Array.from(
+          new Set(
+            (p.itens ?? [])
+              .map((i) => i.produtoId)
+              .filter((x): x is string => typeof x === "string" && x.length > 0)
+          )
+        )
+      );
+  } catch {
+    return [];
+  }
 }
 
 // --- localStorage (cache / reserva sem banco) ---

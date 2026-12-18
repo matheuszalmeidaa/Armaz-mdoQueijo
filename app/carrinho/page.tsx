@@ -5,10 +5,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { brl, gramas, getProduto } from "@/lib/catalogo";
-import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
-import { estaEsgotado } from "@/lib/badges";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
-import { useAcompanhamentos, ItemAcompanhamento } from "@/components/Acompanhamentos";
+import { ItemAcompanhamento } from "@/components/Acompanhamentos";
+import {
+  useSugestoesCarrinho,
+  registrarVistas,
+  registrarAdicao,
+  registrarClique,
+  registrarVerMais,
+} from "@/lib/sugestoes";
 import { calcularResumo, LOJAS_RETIRADA } from "@/lib/regras";
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
@@ -24,8 +29,6 @@ export default function Carrinho() {
   const [cupomErro, setCupomErro] = useState(false);
 
   const cfg = useConfig();
-  const CATALOGO = useCatalogo();
-  const cfgMapa = useCfgMapa();
   const faltaMinimo =
     modo === "entrega" && cfg.pedidoMinimo > 0 && total < cfg.pedidoMinimo;
 
@@ -42,30 +45,17 @@ export default function Carrinho() {
     }
   }, [modo, cfg.entregaAtiva, cfg.retiradaAtiva, setDados]);
 
-  const noCarrinho = (id: string) => itens.some((i) => i.produtoId === id);
-
-  // "Combina com": os acompanhamentos que o lojista escolheu para os itens do
-  // carrinho (até 3; sem os que já estão no carrinho, ocultos ou esgotados).
-  const vinculados = useAcompanhamentos(
-    itens.map((i) => i.produtoId),
-    itens.map((i) => i.produtoId),
-    3
-  );
-
-  // Sem acompanhamento cadastrado: sugestão genérica (unidades disponíveis que
-  // não estão no carrinho).
-  const genericos = CATALOGO.filter(
-    (p) =>
-      p.tipo === "unidade" &&
-      !noCarrinho(p.id) &&
-      !cfgMapa[p.id]?.oculto &&
-      !(cfgMapa[p.id]?.variantes?.length) &&
-      !estaEsgotado(p.id)
-  ).slice(0, 2);
-
-  const sugestoes = vinculados.length > 0 ? vinculados : genericos;
-  const tituloUpsell =
-    vinculados.length > 0 ? "Combina com seu pedido" : "Leve também";
+  // "Leve também": o que combina com o carrinho, a mesma seção ("pra completar
+  // a tábua"), o que o cliente sempre leva e novidades — na proporção que mais
+  // funciona com ESTE cliente (lib/sugestoes). A lista cresce com o carrinho.
+  const [maisSugestoes, setMaisSugestoes] = useState(0);
+  const { lista: sugestoes, temMais } = useSugestoesCarrinho(maisSugestoes);
+  const idsSugeridos = sugestoes.map((s) => `${s.estrategia}:${s.produto.id}`).join(",");
+  useEffect(() => {
+    registrarVistas(sugestoes);
+    // registra só quando a lista mostrada muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsSugeridos]);
 
   async function aplicarCupom() {
     const c = await conferirCupom(cupomInput, cfg.cupons);
@@ -233,17 +223,41 @@ export default function Carrinho() {
             ))}
           </ul>
 
-          {/* Sugestões — acompanhamentos escolhidos pelo lojista (ou genérico) */}
+          {/* Leve também — sugestões que combinam com o carrinho e com o cliente */}
           {sugestoes.length > 0 && (
-            <section className="mt-lg px-md">
-              <h3 className="mb-sm font-headline-md text-headline-md text-on-surface">
-                {tituloUpsell}
+            <section className="mt-lg px-md" aria-label="Leve também">
+              <h3 className="font-headline-md text-headline-md text-on-surface">
+                Leve também
               </h3>
+              <p className="mb-sm text-label-sm text-on-surface-variant">
+                Escolhidos para combinar com o seu pedido.
+              </p>
               <ul className="space-y-sm">
-                {sugestoes.map((p) => (
-                  <ItemAcompanhamento key={p.id} produto={p} noCarrinho={false} />
+                {sugestoes.map((s) => (
+                  <ItemAcompanhamento
+                    key={s.produto.id}
+                    produto={s.produto}
+                    noCarrinho={false}
+                    motivo={s.motivo}
+                    sugestao={s.estrategia}
+                    onAdicionar={() => registrarAdicao(s.estrategia)}
+                    onAbrir={() => registrarClique(s.estrategia)}
+                  />
                 ))}
               </ul>
+              {temMais && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    registrarVerMais();
+                    setMaisSugestoes((n) => n + 3);
+                  }}
+                  className="mt-sm flex w-full items-center justify-center gap-1 rounded-lg border border-outline-variant py-2.5 text-label-md text-primary active:scale-[0.99]"
+                >
+                  <span className="material-symbols-outlined text-[18px]">expand_more</span>
+                  Ver mais sugestões
+                </button>
+              )}
             </section>
           )}
 
