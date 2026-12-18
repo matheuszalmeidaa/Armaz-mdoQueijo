@@ -128,7 +128,7 @@ export default function Carrinho() {
           <span className="material-symbols-outlined">arrow_back</span>
         </Link>
         <span className="font-headline-md text-headline-md text-primary">
-          Checkout
+          Carrinho
         </span>
         <button
           onClick={limpar}

@@ -76,6 +76,7 @@ export type ConfigLoja = {
   heroTitulo: string; // título do banner
   pixChave: string; // chave Pix mostrada ao cliente
   pedidoMinimo: number; // valor mínimo do pedido (entrega); 0 = sem mínimo
+  metaDiaria?: number; // meta de vendas do dia no painel (R$); 0/ausente = sem meta
   bairros?: BairroEntrega[]; // bairros com taxa de entrega própria
   entregaAtiva: boolean; // oferece entrega no delivery
   retiradaAtiva: boolean; // oferece retirada na loja
@@ -120,6 +121,7 @@ export const CONFIG_PADRAO: ConfigLoja = {
   heroTitulo: "",
   pixChave: "",
   pedidoMinimo: 0,
+  metaDiaria: 0,
   bairros: [], // o lojista cadastra em Configurações → Entrega por bairro
   entregaAtiva: true,
   retiradaAtiva: true,
@@ -136,6 +138,11 @@ export const CONFIG_PADRAO: ConfigLoja = {
 
 // Fotos disponíveis para o banner sem upload (as que já vêm no projeto).
 export const FOTOS_VITRINE = [
+  // Fotos reais da loja primeiro.
+  "/produtos/reino.webp",
+  "/produtos/tetra.webp",
+  "/produtos/kit-provolone.webp",
+  "/produtos/salame.webp",
   "/produtos/canastra.png",
   "/produtos/figueira.png",
   "/produtos/meiacura.png",

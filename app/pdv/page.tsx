@@ -33,7 +33,8 @@ import {
   pareceCodigo,
 } from "@/lib/codigo-barras";
 import { LeitorCodigo } from "@/components/LeitorCodigo";
-import { useConfig } from "@/lib/config-store";
+import { lojaAbertaAgora, useConfig } from "@/lib/config-store";
+import { useMontado } from "@/lib/montado";
 import { useLojas } from "@/lib/lojas-store";
 import { useLojaAparelho } from "@/lib/loja-aparelho";
 import { baixarEstoqueVenda } from "@/lib/estoque-store";
@@ -106,7 +107,6 @@ export default function PDV() {
   const [lojaAparelho, setLojaAparelho] = useLojaAparelho();
   // Nome da loja deste aparelho (para cabeçalho e cupom); cai no padrão sem loja.
   const loja = lojas.find((l) => l.id === lojaAparelho)?.nome ?? LOJA_NOME;
-  const [aberta, setAberta] = useState(true);
   const [busca, setBusca] = useState("");
   const [cat, setCat] = useState("Todos");
   const [itens, setItens] = useState<ItemVenda[]>([]);
@@ -131,6 +131,9 @@ export default function PDV() {
   const CATALOGO = useCatalogo();
   const cfgMapa = useCfgMapa();
   const cfgLoja = useConfig();
+  const montado = useMontado();
+  // Status da loja online calculado só no aparelho (depende do relógio dele).
+  const abertaOnline = montado && lojaAbertaAgora(cfgLoja).aberta;
   const CATS = cfgLoja.categorias?.length ? cfgLoja.categorias : CATEGORIAS;
   // Código de barras: leitor pela câmera, aviso da última leitura, código lido
   // que ainda não está em nenhum produto, e escolha de variação.
@@ -387,25 +390,25 @@ export default function PDV() {
           >
             <span className="material-symbols-outlined">arrow_back</span>
           </Link>
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary">
+          <div className="hidden h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary sm:flex">
             <span className="material-symbols-outlined">point_of_sale</span>
           </div>
           <span className="font-display text-headline-md text-primary">PDV</span>
         </div>
 
-        <div className="flex items-center gap-sm">
+        <div className="flex min-w-0 items-center gap-sm">
           {lojas.length > 1 ? (
             <select
               value={lojaAparelho}
               onChange={(e) => setLojaAparelho(e.target.value)}
               title="Loja deste aparelho (baixa de estoque das vendas)"
-              className={`rounded-lg border bg-surface-container-lowest px-3 py-2 text-label-md outline-none ${
+              className={`min-w-0 max-w-[9.5rem] rounded-lg border bg-surface-container-lowest px-3 py-2 text-label-md outline-none sm:max-w-none ${
                 lojaAparelho
                   ? "border-outline-variant text-on-surface"
                   : "border-danger-red text-danger-red"
               }`}
             >
-              <option value="">Escolher loja…</option>
+              <option value="">Qual loja?</option>
               {lojas.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.nome}
@@ -426,19 +429,23 @@ export default function PDV() {
             </span>
             Caixa
           </button>
-          <button
-            onClick={() => setAberta((v) => !v)}
-            className={`flex items-center gap-1 rounded-lg px-3 py-2 text-label-md ${
-              aberta
-                ? "bg-tertiary-container/40 text-tertiary"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            <span
-              className={`h-2 w-2 rounded-full ${aberta ? "bg-tertiary" : "bg-error"}`}
-            />
-            {aberta ? "Aberta" : "Fechada"}
-          </button>
+          {/* Status real do delivery (abre/fecha no topo do painel). */}
+          {montado && (
+            <Link
+              href="/admin/configuracoes"
+              title="Loja online (delivery): muda no painel, em Configurações ou no topo do painel"
+              className={`flex flex-shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-label-md ${
+                abertaOnline
+                  ? "bg-tertiary-container/40 text-tertiary"
+                  : "bg-error-container text-on-error-container"
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${abertaOnline ? "bg-tertiary" : "bg-error"}`}
+              />
+              {abertaOnline ? "Aberta" : "Fechada"}
+            </Link>
+          )}
           <Link
             href="/admin"
             title="Gerenciar (produtos, configurações)"

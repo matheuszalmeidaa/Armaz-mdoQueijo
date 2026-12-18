@@ -161,7 +161,7 @@ export default function Identificacao() {
               onChange={(e) => setTelefone(mascararTelefone(e.target.value))}
               inputMode="numeric"
               maxLength={16}
-              placeholder="(11) 99999-9999"
+              placeholder="(73) 99999-9999"
               className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60"
             />
           </div>

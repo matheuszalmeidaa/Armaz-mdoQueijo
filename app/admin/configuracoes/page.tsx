@@ -65,6 +65,7 @@ export default function Configuracoes() {
   const [heroTag, setHeroTag] = useState(CONFIG_PADRAO.heroTag);
   const [heroTitulo, setHeroTitulo] = useState(CONFIG_PADRAO.heroTitulo);
   const [pixChave, setPixChave] = useState(CONFIG_PADRAO.pixChave);
+  const [metaDiaria, setMetaDiaria] = useState(String(CONFIG_PADRAO.metaDiaria ?? 0));
   const [pedidoMinimo, setPedidoMinimo] = useState(
     String(CONFIG_PADRAO.pedidoMinimo)
   );
@@ -112,6 +113,7 @@ export default function Configuracoes() {
     setHeroTitulo(c.heroTitulo);
     setPixChave(c.pixChave);
     setPedidoMinimo(String(c.pedidoMinimo));
+    setMetaDiaria(String(c.metaDiaria ?? 0));
     setEntregaAtiva(c.entregaAtiva);
     setRetiradaAtiva(c.retiradaAtiva);
     setAgendamentoAtivo(c.agendamentoAtivo);
@@ -166,6 +168,7 @@ export default function Configuracoes() {
       heroTitulo: heroTitulo.trim(),
       pixChave: pixChave.trim(),
       pedidoMinimo: num(pedidoMinimo),
+      metaDiaria: Math.max(0, num(metaDiaria)),
       entregaAtiva,
       retiradaAtiva,
       agendamentoAtivo,
@@ -262,7 +265,7 @@ export default function Configuracoes() {
                 {!st.aberta && st.motivo ? ` — ${st.motivo}` : ""}
                 <span className="mt-0.5 block text-label-sm opacity-80">
                   Reflete o que está salvo. Alterou algo aqui? Clique em “Salvar
-                  configurações” no fim da página.
+                  configurações”, no rodapé da tela.
                 </span>
               </p>
             </div>
@@ -432,15 +435,16 @@ export default function Configuracoes() {
           </button>
         </div>
         <p className="text-label-sm text-on-surface-variant">
-          Lembre de salvar as configurações no fim da página.
+          Lembre de clicar em “Salvar configurações”, no rodapé da tela.
         </p>
       </Secao>
 
       {/* Vitrine */}
       <Secao icone="image" titulo="Vitrine (banner da loja)">
         <p className="text-label-sm text-on-surface-variant">
-          O destaque no topo da loja. Escolha uma foto ou cole uma URL. (Upload de
-          arquivo entra com o Supabase.)
+          O destaque no topo da loja. Escolha uma foto (as quatro primeiras são
+          fotos reais dos produtos) ou cole o link de uma imagem. Sem foto, o
+          topo fica compacto, só com o título.
         </p>
         <Campo rotulo="Etiqueta" valor={heroTag} onChange={setHeroTag} />
         <Campo rotulo="Título" valor={heroTitulo} onChange={setHeroTitulo} />
@@ -940,11 +944,23 @@ export default function Configuracoes() {
           onToggle={() => setPixelConsentimento((v) => !v)}
         />
         <p className="text-label-sm text-on-surface-variant">
-          Mede na loja: visitas, produto visto, adicionar ao carrinho, início da finalização e pedido
-          feito (com o valor). Não mede o painel nem o PDV, e não envia nome, telefone ou endereço do
-          cliente.
+          Mede na página da bio (visitas e cliques em cada botão) e na loja (visitas, produto visto,
+          adicionar ao carrinho, início da finalização e pedido feito, com o valor). Não mede o painel
+          nem o PDV, e não envia nome, telefone ou endereço do cliente.
         </p>
       </Secao>
+
+      <div id="meta" className="scroll-mt-24">
+        <Secao icone="flag" titulo="Meta de vendas">
+          <Campo
+            rotulo="Meta de vendas por dia"
+            prefixo="R$"
+            valor={metaDiaria}
+            onChange={setMetaDiaria}
+            dica="Aparece no Dashboard com quanto falta para bater. 0 = sem meta (o cartão some)."
+          />
+        </Secao>
+      </div>
 
       <Secao icone="support_agent" titulo="Atendimento">
         <Campo
@@ -986,8 +1002,8 @@ export default function Configuracoes() {
         </div>
       </Secao>
 
-      {/* Salvar */}
-      <div className="flex items-center gap-md">
+      {/* Salvar: fica sempre à vista no rodapé da tela (a página é longa) */}
+      <div className="sticky bottom-0 z-20 -mx-md flex flex-wrap items-center gap-md border-t border-outline-variant/40 bg-background/95 px-md py-sm backdrop-blur">
         <button
           onClick={salvar}
           className="rounded-lg bg-primary px-lg py-3 text-body-lg font-semibold text-on-primary shadow-lg active:scale-[0.98]"

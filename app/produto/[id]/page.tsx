@@ -351,7 +351,7 @@ function Detalhes({
           <h2 className="font-headline-md text-headline-md text-primary">
             Sobre este produto
           </h2>
-          <p className="mt-sm text-body-md leading-relaxed text-on-surface-variant">
+          <p className="mt-sm whitespace-pre-line text-body-md leading-relaxed text-on-surface-variant">
             {texto}
           </p>
         </>

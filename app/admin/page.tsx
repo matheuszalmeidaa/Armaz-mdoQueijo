@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { brl } from "@/lib/catalogo";
 import { usePedidosLive, type StatusLive } from "@/lib/pedidos-store";
+import { useConfig } from "@/lib/config-store";
 
 // Status em pílula suave (fundo claro + ponto + rótulo).
 const STATUS_PILL: Record<StatusLive, { pill: string; dot: string }> = {
@@ -39,8 +40,6 @@ const FILTROS: { id: FiltroCanal; label: string }[] = [
   { id: "Atacado", label: "Atacado" },
 ];
 
-const META_DIA = 3200;
-
 const CARD =
   "rounded-2xl border border-outline-variant/60 bg-surface-container-lowest shadow-card";
 
@@ -57,6 +56,7 @@ const semAssinatura = () => () => {};
 
 export default function AdminDashboard() {
   const pedidos = usePedidosLive();
+  const cfg = useConfig();
   const [filtro, setFiltro] = useState<FiltroCanal>("Todos");
 
   const inicioHoje = new Date();
@@ -73,8 +73,10 @@ export default function AdminDashboard() {
     (p) => p.status === "Preparando" || p.status === "Em rota"
   ).length;
   const concluidas = pedidos.filter((p) => p.status === "Entregue").length;
-  const metaPct = Math.min(100, Math.round((vendas / META_DIA) * 100));
-  const falta = Math.max(0, META_DIA - vendas);
+  // Meta do dia: só a que o dono definiu em Configurações (nada inventado).
+  const meta = Math.max(0, Number(cfg.metaDiaria) || 0);
+  const metaPct = meta ? Math.min(100, Math.round((vendas / meta) * 100)) : 0;
+  const falta = Math.max(0, meta - vendas);
 
   // Catálogo de Natal: quanto dos pedidos de hoje é de itens marcados para o Natal.
   const catalogo = useCatalogo();
@@ -314,6 +316,7 @@ export default function AdminDashboard() {
         {/* Coluna lateral */}
         <div className="space-y-md">
           {/* Meta diária */}
+          {meta > 0 ? (
           <section
             className="animate-rise relative overflow-hidden rounded-2xl bg-primary p-md text-on-primary shadow-lg"
             style={{ animationDelay: "300ms" }}
@@ -331,7 +334,7 @@ export default function AdminDashboard() {
               <p className="num mt-2 font-display text-headline-lg text-cream-surface">
                 {brl(vendas)}
                 <span className="ml-1.5 text-body-md font-normal text-on-primary/60">
-                  de {brl(META_DIA)}
+                  de {brl(meta)}
                 </span>
               </p>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-on-primary/15">
@@ -347,6 +350,15 @@ export default function AdminDashboard() {
               </p>
             </div>
           </section>
+          ) : (
+            <Link
+              href="/admin/configuracoes#meta"
+              className="flex items-center gap-sm rounded-2xl border border-dashed border-outline-variant bg-surface-container-lowest p-md text-label-md text-on-surface-variant hover:border-primary hover:text-primary"
+            >
+              <span className="material-symbols-outlined">flag</span>
+              Defina a meta de vendas do dia em Configurações para acompanhar aqui.
+            </Link>
+          )}
 
           {/* Status da operação */}
           <section

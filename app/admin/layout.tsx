@@ -305,9 +305,9 @@ export default function AdminLayout({
               )}
             </div>
             {quem && (
-              <span className="hidden max-w-[12rem] truncate text-label-sm text-on-surface-variant md:inline" title={`${quem} · ${perfil}`}>
+              <span className="hidden max-w-[12rem] truncate text-label-sm text-on-surface-variant md:inline" title={perfil && perfil !== quem ? `${quem} · ${perfil}` : quem}>
                 {quem}
-                <span className="opacity-70"> · {perfil || "…"}</span>
+                {perfil !== quem && <span className="opacity-70"> · {perfil || "…"}</span>}
               </span>
             )}
             <form action="/api/sair" method="post">

@@ -9,7 +9,7 @@ export default function AdminProdutos() {
   const CATALOGO = useCatalogo();
   return (
     <div className="space-y-lg">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-sm sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-headline-lg text-headline-lg text-primary">
             Produtos
@@ -18,7 +18,7 @@ export default function AdminProdutos() {
             {CATALOGO.length} produtos no catálogo — usados no delivery e no PDV.
           </p>
         </div>
-        <div className="flex gap-sm">
+        <div className="flex flex-wrap gap-sm">
           <Link
             href="/admin/catalogo"
             className="flex items-center gap-1 rounded-lg border border-outline-variant px-md py-2.5 text-label-md text-primary active:scale-[0.98]"

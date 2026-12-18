@@ -193,7 +193,9 @@ export default function LojaHome() {
         {/* Hero */}
         <section className="px-md pt-md">
           <div
-            className="relative flex h-[190px] flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-primary-container to-primary p-md shadow-card sm:h-[250px] lg:h-[340px] lg:p-xl"
+            className={`relative flex flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-primary-container to-primary p-md shadow-card lg:p-xl ${
+              cfg.heroImg ? "h-[190px] sm:h-[250px] lg:h-[340px]" : "min-h-[112px] lg:min-h-[150px]"
+            }`}
             style={
               cfg.heroImg
                 ? {
