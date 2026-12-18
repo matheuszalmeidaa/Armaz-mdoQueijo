@@ -1,6 +1,7 @@
 // Helpers de UI compartilhados entre Recebimento (Kanban) e Pedidos (lista).
 // Sem JSX — só constantes e funções puras.
 
+import { entregaEmIlheus } from "./regras";
 import type { PedidoLive, StatusLive, ItemLive } from "./pedidos-store";
 
 export const LABEL_STATUS: Record<StatusLive, string> = {
@@ -22,6 +23,7 @@ export const STATUS_CHIP: Record<StatusLive, string> = {
 export const COLUNAS = [
   "ATACADO",
   "RETIRADA",
+  "ILHÉUS (SÁBADO)",
   "PEDIDO NOVO",
   "SEPARADO",
   "EM ROTA",
@@ -34,6 +36,8 @@ export function colunaDe(p: PedidoLive): Coluna {
   if (p.status === "Entregue") return "ENTREGUE";
   if (p.canal === "Atacado") return "ATACADO";
   if (p.modo === "retirada") return "RETIRADA";
+  // Ilhéus e região: entrega junta no sábado de manhã; ficam numa coluna só.
+  if (entregaEmIlheus(p.entrega, p.modo)) return "ILHÉUS (SÁBADO)";
   if (p.status === "Novo") return "PEDIDO NOVO";
   if (p.status === "Preparando") return "SEPARADO";
   if (p.status === "Em rota") return "EM ROTA";

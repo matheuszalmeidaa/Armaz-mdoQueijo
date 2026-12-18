@@ -1,5 +1,6 @@
 "use client";
 
+import { entregaEmIlheus } from "@/lib/regras";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -164,7 +165,11 @@ export function AcompanhamentoView({
           <h1 className="mt-md font-headline-lg text-headline-lg text-primary">
             {hero.titulo}
           </h1>
-          <p className="mt-xs text-body-md text-on-surface-variant">{hero.sub}</p>
+          <p className="mt-xs text-body-md text-on-surface-variant">
+            {!retirada && (status === "Novo" || status === "Preparando") && entregaEmIlheus(pedido.entrega, pedido.modo)
+              ? `${hero.sub} Entregamos em Ilhéus e região no sábado pela manhã.`
+              : hero.sub}
+          </p>
         </div>
       </section>
 

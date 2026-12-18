@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useConfig } from "@/lib/config-store";
 import { ZONAS, acharBairro, bairrosDaZona } from "@/lib/regras";
-import { cidadeDaZona, escolherTrecho, mascararCep, soDigitosCep, zonaDaCidade, type EnderecoCep } from "@/lib/cep";
+import { cidadeDaZona, escolherTrecho, mascararCep, nomeBaseRua, soDigitosCep, zonaDaCidade, type EnderecoCep } from "@/lib/cep";
 import { brl } from "@/lib/catalogo";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
@@ -17,12 +17,6 @@ import {
   type EnderecoSalvo,
 } from "@/lib/enderecos";
 
-// Mascara dados sensíveis, como no design ("Math***", "73998112***")
-function mascarar(valor: string, visiveis: number) {
-  if (!valor) return "";
-  const limpo = valor.trim();
-  return limpo.slice(0, visiveis) + "***";
-}
 
 export default function Endereco() {
   const router = useRouter();
@@ -46,6 +40,9 @@ export default function Endereco() {
   const [opcoesBairro, setOpcoesBairro] = useState<EnderecoCep[] | null>(null);
   // A pessoa escolheu a cidade à mão: a busca pela rua fica nela e não a troca.
   const cidadeManual = useRef(false);
+  // Depois do CEP, pergunta uma vez se pode mandar a localização (só o mapa).
+  const [perguntaLocal, setPerguntaLocal] = useState(false);
+  const jaPerguntouLocal = useRef(false);
   const [cepAchado, setCepAchado] = useState<EnderecoCep | null>(null);
   const pedidoCep = useRef(0);
   // "Não sei meu CEP": busca pelo nome da rua em Itabuna e Ilhéus.
@@ -67,13 +64,6 @@ export default function Endereco() {
   const zonaAtual = ZONAS.find((z) => z.id === zonaId);
   const taxaRegiao = zonaAtual ? (zonaAtual.taxa ?? cfg.frete) : null;
   const bairroCadastrado = acharBairro(bairro, cfg.bairros, zonaId || undefined);
-  // "R$ 5,00 a R$ 7,00" quando a região tem bairros com taxas diferentes.
-  function faixaDaZona(id: string, padrao: number): string {
-    const taxas = [padrao, ...bairrosDaZona(cfg.bairros, id).filter((b) => b.zonaId === id).map((b) => b.taxa)];
-    const min = Math.min(...taxas);
-    const max = Math.max(...taxas);
-    return min === max ? brl(min) : `${brl(min)} a ${brl(max)}`;
-  }
 
   const valido =
     rua.trim().length > 2 &&
@@ -87,6 +77,12 @@ export default function Endereco() {
 
   // Preenche com o que veio do CEP (ou da busca por rua) e escolhe a região.
   function aplicarCep(e: EnderecoCep) {
+    // Outro endereço: número, complemento e referência do anterior não valem.
+    if (!e.rua || nomeBaseRua(e.rua) !== nomeBaseRua(rua)) {
+      setNumero("");
+      setComplemento("");
+      setReferencia("");
+    }
     setCep(mascararCep(e.cep));
     setCepAchado(e);
     setSelId(null);
@@ -109,6 +105,11 @@ export default function Endereco() {
       focarNumero();
     } else {
       setCepStatus("geral");
+    }
+    // Uma vez por compra: oferece mandar a localização junto (ajuda o entregador).
+    if (!jaPerguntouLocal.current && !dados.geoLink && typeof navigator !== "undefined" && navigator.geolocation) {
+      jaPerguntouLocal.current = true;
+      setTimeout(() => setPerguntaLocal(true), 400);
     }
   }
 
@@ -242,7 +243,10 @@ export default function Endereco() {
     bairroAuto.current = true;
   }
 
-  function usarLocalizacao() {
+  // preencher: com o endereço vindo do CEP, a localização só anexa o mapa e
+  // não mexe em rua, bairro, número nem complemento.
+  function usarLocalizacao(preencher = !cepAchado) {
+    setPerguntaLocal(false);
     if (!navigator.geolocation) {
       setGeoStatus("erro");
       return;
@@ -254,6 +258,10 @@ export default function Endereco() {
         setDados({
           geoLink: `https://www.google.com/maps?q=${latitude},${longitude}`,
         });
+        if (!preencher) {
+          setGeoStatus("ok");
+          return;
+        }
         // Converte as coordenadas em endereço (rua/bairro) e preenche os campos,
         // deixando a pessoa revisar. O número continua manual (obrigatório).
         try {
@@ -563,7 +571,7 @@ export default function Endereco() {
         </div>
 
         <button
-          onClick={usarLocalizacao}
+          onClick={() => usarLocalizacao()}
           className="mt-sm flex w-full items-center justify-center gap-sm rounded-lg border border-primary/40 bg-primary-container/5 py-3 text-label-md font-medium text-primary active:scale-[0.99]"
         >
           <span className="material-symbols-outlined text-[20px]">
@@ -580,7 +588,12 @@ export default function Endereco() {
             Não foi possível obter a localização. Preencha o endereço abaixo.
           </p>
         )}
-        {geoStatus === "ok" && (
+        {geoStatus === "ok" && cepAchado && (
+          <p className="mt-1 text-label-sm text-on-surface-variant">
+            Localização anexada para o entregador. O endereço continua o que você digitou.
+          </p>
+        )}
+        {geoStatus === "ok" && !cepAchado && (
           <p className="mt-1 text-label-sm text-on-surface-variant">
             Preenchemos a rua e o bairro pela sua localização — confira e
             complete o <strong>número</strong> (obrigatório).
@@ -663,33 +676,6 @@ export default function Endereco() {
               <option key={b.nome} value={b.nome} />
             ))}
           </datalist>
-          <div>
-            <label htmlFor="end-cidade" className="block text-label-sm text-on-surface-variant">
-              Cidade
-            </label>
-            <select
-              id="end-cidade"
-              value={zonaId}
-              onChange={(e) => {
-                setZonaId(e.target.value);
-                cidadeManual.current = true;
-                // CEP achado pela rua em outra cidade não vale mais.
-                if (cepDeduzido.current) {
-                  setCep("");
-                  setCepStatus("");
-                  setCepAchado(null);
-                }
-              }}
-              className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
-            >
-              {ZONAS.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.descricao ? `${z.nome} (${z.descricao})` : z.nome} · entrega{" "}
-                  {faixaDaZona(z.id, z.taxa ?? cfg.frete)}
-                </option>
-              ))}
-            </select>
-          </div>
           {taxaRegiao !== null && bairro.trim().length > 1 && (
             <p
               className={`-mt-1 flex items-start gap-1 text-label-sm ${
@@ -702,10 +688,33 @@ export default function Endereco() {
                 {bairroCadastrado || bairrosZona.length === 0 ? "local_shipping" : "info"}
               </span>
               {bairroCadastrado
-                ? `Entrega em ${bairroCadastrado.nome}: ${brl(bairroCadastrado.taxa)}`
+                ? `Entrega em ${bairroCadastrado.nome} (${zonaAtual?.nome}): ${brl(bairroCadastrado.taxa)}`
                 : bairrosZona.length === 0
-                  ? `Entrega: ${brl(taxaRegiao)}`
+                  ? `Entrega em ${zonaAtual?.nome}: ${brl(taxaRegiao)}`
                   : `Este bairro não está na nossa lista. Vale a taxa de ${zonaAtual?.nome}: ${brl(taxaRegiao)} — se for diferente, avisamos pelo WhatsApp antes de enviar.`}
+            </p>
+          )}
+          {zonaAtual?.aviso && (
+            <p className="-mt-1 flex items-start gap-1 rounded-lg bg-secondary-container/40 px-sm py-1.5 text-label-sm text-on-surface">
+              <span className="material-symbols-outlined text-[16px]">event</span>
+              {zonaAtual.aviso}
+            </p>
+          )}
+          {!cepAchado && ZONAS.length > 1 && (
+            <p className="-mt-1 text-label-sm text-on-surface-variant">
+              {ZONAS.filter((z) => z.id !== zonaId).map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => {
+                    setZonaId(z.id);
+                    cidadeManual.current = true;
+                  }}
+                  className="underline underline-offset-2"
+                >
+                  Não é em {zonaAtual?.nome}? Entregar em {z.nome}
+                </button>
+              ))}
             </p>
           )}
           <CampoEnd
@@ -730,7 +739,58 @@ export default function Endereco() {
           Confirmar o endereço
         </button>
       </div>
+      {perguntaLocal && (
+        <PerguntaLocalizacao
+          aoUsar={() => usarLocalizacao(false)}
+          aoRecusar={() => setPerguntaLocal(false)}
+        />
+      )}
     </main>
+  );
+}
+
+function PerguntaLocalizacao({
+  aoUsar,
+  aoRecusar,
+}: {
+  aoUsar: () => void;
+  aoRecusar: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/40 p-md sm:items-center" onClick={aoRecusar}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Usar sua localização"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[26rem] rounded-2xl bg-surface-container-lowest p-md shadow-2xl"
+      >
+        <div className="flex items-center gap-sm">
+          <span className="material-symbols-outlined text-[28px] text-primary">my_location</span>
+          <h2 className="font-headline-md text-headline-md text-on-surface">Mandar sua localização?</h2>
+        </div>
+        <p className="mt-sm text-body-md text-on-surface-variant">
+          Ajuda o entregador a achar sua casa. Vai só o ponto no mapa: o endereço, o número e o
+          complemento continuam os que você digitar.
+        </p>
+        <div className="mt-md flex gap-sm">
+          <button
+            type="button"
+            onClick={aoUsar}
+            className="flex-1 rounded-lg bg-primary py-2.5 text-label-md text-on-primary active:scale-[0.98]"
+          >
+            Usar minha localização
+          </button>
+          <button
+            type="button"
+            onClick={aoRecusar}
+            className="flex-1 rounded-lg border border-outline-variant py-2.5 text-label-md text-on-surface active:scale-[0.98]"
+          >
+            Agora não
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

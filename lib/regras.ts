@@ -27,6 +27,7 @@ export type Zona = {
   descricao?: string;
   taxa: number | null;
   prazo: string;
+  aviso?: string; // recado da entrega nessa região (checkout, mensagem, acompanhamento)
 };
 export const ZONAS: Zona[] = [
   { id: "itabuna", nome: "Itabuna", taxa: null, prazo: "" },
@@ -35,10 +36,17 @@ export const ZONAS: Zona[] = [
     nome: "Ilhéus e região",
     descricao: "Ilhéus, Salobrinho e Banco da Vitória",
     taxa: 10.0,
-    prazo: "a combinar",
+    prazo: "sábado pela manhã",
+    aviso: "Os pedidos da semana para Ilhéus e região são entregues no sábado pela manhã.",
   },
 ];
 export const getZona = (id?: string) => ZONAS.find((z) => z.id === id);
+
+/** O endereço do pedido é de Ilhéus e região? (o texto leva o nome da região) */
+export function entregaEmIlheus(entrega?: string, modo?: string): boolean {
+  const nome = getZona("ilheus")?.nome;
+  return modo !== "retirada" && !!nome && !!entrega && entrega.includes(nome);
+}
 
 // Lojas para retirada no balcão
 export type LojaRetirada = {

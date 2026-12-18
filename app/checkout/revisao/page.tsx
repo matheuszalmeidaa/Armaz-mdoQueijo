@@ -213,7 +213,9 @@ export default function Revisao() {
               <p className="text-label-sm text-on-surface-variant">
                 {modo === "retirada"
                   ? "Retire no balcão quando estiver pronto"
-                  : `${getZona(dados.zonaId) ? getZona(dados.zonaId)?.nome + " · " : ""}Entregamos assim que o pedido estiver pronto`}
+                  : getZona(dados.zonaId)?.aviso
+                    ? `${getZona(dados.zonaId)?.nome} · ${getZona(dados.zonaId)?.aviso}`
+                    : `${getZona(dados.zonaId) ? getZona(dados.zonaId)?.nome + " · " : ""}Entregamos assim que o pedido estiver pronto`}
               </p>
             </div>
           </div>

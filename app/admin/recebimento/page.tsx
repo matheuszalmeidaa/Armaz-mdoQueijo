@@ -55,6 +55,7 @@ function beep() {
 const COL_ACCENT: Record<string, string> = {
   ATACADO: "text-secondary",
   RETIRADA: "text-secondary",
+  "ILHÉUS (SÁBADO)": "text-primary",
   "PEDIDO NOVO": "text-error",
   SEPARADO: "text-secondary",
   "EM ROTA": "text-primary",
@@ -199,7 +200,7 @@ export default function Recebimento() {
       </div>
 
       {/* Kanban — 6 colunas responsivas, sem scroll horizontal no desktop */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 lg:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 lg:gap-3 xl:grid-cols-7">
         {COLUNAS.map((col) => {
           const cards = porColuna(col);
           const ehNovo = col === "PEDIDO NOVO";

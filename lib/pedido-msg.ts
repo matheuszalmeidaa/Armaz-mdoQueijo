@@ -102,6 +102,8 @@ export function mensagemPedido(a: Args): string {
     L.push("🛵 *Entrega*");
     L.push(formatarEndereco(d));
     if (d.geoLink) L.push(`🗺️ ${d.geoLink}`);
+    const avisoZona = getZona(d.zonaId)?.aviso;
+    if (avisoZona) L.push(`📅 ${avisoZona}`);
   }
   L.push("");
 
