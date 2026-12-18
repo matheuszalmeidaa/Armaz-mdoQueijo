@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useConfig } from "@/lib/config-store";
 import { ZONAS, acharBairro, bairrosDaZona } from "@/lib/regras";
-import { cidadeDaZona, mascararCep, soDigitosCep, zonaDaCidade, type EnderecoCep } from "@/lib/cep";
+import { cidadeDaZona, escolherTrecho, mascararCep, soDigitosCep, zonaDaCidade, type EnderecoCep } from "@/lib/cep";
 import { brl } from "@/lib/catalogo";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
@@ -36,20 +36,28 @@ export default function Endereco() {
   // CEP: preenche rua, bairro e a região sozinho.
   const [cep, setCep] = useState(mascararCep(dados.cep ?? ""));
   const [cepStatus, setCepStatus] = useState<
-    "" | "buscando" | "ok" | "geral" | "fora" | "nao_encontrado" | "erro"
+    "" | "buscando" | "ok" | "geral" | "deduzido" | "fora" | "nao_encontrado" | "erro"
   >("");
+  // CEP achado pela rua + número (pode ser refeito se a pessoa mudar o número).
+  const cepDeduzido = useRef(false);
+  // Bairro posto pelo sistema (pode ser trocado); falso quando a pessoa digitou.
+  const bairroAuto = useRef(!dados.bairro);
+  // A rua passa por mais de um bairro: a pessoa escolhe o seu.
+  const [opcoesBairro, setOpcoesBairro] = useState<EnderecoCep[] | null>(null);
+  // A pessoa escolheu a cidade à mão: a busca pela rua fica nela e não a troca.
+  const cidadeManual = useRef(false);
   const [cepAchado, setCepAchado] = useState<EnderecoCep | null>(null);
   const pedidoCep = useRef(0);
-  // "Não sei meu CEP": busca pelo nome da rua na cidade da região.
+  // "Não sei meu CEP": busca pelo nome da rua em Itabuna e Ilhéus.
   const [buscaAberta, setBuscaAberta] = useState(false);
-  const [buscaCidade, setBuscaCidade] = useState(cidadeDaZona(dados.zonaId));
   const [buscaTermo, setBuscaTermo] = useState("");
   const [buscaLista, setBuscaLista] = useState<EnderecoCep[] | null>(null);
   const [buscaStatus, setBuscaStatus] = useState<"" | "buscando" | "erro">("");
   const [selId, setSelId] = useState<string | null>(null);
-  // Região da entrega (define a taxa). Com uma região só, já vem escolhida.
+  // Cidade/região da entrega (define a taxa). Começa em Itabuna, onde fica a
+  // loja; o CEP, a busca por rua ou a localização ajustam sozinhos.
   const [zonaId, setZonaId] = useState<string>(
-    dados.zonaId ?? (ZONAS.length === 1 ? ZONAS[0].id : "")
+    dados.zonaId ?? (ZONAS.find((z) => z.id === "itabuna") ?? ZONAS[0])?.id ?? ""
   );
   const cfg = useConfig();
   const enderecos = useEnderecos();
@@ -82,13 +90,19 @@ export default function Endereco() {
     setCep(mascararCep(e.cep));
     setCepAchado(e);
     setSelId(null);
+    setOpcoesBairro(null);
+    cepDeduzido.current = false;
+    cidadeManual.current = false; // o CEP manda na cidade
     const zona = zonaDaCidade(e.cidade, e.uf);
     if (!zona) {
       setCepStatus("fora");
       return;
     }
     if (ZONAS.some((z) => z.id === zona)) setZonaId(zona);
-    if (e.bairro) setBairro(e.bairro);
+    if (e.bairro) {
+      setBairro(e.bairro);
+      bairroAuto.current = true;
+    }
     if (e.rua) {
       setRua(e.rua);
       setCepStatus("ok");
@@ -113,7 +127,55 @@ export default function Endereco() {
     }
   }
 
+  // Trecho achado pela rua + número: completa bairro e CEP sem mexer na rua.
+  function aplicarTrecho(e: EnderecoCep) {
+    const zona = zonaDaCidade(e.cidade, e.uf);
+    if (!cidadeManual.current && zona && ZONAS.some((z) => z.id === zona)) setZonaId(zona);
+    setCep(mascararCep(e.cep));
+    setCepAchado(e);
+    setCepStatus("deduzido");
+    setOpcoesBairro(null);
+    cepDeduzido.current = true;
+    if (bairroAuto.current || !bairro.trim()) {
+      setBairro(e.bairro);
+      bairroAuto.current = true;
+    }
+  }
+
+  // Rua + número sem CEP: procura o trecho certo (bairro e CEP) sozinho.
+  useEffect(() => {
+    if (selId) return;
+    if (soDigitosCep(cep).length === 8 && !cepDeduzido.current) return;
+    const n = parseInt(numero.replace(/\D/g, ""), 10);
+    if (rua.trim().length < 4 || !Number.isFinite(n)) return;
+    let vivo = true;
+    const t = setTimeout(async () => {
+      try {
+        const naCidade = cidadeManual.current
+          ? `&cidade=${encodeURIComponent(cidadeDaZona(zonaId))}`
+          : "";
+        const r = await fetch(`/api/cep?rua=${encodeURIComponent(rua.trim())}${naCidade}`);
+        const j = await r.json().catch(() => ({}));
+        if (!vivo || !j.ok) return;
+        const esc = escolherTrecho(j.lista as EnderecoCep[], rua, n, cidadeDaZona(zonaId));
+        if (esc.tipo === "um") aplicarTrecho(esc.trecho);
+        else if (esc.tipo === "varios" && (bairroAuto.current || !bairro.trim()))
+          setOpcoesBairro(esc.opcoes);
+      } catch {
+        // sem busca: a pessoa preenche o bairro
+      }
+    }, 700);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+    // aplicarTrecho e bairro mudam a cada render; a busca só depende destes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rua, numero, cep, selId, zonaId]);
+
   function mudarCep(v: string) {
+    cepDeduzido.current = false;
+    setOpcoesBairro(null);
     const d = soDigitosCep(v);
     setCep(mascararCep(d));
     if (d.length === 8) buscarCep(d);
@@ -132,9 +194,7 @@ export default function Endereco() {
     const t = setTimeout(async () => {
       setBuscaStatus("buscando");
       try {
-        const r = await fetch(
-          `/api/cep?rua=${encodeURIComponent(termo)}&cidade=${encodeURIComponent(buscaCidade)}`
-        );
+        const r = await fetch(`/api/cep?rua=${encodeURIComponent(termo)}`);
         const j = await r.json().catch(() => ({}));
         if (!vivo) return;
         if (j.ok) {
@@ -149,13 +209,16 @@ export default function Endereco() {
       vivo = false;
       clearTimeout(t);
     };
-  }, [buscaTermo, buscaCidade, buscaAberta]);
+  }, [buscaTermo, buscaAberta]);
 
   function escolher(e: EnderecoSalvo) {
     setSelId(e.id);
     setCep(mascararCep(e.cep ?? ""));
     setCepStatus("");
     setCepAchado(null);
+    setOpcoesBairro(null);
+    cepDeduzido.current = false;
+    bairroAuto.current = false;
     setRua(e.rua);
     setNumero(e.numero);
     setComplemento(e.complemento ?? "");
@@ -174,6 +237,9 @@ export default function Endereco() {
     setCep("");
     setCepStatus("");
     setCepAchado(null);
+    setOpcoesBairro(null);
+    cepDeduzido.current = false;
+    bairroAuto.current = true;
   }
 
   function usarLocalizacao() {
@@ -207,7 +273,15 @@ export default function Endereco() {
             a.town ||
             "";
           if (ruaGeo) setRua(ruaGeo);
-          if (bairroGeo) setBairro(bairroGeo);
+          if (bairroGeo) {
+            setBairro(bairroGeo);
+            bairroAuto.current = true;
+          }
+          const zonaGeo = zonaDaCidade(
+            a.city || a.town || a.municipality || "",
+            /bahia/i.test(a.state ?? "") ? "BA" : ""
+          );
+          if (zonaGeo && ZONAS.some((z) => z.id === zonaGeo)) setZonaId(zonaGeo);
         } catch {
           // Sem internet/serviço: mantém só o link do mapa; a pessoa digita.
         }
@@ -290,49 +364,6 @@ export default function Endereco() {
               Mudar
             </Link>
           </div>
-        </div>
-
-        {/* Região da entrega — define a taxa */}
-        <h2 className="mt-lg font-headline-md text-headline-md text-on-surface">
-          Onde vamos entregar?
-        </h2>
-        <div role="radiogroup" aria-label="Região da entrega" className="mt-sm space-y-sm">
-          {ZONAS.map((z) => {
-            const ativa = zonaId === z.id;
-            return (
-              <button
-                key={z.id}
-                type="button"
-                role="radio"
-                aria-checked={ativa}
-                onClick={() => setZonaId(z.id)}
-                className={`flex w-full items-center gap-sm rounded-xl border px-md py-3 text-left transition-colors ${
-                  ativa
-                    ? "border-primary bg-primary-container/5"
-                    : "border-outline-variant bg-surface-container-lowest"
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border-2 ${
-                    ativa ? "border-primary" : "border-outline-variant"
-                  }`}
-                >
-                  {ativa && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
-                </span>
-                <span className="min-w-0 flex-grow">
-                  <span className="block text-label-md text-on-surface">{z.nome}</span>
-                  {z.descricao && (
-                    <span className="block text-caption text-on-surface-variant">
-                      {z.descricao}
-                    </span>
-                  )}
-                </span>
-                <span className="num whitespace-nowrap text-label-md font-semibold text-primary">
-                  {faixaDaZona(z.id, z.taxa ?? cfg.frete)}
-                </span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Endereço de entrega */}
@@ -422,7 +453,7 @@ export default function Endereco() {
               autoComplete="postal-code"
               placeholder="00000-000"
               maxLength={9}
-              className="w-36 rounded-lg border border-outline-variant bg-surface px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
+              className="w-40 rounded-lg border border-outline bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
             />
             {cepStatus === "buscando" && (
               <span className="flex items-center gap-1 text-label-sm text-on-surface-variant">
@@ -452,6 +483,12 @@ export default function Endereco() {
               Esse é o CEP geral de {cepAchado?.cidade}: preencha a rua e o bairro abaixo.
             </p>
           )}
+          {cepStatus === "deduzido" && cepAchado && (
+            <p role="status" className="mt-sm text-label-sm text-on-surface">
+              Achamos pelo número: bairro <strong>{cepAchado.bairro}</strong>, {cepAchado.cidade}
+              {cepAchado.faixa ? ` (${cepAchado.faixa})` : ""}. Não é? Corrija o bairro abaixo.
+            </p>
+          )}
           {cepStatus === "fora" && cepAchado && (
             <p role="alert" className="mt-sm text-label-sm text-danger-red">
               Esse CEP é de {cepAchado.cidade}/{cepAchado.uf}. Entregamos em Itabuna e em Ilhéus
@@ -471,40 +508,19 @@ export default function Endereco() {
 
           <button
             type="button"
-            onClick={() => {
-              setBuscaAberta((v) => !v);
-              setBuscaCidade(cidadeDaZona(zonaId));
-            }}
+            onClick={() => setBuscaAberta((v) => !v)}
             className="mt-sm text-label-md text-secondary underline underline-offset-2"
           >
             {buscaAberta ? "Fechar busca" : "Não sei meu CEP"}
           </button>
           {buscaAberta && (
             <div className="mt-sm space-y-sm">
-              <div className="flex gap-1.5" role="radiogroup" aria-label="Cidade da busca">
-                {["Itabuna", "Ilhéus"].map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={buscaCidade === c}
-                    onClick={() => setBuscaCidade(c)}
-                    className={`rounded-full border px-3 py-1 text-label-sm ${
-                      buscaCidade === c
-                        ? "border-primary bg-primary text-on-primary"
-                        : "border-outline-variant text-on-surface"
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
               <input
                 value={buscaTermo}
                 onChange={(e) => setBuscaTermo(e.target.value)}
                 placeholder="Digite o nome da sua rua"
                 aria-label="Nome da rua para buscar o CEP"
-                className="w-full rounded-lg border border-outline-variant bg-surface px-md py-2.5 text-body-md outline-none focus:border-primary"
+                className="w-full rounded-lg border border-outline bg-surface-container-lowest px-md py-2.5 text-body-md outline-none focus:border-primary"
               />
               {buscaStatus === "buscando" && (
                 <p className="text-label-sm text-on-surface-variant">Buscando…</p>
@@ -517,7 +533,7 @@ export default function Endereco() {
               {buscaLista && buscaTermo.trim().length >= 3 && buscaStatus === "" && (
                 buscaLista.length === 0 ? (
                   <p className="text-label-sm text-on-surface-variant">
-                    Nenhuma rua com esse nome em {buscaCidade}. Tente só uma parte do nome.
+                    Nenhuma rua com esse nome em Itabuna ou Ilhéus. Tente só uma parte do nome.
                   </p>
                 ) : (
                   <ul className="max-h-64 divide-y divide-outline-variant/30 overflow-y-auto rounded-lg border border-outline-variant/40">
@@ -533,7 +549,7 @@ export default function Endereco() {
                         >
                           <span className="block text-label-md text-on-surface">{r.rua}</span>
                           <span className="block text-caption text-on-surface-variant">
-                            {r.bairro}
+                            {r.bairro} · {r.cidade}
                             {r.faixa ? ` · ${r.faixa}` : ""} · CEP {mascararCep(r.cep)}
                           </span>
                         </button>
@@ -580,6 +596,7 @@ export default function Endereco() {
               onChange={(v) => {
                 setRua(v);
                 setSelId(null);
+                setOpcoesBairro(null);
               }}
               placeholder="Nome da rua"
             />
@@ -591,10 +608,35 @@ export default function Endereco() {
               onChange={(v) => {
                 setNumero(v);
                 setSelId(null);
+                setOpcoesBairro(null);
               }}
               placeholder="123"
             />
           </div>
+          {opcoesBairro && opcoesBairro.length > 1 && (
+            <div role="group" aria-label="Escolha o bairro" className="rounded-lg bg-surface-container-low p-sm">
+              <p className="text-label-sm text-on-surface">
+                Essa rua passa por mais de um bairro. Qual é o seu?
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {opcoesBairro.map((o) => (
+                  <button
+                    key={o.cep + o.bairro}
+                    type="button"
+                    onClick={() => {
+                      // Escolha da pessoa: vale o bairro dela e não perguntamos de novo.
+                      aplicarTrecho(o);
+                      setBairro(o.bairro);
+                      bairroAuto.current = false;
+                    }}
+                    className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1 text-label-md text-on-surface active:scale-95"
+                  >
+                    {o.bairro}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <CampoEnd
             rotulo="Complemento (opcional)"
             valor={complemento}
@@ -611,6 +653,8 @@ export default function Endereco() {
             onChange={(v) => {
               setBairro(v);
               setSelId(null);
+              setOpcoesBairro(null);
+              bairroAuto.current = false;
             }}
             placeholder="Seu bairro"
           />
@@ -619,6 +663,33 @@ export default function Endereco() {
               <option key={b.nome} value={b.nome} />
             ))}
           </datalist>
+          <div>
+            <label htmlFor="end-cidade" className="block text-label-sm text-on-surface-variant">
+              Cidade
+            </label>
+            <select
+              id="end-cidade"
+              value={zonaId}
+              onChange={(e) => {
+                setZonaId(e.target.value);
+                cidadeManual.current = true;
+                // CEP achado pela rua em outra cidade não vale mais.
+                if (cepDeduzido.current) {
+                  setCep("");
+                  setCepStatus("");
+                  setCepAchado(null);
+                }
+              }}
+              className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
+            >
+              {ZONAS.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.descricao ? `${z.nome} (${z.descricao})` : z.nome} · entrega{" "}
+                  {faixaDaZona(z.id, z.taxa ?? cfg.frete)}
+                </option>
+              ))}
+            </select>
+          </div>
           {taxaRegiao !== null && bairro.trim().length > 1 && (
             <p
               className={`-mt-1 flex items-start gap-1 text-label-sm ${

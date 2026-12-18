@@ -5,7 +5,8 @@ import type { EnderecoCep } from "@/lib/cep";
 export const dynamic = "force-dynamic";
 
 // GET /api/cep?cep=45600290          → o endereço daquele CEP
-// GET /api/cep?rua=Almirante&cidade=Itabuna → CEPs da rua (para "não sei meu CEP")
+// GET /api/cep?rua=Almirante[&cidade=Itabuna] → trechos da rua com CEP e bairro
+//   (sem cidade: Itabuna e Ilhéus juntas)
 // A busca passa pelo nosso servidor: o celular do cliente não fala direto com
 // serviço de fora, e as respostas ficam guardadas por um dia.
 // Fontes: ViaCEP (com reserva na BrasilAPI para CEP). Só cidades atendidas na
@@ -73,6 +74,18 @@ async function porCep(cep: string): Promise<EnderecoCep | null> {
   }
 }
 
+async function buscarRua(cidade: string, rua: string): Promise<EnderecoCep[]> {
+  const chave = `r:${cidade}:${rua.toLowerCase()}`;
+  const antes = lembrado(chave);
+  if (antes !== undefined) return antes as EnderecoCep[];
+  const v = (await pegarJson(
+    `https://viacep.com.br/ws/BA/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`
+  )) as ViaCep[] | null;
+  const lista = (Array.isArray(v) ? v : []).slice(0, 30).map(deViaCep);
+  lembrar(chave, lista, UM_DIA);
+  return lista;
+}
+
 export async function GET(request: Request) {
   const lim = limitar(`cep:${ipDe(request)}`, 60, 60_000);
   if (!lim.ok) return muitasTentativas(lim.esperaSeg);
@@ -80,7 +93,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const cep = (url.searchParams.get("cep") ?? "").replace(/\D/g, "");
   const rua = (url.searchParams.get("rua") ?? "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);
-  const cidade = url.searchParams.get("cidade") ?? "Itabuna";
+  const cidade = url.searchParams.get("cidade") ?? "";
 
   if (cep) {
     if (cep.length !== 8) return NextResponse.json({ ok: false, motivo: "invalido" }, { status: 400 });
@@ -98,21 +111,14 @@ export async function GET(request: Request) {
   }
 
   if (rua) {
-    if (rua.length < 3 || !CIDADES_BUSCA.has(cidade))
+    // Sem cidade: procura em todas as cidades atendidas (Itabuna e Ilhéus).
+    const cidades = cidade ? [cidade] : [...CIDADES_BUSCA];
+    if (rua.length < 3 || cidades.some((c) => !CIDADES_BUSCA.has(c)))
       return NextResponse.json({ ok: false, motivo: "invalido" }, { status: 400 });
-    const chave = `r:${cidade}:${rua.toLowerCase()}`;
-    const antes = lembrado(chave);
-    if (antes !== undefined) return NextResponse.json({ ok: true, lista: antes });
-    try {
-      const v = (await pegarJson(
-        `https://viacep.com.br/ws/BA/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`
-      )) as ViaCep[] | null;
-      const lista = (Array.isArray(v) ? v : []).slice(0, 20).map(deViaCep);
-      lembrar(chave, lista, UM_DIA);
-      return NextResponse.json({ ok: true, lista });
-    } catch {
-      return NextResponse.json({ ok: false, motivo: "indisponivel" }, { status: 503 });
-    }
+    const partes = await Promise.allSettled(cidades.map((c) => buscarRua(c, rua)));
+    const ok = partes.filter((r): r is PromiseFulfilledResult<EnderecoCep[]> => r.status === "fulfilled");
+    if (!ok.length) return NextResponse.json({ ok: false, motivo: "indisponivel" }, { status: 503 });
+    return NextResponse.json({ ok: true, lista: ok.flatMap((r) => r.value).slice(0, 40) });
   }
 
   return NextResponse.json({ ok: false, motivo: "invalido" }, { status: 400 });
