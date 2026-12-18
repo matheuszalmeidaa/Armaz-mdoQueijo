@@ -12,6 +12,7 @@ export type EnderecoSalvo = {
   complemento?: string;
   bairro: string;
   referencia?: string;
+  cep?: string; // só dígitos
   geoLink?: string;
   zonaId?: string; // região de entrega escolhida para este endereço
 };

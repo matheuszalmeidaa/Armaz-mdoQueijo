@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCart } from "@/lib/cart";
 import { useConfig } from "@/lib/config-store";
 import { ZONAS, acharBairro, bairrosDaZona } from "@/lib/regras";
+import { cidadeDaZona, mascararCep, soDigitosCep, zonaDaCidade, type EnderecoCep } from "@/lib/cep";
 import { brl } from "@/lib/catalogo";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
@@ -32,6 +33,19 @@ export default function Endereco() {
   const [complemento, setComplemento] = useState(dados.complemento ?? "");
   const [bairro, setBairro] = useState(dados.bairro ?? "");
   const [referencia, setReferencia] = useState(dados.referencia ?? "");
+  // CEP: preenche rua, bairro e a região sozinho.
+  const [cep, setCep] = useState(mascararCep(dados.cep ?? ""));
+  const [cepStatus, setCepStatus] = useState<
+    "" | "buscando" | "ok" | "geral" | "fora" | "nao_encontrado" | "erro"
+  >("");
+  const [cepAchado, setCepAchado] = useState<EnderecoCep | null>(null);
+  const pedidoCep = useRef(0);
+  // "Não sei meu CEP": busca pelo nome da rua na cidade da região.
+  const [buscaAberta, setBuscaAberta] = useState(false);
+  const [buscaCidade, setBuscaCidade] = useState(cidadeDaZona(dados.zonaId));
+  const [buscaTermo, setBuscaTermo] = useState("");
+  const [buscaLista, setBuscaLista] = useState<EnderecoCep[] | null>(null);
+  const [buscaStatus, setBuscaStatus] = useState<"" | "buscando" | "erro">("");
   const [selId, setSelId] = useState<string | null>(null);
   // Região da entrega (define a taxa). Com uma região só, já vem escolhida.
   const [zonaId, setZonaId] = useState<string>(
@@ -59,8 +73,89 @@ export default function Endereco() {
     bairro.trim().length > 1 &&
     ZONAS.some((z) => z.id === zonaId);
 
+  function focarNumero() {
+    setTimeout(() => document.getElementById("end-numero")?.focus(), 50);
+  }
+
+  // Preenche com o que veio do CEP (ou da busca por rua) e escolhe a região.
+  function aplicarCep(e: EnderecoCep) {
+    setCep(mascararCep(e.cep));
+    setCepAchado(e);
+    setSelId(null);
+    const zona = zonaDaCidade(e.cidade, e.uf);
+    if (!zona) {
+      setCepStatus("fora");
+      return;
+    }
+    if (ZONAS.some((z) => z.id === zona)) setZonaId(zona);
+    if (e.bairro) setBairro(e.bairro);
+    if (e.rua) {
+      setRua(e.rua);
+      setCepStatus("ok");
+      focarNumero();
+    } else {
+      setCepStatus("geral");
+    }
+  }
+
+  async function buscarCep(digitos: string) {
+    const meu = ++pedidoCep.current;
+    setCepStatus("buscando");
+    setCepAchado(null);
+    try {
+      const r = await fetch(`/api/cep?cep=${digitos}`);
+      const j = await r.json().catch(() => ({}));
+      if (meu !== pedidoCep.current) return;
+      if (j.ok && j.endereco) aplicarCep(j.endereco as EnderecoCep);
+      else setCepStatus(j.motivo === "nao_encontrado" || j.motivo === "invalido" ? "nao_encontrado" : "erro");
+    } catch {
+      if (meu === pedidoCep.current) setCepStatus("erro");
+    }
+  }
+
+  function mudarCep(v: string) {
+    const d = soDigitosCep(v);
+    setCep(mascararCep(d));
+    if (d.length === 8) buscarCep(d);
+    else {
+      pedidoCep.current++;
+      setCepStatus("");
+      setCepAchado(null);
+    }
+  }
+
+  // Busca por rua com uma pausa curta enquanto a pessoa digita.
+  useEffect(() => {
+    const termo = buscaTermo.trim();
+    if (!buscaAberta || termo.length < 3) return;
+    let vivo = true;
+    const t = setTimeout(async () => {
+      setBuscaStatus("buscando");
+      try {
+        const r = await fetch(
+          `/api/cep?rua=${encodeURIComponent(termo)}&cidade=${encodeURIComponent(buscaCidade)}`
+        );
+        const j = await r.json().catch(() => ({}));
+        if (!vivo) return;
+        if (j.ok) {
+          setBuscaLista(j.lista as EnderecoCep[]);
+          setBuscaStatus("");
+        } else setBuscaStatus("erro");
+      } catch {
+        if (vivo) setBuscaStatus("erro");
+      }
+    }, 450);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [buscaTermo, buscaCidade, buscaAberta]);
+
   function escolher(e: EnderecoSalvo) {
     setSelId(e.id);
+    setCep(mascararCep(e.cep ?? ""));
+    setCepStatus("");
+    setCepAchado(null);
     setRua(e.rua);
     setNumero(e.numero);
     setComplemento(e.complemento ?? "");
@@ -76,6 +171,9 @@ export default function Endereco() {
     setComplemento("");
     setBairro("");
     setReferencia("");
+    setCep("");
+    setCepStatus("");
+    setCepAchado(null);
   }
 
   function usarLocalizacao() {
@@ -133,6 +231,7 @@ export default function Endereco() {
       complemento: complemento.trim(),
       bairro: bairro.trim(),
       referencia: referencia.trim(),
+      cep: soDigitosCep(cep).length === 8 ? soDigitosCep(cep) : undefined,
       endereco: enderecoStr,
       zonaId,
     });
@@ -143,6 +242,7 @@ export default function Endereco() {
       complemento: complemento.trim() || undefined,
       bairro: bairro.trim(),
       referencia: referencia.trim() || undefined,
+      cep: soDigitosCep(cep).length === 8 ? soDigitosCep(cep) : undefined,
       geoLink: dados.geoLink,
       zonaId,
     });
@@ -308,6 +408,144 @@ export default function Endereco() {
           </div>
         )}
 
+        {/* CEP: o jeito mais rápido e certo de achar rua e bairro */}
+        <div className="mt-sm rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
+          <label htmlFor="end-cep" className="block text-label-sm text-on-surface-variant">
+            CEP
+          </label>
+          <div className="mt-1 flex items-center gap-sm">
+            <input
+              id="end-cep"
+              value={cep}
+              onChange={(e) => mudarCep(e.target.value)}
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="00000-000"
+              maxLength={9}
+              className="w-36 rounded-lg border border-outline-variant bg-surface px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
+            />
+            {cepStatus === "buscando" && (
+              <span className="flex items-center gap-1 text-label-sm text-on-surface-variant">
+                <span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+                Buscando…
+              </span>
+            )}
+            {(cepStatus === "ok" || cepStatus === "geral") && cepAchado && (
+              <span className="flex min-w-0 items-center gap-1 text-label-sm text-tertiary">
+                <span className="material-symbols-outlined text-[18px]">check_circle</span>
+                <span className="truncate">
+                  {cepAchado.cidade}/{cepAchado.uf}
+                </span>
+              </span>
+            )}
+          </div>
+          {cepStatus === "ok" && cepAchado && (
+            <p role="status" className="mt-sm text-label-sm text-on-surface">
+              <strong>{cepAchado.rua}</strong>
+              {cepAchado.bairro ? ` — ${cepAchado.bairro}` : ""}
+              {cepAchado.faixa ? ` (${cepAchado.faixa})` : ""}. Confira abaixo e informe o{" "}
+              <strong>número</strong>.
+            </p>
+          )}
+          {cepStatus === "geral" && (
+            <p role="status" className="mt-sm text-label-sm text-on-surface-variant">
+              Esse é o CEP geral de {cepAchado?.cidade}: preencha a rua e o bairro abaixo.
+            </p>
+          )}
+          {cepStatus === "fora" && cepAchado && (
+            <p role="alert" className="mt-sm text-label-sm text-danger-red">
+              Esse CEP é de {cepAchado.cidade}/{cepAchado.uf}. Entregamos em Itabuna e em Ilhéus
+              e região. Você pode retirar na loja ou falar com a gente no WhatsApp.
+            </p>
+          )}
+          {cepStatus === "nao_encontrado" && (
+            <p role="alert" className="mt-sm text-label-sm text-danger-red">
+              Não achamos esse CEP. Confira os números ou preencha o endereço abaixo.
+            </p>
+          )}
+          {cepStatus === "erro" && (
+            <p role="alert" className="mt-sm text-label-sm text-on-surface-variant">
+              Não deu para buscar o CEP agora. Preencha o endereço abaixo.
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setBuscaAberta((v) => !v);
+              setBuscaCidade(cidadeDaZona(zonaId));
+            }}
+            className="mt-sm text-label-md text-secondary underline underline-offset-2"
+          >
+            {buscaAberta ? "Fechar busca" : "Não sei meu CEP"}
+          </button>
+          {buscaAberta && (
+            <div className="mt-sm space-y-sm">
+              <div className="flex gap-1.5" role="radiogroup" aria-label="Cidade da busca">
+                {["Itabuna", "Ilhéus"].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={buscaCidade === c}
+                    onClick={() => setBuscaCidade(c)}
+                    className={`rounded-full border px-3 py-1 text-label-sm ${
+                      buscaCidade === c
+                        ? "border-primary bg-primary text-on-primary"
+                        : "border-outline-variant text-on-surface"
+                    }`}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={buscaTermo}
+                onChange={(e) => setBuscaTermo(e.target.value)}
+                placeholder="Digite o nome da sua rua"
+                aria-label="Nome da rua para buscar o CEP"
+                className="w-full rounded-lg border border-outline-variant bg-surface px-md py-2.5 text-body-md outline-none focus:border-primary"
+              />
+              {buscaStatus === "buscando" && (
+                <p className="text-label-sm text-on-surface-variant">Buscando…</p>
+              )}
+              {buscaStatus === "erro" && (
+                <p className="text-label-sm text-on-surface-variant">
+                  Não deu para buscar agora. Preencha o endereço abaixo.
+                </p>
+              )}
+              {buscaLista && buscaTermo.trim().length >= 3 && buscaStatus === "" && (
+                buscaLista.length === 0 ? (
+                  <p className="text-label-sm text-on-surface-variant">
+                    Nenhuma rua com esse nome em {buscaCidade}. Tente só uma parte do nome.
+                  </p>
+                ) : (
+                  <ul className="max-h-64 divide-y divide-outline-variant/30 overflow-y-auto rounded-lg border border-outline-variant/40">
+                    {buscaLista.map((r) => (
+                      <li key={r.cep + (r.faixa ?? "")}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            aplicarCep(r);
+                            setBuscaAberta(false);
+                          }}
+                          className="w-full px-md py-2.5 text-left hover:bg-surface-container-low"
+                        >
+                          <span className="block text-label-md text-on-surface">{r.rua}</span>
+                          <span className="block text-caption text-on-surface-variant">
+                            {r.bairro}
+                            {r.faixa ? ` · ${r.faixa}` : ""} · CEP {mascararCep(r.cep)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              )}
+            </div>
+          )}
+        </div>
+
         <button
           onClick={usarLocalizacao}
           className="mt-sm flex w-full items-center justify-center gap-sm rounded-lg border border-primary/40 bg-primary-container/5 py-3 text-label-md font-medium text-primary active:scale-[0.99]"
@@ -346,6 +584,8 @@ export default function Endereco() {
               placeholder="Nome da rua"
             />
             <CampoEnd
+              id="end-numero"
+              inputMode="numeric"
               rotulo="Número"
               valor={numero}
               onChange={(v) => {
@@ -430,7 +670,11 @@ function CampoEnd({
   placeholder,
   className,
   lista,
+  id,
+  inputMode,
 }: {
+  id?: string;
+  inputMode?: "numeric" | "text";
   rotulo: string;
   valor: string;
   onChange: (v: string) => void;
@@ -440,8 +684,10 @@ function CampoEnd({
 }) {
   return (
     <div className={className}>
-      <label className="block text-label-sm text-on-surface-variant">{rotulo}</label>
+      <label htmlFor={id} className="block text-label-sm text-on-surface-variant">{rotulo}</label>
       <input
+        id={id}
+        inputMode={inputMode}
         value={valor}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}

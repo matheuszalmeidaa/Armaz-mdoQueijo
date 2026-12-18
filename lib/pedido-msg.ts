@@ -27,7 +27,8 @@ export function formatarEndereco(d: DadosCheckout): string {
   const ref = d.referencia ? ` (ref: ${d.referencia})` : "";
   const zona = getZona(d.zonaId);
   const regiao = zona ? ` — ${zona.nome}` : "";
-  return ((base + ref).trim() || (d.endereco ?? "")) + regiao;
+  const cep = d.cep && /^\d{8}$/.test(d.cep) ? ` · CEP ${d.cep.slice(0, 5)}-${d.cep.slice(5)}` : "";
+  return ((base + ref).trim() || (d.endereco ?? "")) + regiao + cep;
 }
 
 type ItemMsg = {

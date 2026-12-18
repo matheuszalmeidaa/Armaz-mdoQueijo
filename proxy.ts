@@ -23,6 +23,7 @@ const LEITURAS_PUBLICAS = new Set([
   "/api/lojas", // nomes das lojas
   "/api/estoque", // disponibilidade (a rota devolve só o saldo)
   "/api/vitrine", // página de campanha
+  "/api/cep", // busca de CEP do checkout (não devolve nada do cliente)
 ]);
 
 function apiPublica(metodo: string, caminho: string): boolean {

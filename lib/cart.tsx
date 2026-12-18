@@ -32,6 +32,7 @@ export type DadosCheckout = {
   complemento?: string;
   bairro?: string;
   referencia?: string;
+  cep?: string; // só dígitos
   geoLink?: string; // link do Google Maps (GPS) anexado ao pedido
   pagamento?: "pix" | "cartao" | "dinheiro";
   trocoPara?: number; // quando pagamento = dinheiro
