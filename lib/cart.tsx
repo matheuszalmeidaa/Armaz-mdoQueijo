@@ -20,6 +20,7 @@ export type ItemCarrinho = {
   qtd: number; // produtos por unidade
   precoLinha: number; // preço já calculado desta linha (inclui adicionais)
   adicionais?: { nome: string; preco: number }[]; // complementos escolhidos
+  sugestao?: string; // adicionado pelo "Leve também" (qual estratégia)
 };
 
 export type DadosCheckout = {

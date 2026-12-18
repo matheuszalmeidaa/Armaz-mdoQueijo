@@ -93,6 +93,8 @@ export default function Revisao() {
       // Para a baixa de estoque ao aceitar o pedido (kg p/ peso, un p/ unidade).
       produtoId: it.produtoId,
       baixaQtd: it.pesoG ? (it.pesoG * it.qtd) / 1000 : it.qtd,
+      // Item que entrou pelo "Leve também" (o painel mede quem aceita sugestão).
+      sugestao: it.sugestao,
     }));
 
     // Cria o pedido na "espinha temporária" (localStorage) — cai no painel de

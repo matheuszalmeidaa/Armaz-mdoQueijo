@@ -20,6 +20,7 @@ import { useProdutoInicial } from "@/components/ProdutoInicial";
 import { SeloNatal } from "@/components/Natal";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
+import { VideosRelacionados } from "@/components/VideosRelacionados";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
 import { useEstoque } from "@/lib/estoque-store";
 import { rastrear, reais } from "@/lib/pixel";
@@ -246,6 +247,8 @@ export default function ProdutoPage() {
           )}
 
           <Acompanhamentos produtoId={produto.id} />
+
+          <VideosRelacionados baseIds={[produto.id]} />
 
           {cfgP.harmonizacao && (
             <div className="mt-lg flex items-start gap-sm rounded-xl border border-secondary/30 bg-cream-surface px-md py-3">

@@ -79,9 +79,17 @@ export function Acompanhamentos({
 export function ItemAcompanhamento({
   produto,
   noCarrinho,
+  motivo,
+  sugestao,
+  onAdicionar,
+  onAbrir,
 }: {
   produto: Produto;
   noCarrinho: boolean;
+  motivo?: string; // por que está sendo sugerido ("Combina com Queijo Reino")
+  sugestao?: string; // estratégia do "Leve também" — vai marcada no item do pedido
+  onAdicionar?: () => void;
+  onAbrir?: () => void; // abriu a página do produto a partir da sugestão
 }) {
   const { add } = useCart();
   const cfgMapa = useCfgMapa();
@@ -100,12 +108,19 @@ export function ItemAcompanhamento({
       img: produto.img,
       qtd: 1,
       precoLinha: produto.preco,
+      sugestao,
     });
+    onAdicionar?.();
   }
 
   return (
     <li className="flex items-center gap-md rounded-2xl border border-outline-variant/70 bg-surface-container-lowest p-sm shadow-card">
-      <Link href={`/produto/${produto.id}`} className="shrink-0" aria-label={produto.nome}>
+      <Link
+        href={`/produto/${produto.id}`}
+        onClick={onAbrir}
+        className="shrink-0"
+        aria-label={produto.nome}
+      >
         <ProdutoImagem
           src={produto.img}
           alt=""
@@ -115,8 +130,12 @@ export function ItemAcompanhamento({
         />
       </Link>
       <div className="min-w-0 flex-grow">
+        {motivo && (
+          <p className="line-clamp-2 text-caption font-medium leading-tight text-tertiary">{motivo}</p>
+        )}
         <Link
           href={`/produto/${produto.id}`}
+          onClick={onAbrir}
           className="line-clamp-2 text-label-md leading-snug text-on-surface"
         >
           {produto.nome}
@@ -131,6 +150,7 @@ export function ItemAcompanhamento({
       {precisaEscolher ? (
         <Link
           href={`/produto/${produto.id}`}
+          onClick={onAbrir}
           className="shrink-0 rounded-full border border-outline-variant px-md py-2 text-label-md text-on-surface"
         >
           Escolher
