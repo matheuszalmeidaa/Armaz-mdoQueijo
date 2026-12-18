@@ -242,7 +242,7 @@ export default function Revisao() {
                 iconSize={24}
               />
               <div className="min-w-0 flex-grow leading-tight">
-                <p className="line-clamp-2 text-label-md text-on-surface">
+                <p className="line-clamp-2 font-produto text-[15px] font-semibold leading-tight text-on-surface">
                   {it.nome}
                   {it.pesoG ? ` - ${gramas(it.pesoG)}` : ""}
                 </p>

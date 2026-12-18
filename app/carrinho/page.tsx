@@ -175,7 +175,7 @@ export default function Carrinho() {
                   iconSize={32}
                 />
                 <div className="flex-grow">
-                  <h4 className="line-clamp-1 text-label-md text-on-surface">
+                  <h4 className="line-clamp-1 font-produto text-[15px] font-semibold text-on-surface">
                     {it.nome}
                   </h4>
                   <span className="text-caption text-on-surface-variant">

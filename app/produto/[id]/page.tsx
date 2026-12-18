@@ -201,7 +201,7 @@ export default function ProdutoPage() {
             {produto.categoria}
             {produto.produtor ? ` · ${produto.produtor}` : ""}
           </p>
-          <h1 className="mt-xs font-headline-lg text-headline-lg leading-tight text-on-surface">
+          <h1 className="mt-xs font-produto text-[28px] font-semibold leading-[1.15] tracking-[-0.01em] text-on-surface sm:text-[32px]">
             {produto.nome}
           </h1>
 

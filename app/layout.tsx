@@ -25,7 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className="h-full antialiased">
       <head>
         {/* Tipografia e ícones do design system "Armazém Moderno":
-            Inter (interface), Playfair Display (marca) e Material Symbols Rounded. */}
+            DM Sans (interface), Fraunces (nomes dos produtos), Playfair Display
+            (marca) e Material Symbols Rounded. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
         />
         <link
           rel="stylesheet"

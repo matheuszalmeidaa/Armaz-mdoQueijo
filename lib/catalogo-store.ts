@@ -8,7 +8,7 @@
 // lib/catalogo) leem a mesma lista viva via setLive().
 
 import { useEffect, useState } from "react";
-import {
+import { comNomeExibicao,
   CATALOGO,
   setLive,
   listaLive,
@@ -71,7 +71,7 @@ async function carregarReserva() {
   if (reservaCategorias !== null || bancoRespondeu || telaInterna()) return;
   const j = await baixarReserva();
   if (!j || !Array.isArray(j.itens) || j.itens.length === 0 || bancoRespondeu) return;
-  cacheProdutos = j.itens.map((i) => i.produto);
+  cacheProdutos = j.itens.map((i) => comNomeExibicao(i.produto));
   const cfg: CfgMapa = {};
   for (const i of j.itens) if (i.cfg) cfg[i.produto.id] = i.cfg;
   cacheCfg = cfg;
@@ -107,7 +107,10 @@ async function refetch() {
         usarReserva = true;
       } else {
         // Saindo da reserva: passa a valer exatamente o que está no banco.
-        if (lista.length || reservaCategorias !== null) cacheProdutos = lista;
+        // Na loja do cliente, nomes em CAIXA ALTA aparecem arrumados; no painel
+        // fica o nome como está no cadastro (o "Organizar catálogo" aponta para corrigir).
+        if (lista.length || reservaCategorias !== null)
+          cacheProdutos = publica ? lista.map(comNomeExibicao) : lista;
         cacheCfg = j.cfg && typeof j.cfg === "object" ? (j.cfg as CfgMapa) : {};
         bancoRespondeu = true;
         reservaCategorias = null;

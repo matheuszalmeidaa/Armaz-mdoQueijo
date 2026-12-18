@@ -191,3 +191,34 @@ export function temPrecoAtacado(a: Atacado): boolean {
 export function minimoAtacado(a: Atacado): number {
   return a.minimo && a.minimo > 0 ? a.minimo : 1;
 }
+
+// --- Nome para mostrar ---
+// Alguns nomes vieram do ola.click em CAIXA ALTA ("CAFÉ GOURMET TORRADO E
+// MOÍDO 250g"). Na tela eles viram "Café Gourmet Torrado e Moído 250g":
+// palavras com maiúscula inicial, artigos e preposições em minúscula e
+// unidades como "500g" em minúscula. Nomes normais não mudam.
+const MINUSCULAS = new Set(["a", "o", "as", "os", "e", "de", "da", "do", "das", "dos", "com", "sem", "em", "na", "no", "nas", "nos", "ao", "aos", "para", "por", "c/", "s/"]);
+const ACENTOS: Record<string, string> = { linguica: "linguiça", acucar: "açúcar", pao: "pão", limao: "limão", mamao: "mamão", feijao: "feijão", requeijao: "requeijão" };
+
+export function nomeExibicao(nome: string): string {
+  const letras = nome.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  const maiusculas = letras.replace(/[^A-ZÀ-Þ]/g, "").length;
+  if (letras.length < 4 || maiusculas / letras.length < 0.7) return nome;
+  return nome
+    .toLowerCase()
+    .split(/(\s+)/)
+    .map((p, i) => {
+      if (/^\s+$/.test(p)) return p;
+      if (/^\d+([.,]\d+)?(g|kg|ml|l|un)$/i.test(p)) return p.toLowerCase(); // 500g, 1kg
+      const corrigida = ACENTOS[p] ?? p;
+      if (i > 0 && MINUSCULAS.has(corrigida)) return corrigida;
+      return corrigida.charAt(0).toUpperCase() + corrigida.slice(1);
+    })
+    .join("");
+}
+
+/** O mesmo produto, com o nome pronto para mostrar. */
+export function comNomeExibicao<T extends { nome: string }>(p: T): T {
+  const n = nomeExibicao(p.nome);
+  return n === p.nome ? p : { ...p, nome: n };
+}

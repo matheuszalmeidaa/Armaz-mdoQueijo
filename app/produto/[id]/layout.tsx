@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { avisarBancoLento, bancoForaDoAr, getSupabaseAdmin } from "@/lib/supabase-admin";
-import type { Produto, ProdutoCfg } from "@/lib/catalogo";
+import { nomeExibicao, type Produto, type ProdutoCfg } from "@/lib/catalogo";
 import { ProdutoInicialProvider, type ProdutoInicial } from "@/components/ProdutoInicial";
 import reserva from "@/public/dados/catalogo-ola.json";
 
@@ -100,6 +100,7 @@ export async function generateMetadata({
   const { id } = await params;
   const p: ProdutoBasico | undefined = (await buscar(idDoLink(id)))?.produto;
   if (!p?.nome) return { title: "Produto" };
+  const nome = nomeExibicao(p.nome);
 
   const preco =
     p.tipo === "unidade" && typeof p.preco === "number" && p.preco > 0
@@ -109,10 +110,10 @@ export async function generateMetadata({
   const descricao = [preco, resumo || p.categoria].filter(Boolean).join(" · ");
 
   return {
-    title: p.nome,
+    title: nome,
     description: descricao || undefined,
     openGraph: {
-      title: preco ? `${p.nome} — ${preco}` : p.nome,
+      title: preco ? `${nome} — ${preco}` : nome,
       description: resumo || "Peça pelo site do Armazém do Queijo.",
       images: imagemDaPrevia(p) ? [{ url: imagemDaPrevia(p) as string, width: 600, height: 600 }] : undefined,
     },

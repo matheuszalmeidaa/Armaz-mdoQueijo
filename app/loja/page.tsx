@@ -148,7 +148,7 @@ export default function LojaHome() {
   return (
     <main className="min-h-full pb-24">
       {/* Cabeçalho (barra full-width, conteúdo centralizado) */}
-      <header className="glass-nav sticky top-0 z-50 border-b border-outline-variant/60 bg-surface/85">
+      <header className="glass-nav sticky top-0 z-50 border-b border-outline-variant/60 bg-surface/95">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-md py-2.5">
           <button
             onClick={() => setMenuAberto(true)}
@@ -651,7 +651,7 @@ function CardProduto({ produto }: { produto: Produto }) {
       <div className="flex flex-grow flex-col p-3">
         {/* Selo abaixo da foto: cabe inteiro no celular, sem disputar espaço com o "+". */}
         {produto.natal && <SeloNatal texto={produto.seloNatal} className="mb-1.5 w-fit" />}
-        <h4 className="line-clamp-2 min-h-[2.5em] text-label-md font-semibold leading-tight text-on-surface">
+        <h4 className="line-clamp-2 min-h-[2.4em] font-produto text-[15px] font-semibold leading-[1.2] tracking-[-0.005em] text-on-surface">
           {produto.nome}
         </h4>
         {produto.produtor && (
