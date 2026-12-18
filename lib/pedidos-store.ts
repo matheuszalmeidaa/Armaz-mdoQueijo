@@ -29,7 +29,7 @@ export type ItemLive = {
   desconto?: number; // desconto em R$ na linha
   pesoRealG?: number; // peso realmente separado (atacado)
   baixaQtd?: number; // quantidade p/ baixa de estoque (kg p/ peso, un p/ unidade)
-  sugestao?: string; // veio do "Leve também" (estratégia: combina|secao|habitual|novidade)
+  sugestao?: string; // veio do "Leve também" (combina|secao|habitual|novidade|video)
 };
 export type PagoStatus = "pendente" | "pago" | "parcial";
 export type EventoHistorico = { em: number; texto: string };

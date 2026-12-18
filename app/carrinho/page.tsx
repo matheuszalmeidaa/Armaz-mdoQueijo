@@ -7,6 +7,7 @@ import { useCart } from "@/lib/cart";
 import { brl, gramas, getProduto } from "@/lib/catalogo";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { ItemAcompanhamento } from "@/components/Acompanhamentos";
+import { VideosRelacionados } from "@/components/VideosRelacionados";
 import {
   useSugestoesCarrinho,
   registrarVistas,
@@ -260,6 +261,11 @@ export default function Carrinho() {
               )}
             </section>
           )}
+
+          {/* Vídeos de produtos parecidos e que combinam (só os que têm vídeo) */}
+          <div className="px-md">
+            <VideosRelacionados baseIds={itens.map((i) => i.produtoId)} titulo="Veja em vídeo" />
+          </div>
 
           {/* Como quer receber */}
           <section className="mt-lg px-md">

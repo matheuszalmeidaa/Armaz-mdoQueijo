@@ -152,6 +152,8 @@ export function FormProduto({
   // Leitor pela câmera aberto para: o produto ("produto") ou a variação nº i.
   const [leitorPara, setLeitorPara] = useState<"produto" | number | null>(null);
   const [videoUrl, setVideoUrl] = useState("");
+  const [videoEnvio, setVideoEnvio] = useState<number | null>(null); // % do envio
+  const [videoErro, setVideoErro] = useState("");
   const [variantes, setVariantes] = useState<Variante[]>([]);
   // Atacado (fluxo à parte /pedidos-atacado)
   const [atacadoAtivo, setAtacadoAtivo] = useState(false);
@@ -276,6 +278,49 @@ export function FormProduto({
     setFotos((f) => [...f, ...novas]);
     setEnviandoFoto(false);
   }
+  // Vídeo do celular: o servidor só devolve um endereço assinado e o arquivo
+  // sobe DIRETO para o Storage (a Vercel não aceita arquivo grande no meio).
+  async function enviarVideo(file: File | undefined) {
+    if (!file) return;
+    setVideoErro("");
+    const nome = file.name.toLowerCase();
+    const tipo = file.type || (nome.endsWith(".mov") ? "video/quicktime" : nome.endsWith(".webm") ? "video/webm" : "video/mp4");
+    const res = await fetch("/api/upload/video", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tipo, tamanho: file.size }),
+    }).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as
+      | { uploadUrl?: string; url?: string; error?: string }
+      | null;
+    if (!res?.ok || !j?.uploadUrl || !j.url) {
+      setVideoErro(j?.error ? `Não deu para enviar: ${j.error}.` : "Não deu para enviar o vídeo. Tente de novo.");
+      return;
+    }
+    const { uploadUrl, url } = j;
+    setVideoEnvio(0);
+    const ok = await new Promise<boolean>((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadUrl);
+      xhr.setRequestHeader("Content-Type", tipo);
+      xhr.setRequestHeader("x-upsert", "false");
+      const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (anon) {
+        xhr.setRequestHeader("apikey", anon);
+        xhr.setRequestHeader("Authorization", `Bearer ${anon}`);
+      }
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) setVideoEnvio(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+      xhr.onerror = () => resolve(false);
+      xhr.send(file);
+    });
+    setVideoEnvio(null);
+    if (ok) setVideoUrl(url);
+    else setVideoErro("O envio do vídeo caiu no meio. Confira a internet e tente de novo.");
+  }
+
   function removerFoto(i: number) {
     const f = fotos[i];
     if (f?.path) {
@@ -1524,10 +1569,56 @@ export function FormProduto({
       {/* Mídia — vídeo do produto */}
       <Secao titulo="Mídia (vídeo do produto)">
         <p className="text-label-sm text-on-surface-variant">
-          Cole a URL de um vídeo (.mp4). O cliente vê um botão de play na foto do
-          produto. Upload de arquivo entra com o Supabase.
+          Envie um vídeo curto do produto, em pé (até 50MB: 1080p, uns 30 a 40
+          segundos). O cliente vê um botão de play na foto, e o vídeo também
+          aparece no &quot;Veja também em vídeo&quot; dos produtos parecidos.
         </p>
-        <Campo rotulo="Vídeo (URL .mp4)">
+        <div className="flex flex-wrap items-center gap-sm">
+          <label
+            className={`flex cursor-pointer items-center gap-1 rounded-full border border-outline-variant px-md py-2 text-label-md text-primary ${
+              videoEnvio !== null ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {videoEnvio !== null ? "hourglass_top" : "video_call"}
+            </span>
+            {videoEnvio !== null
+              ? `Enviando ${videoEnvio}%`
+              : temVideo
+                ? "Trocar vídeo"
+                : "Enviar vídeo do celular"}
+            <input
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm,video/*"
+              className="hidden"
+              disabled={videoEnvio !== null}
+              onChange={(e) => {
+                enviarVideo(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {temVideo && videoEnvio === null && (
+            <button
+              type="button"
+              onClick={() => setVideoUrl("")}
+              className="rounded-full px-md py-2 text-label-md text-danger-red"
+            >
+              Remover vídeo
+            </button>
+          )}
+        </div>
+        {videoErro && <p className="text-label-sm text-danger-red">{videoErro}</p>}
+        {temVideo && videoEnvio === null && (
+          <video
+            src={videoUrl}
+            controls
+            playsInline
+            preload="metadata"
+            className="aspect-[9/16] w-40 rounded-lg bg-black object-cover"
+          />
+        )}
+        <Campo rotulo="Ou cole o link de um vídeo (.mp4)">
           <input
             value={videoUrl}
             onChange={(e) => setVideoUrl(e.target.value)}

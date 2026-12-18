@@ -133,6 +133,19 @@ function vaiNaTabua(p: Produto): boolean {
   return g === "queijo" || (g === "charcutaria" && CURADO.test(sem(p.nome)));
 }
 
+// Quanto o produto B tem a ver com A — usado no "Veja também em vídeo": mesmo
+// tipo e mesma seção primeiro ("Tetra e afins"), depois o que combina com A.
+export function notaDeRelacao(a: Produto, b: Produto): number {
+  const ga = grupoDe(a);
+  const gb = grupoDe(b);
+  const cats = [a.categoria, ...(a.categoriasExtras ?? [])].filter(Boolean);
+  const mesmaSecao = cats.some((c) => naCategoria(b, c));
+  if (ga === gb) return mesmaSecao ? 2 : 1.4;
+  const w = COMPLEMENTOS[ga][gb] ?? 0;
+  if (w > 0) return 0.5 + w;
+  return mesmaSecao ? 0.6 : 0.2;
+}
+
 // "Queijo Reino (Cuia)" → "Queijo Reino"; "Goiabada Zélia Cremosa 400g" → "Goiabada Zélia Cremosa".
 function curto(nome: string): string {
   const s = nome

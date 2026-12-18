@@ -56,7 +56,7 @@ export function limparItens(bruto: unknown): Record<string, unknown>[] {
     if (o.unidade === "kg" || o.unidade === "un") item.unidade = o.unidade;
     // Veio do "Leve também"? Só os nomes de estratégia conhecidos.
     const sugestao = texto(o.sugestao, 20);
-    if (["combina", "secao", "habitual", "novidade"].includes(sugestao)) item.sugestao = sugestao;
+    if (["combina", "secao", "habitual", "novidade", "video"].includes(sugestao)) item.sugestao = sugestao;
     for (const campo of ["qtdNum", "precoUnit", "desconto", "pesoRealG", "baixaQtd"]) {
       if (o[campo] === undefined || o[campo] === null) continue;
       const n = quantidade(o[campo]);
