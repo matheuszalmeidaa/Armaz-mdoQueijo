@@ -35,7 +35,8 @@ export default function AdminClientes() {
   const [selChave, setSelChave] = useState<string | null>(null);
 
   const sel = clientes.find((c) => c.chave === selChave) ?? null;
-  const inativos = clientes.filter((c) => c.inativoDias > 30).length;
+  // "Sem compra há 30 dias" só para quem já comprou (não para quem só cancelou).
+  const inativos = clientes.filter((c) => c.qtdPedidos > 0 && c.inativoDias > 30).length;
   const totalGasto = clientes.reduce((s, c) => s + c.totalGasto, 0);
 
   if (clientes.length === 0) {
@@ -47,8 +48,9 @@ export default function AdminClientes() {
             group
           </span>
           <p className="mt-sm text-body-md text-on-surface-variant">
-            Nenhum cliente ainda. Assim que entrar o primeiro pedido (delivery ou
-            PDV), ele aparece aqui — com recência, total gasto e histórico.
+            Nenhum cliente ainda. Assim que entrar o primeiro pedido com nome ou
+            telefone (site, delivery ou PDV), ele aparece aqui, com recência, total
+            gasto e histórico. Venda de balcão sem nome não entra.
           </p>
         </div>
       </div>
@@ -88,7 +90,8 @@ export default function AdminClientes() {
             <table className="w-full min-w-[320px] text-left">
               <tbody className="divide-y divide-outline-variant/20">
                 {clientes.map((c) => {
-                  const inativo = c.inativoDias > 30;
+                  const soCancelou = c.qtdPedidos === 0;
+                  const inativo = !soCancelou && c.inativoDias > 30;
                   const ativo = sel?.chave === c.chave;
                   return (
                     <tr
@@ -103,18 +106,23 @@ export default function AdminClientes() {
                       <td className="px-md py-3">
                         <span className="font-medium">{c.nome}</span>
                         <span className="block text-caption text-on-surface-variant">
-                          {c.qtdPedidos} pedidos · {brl(c.totalGasto)}
+                          {soCancelou
+                            ? `${c.qtdCancelados} ${c.qtdCancelados === 1 ? "pedido cancelado" : "pedidos cancelados"}`
+                            : `${c.qtdPedidos} ${c.qtdPedidos === 1 ? "compra" : "compras"} · ${brl(c.totalGasto)}`}
+                          {!soCancelou && c.qtdCancelados > 0 && ` · ${c.qtdCancelados} cancelado${c.qtdCancelados === 1 ? "" : "s"}`}
                         </span>
                       </td>
                       <td className="px-md py-3 text-right">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-label-sm font-medium ${
-                            inativo
-                              ? "bg-warning-amber/20 text-secondary"
-                              : "bg-tertiary-container/40 text-tertiary"
+                            soCancelou
+                              ? "bg-error/10 text-error"
+                              : inativo
+                                ? "bg-warning-amber/20 text-secondary"
+                                : "bg-tertiary-container/40 text-tertiary"
                           }`}
                         >
-                          {rotuloRecencia(c.inativoDias)}
+                          {soCancelou ? "só cancelou" : rotuloRecencia(c.inativoDias)}
                         </span>
                       </td>
                     </tr>
@@ -179,7 +187,8 @@ function DetalheCliente({
               {cliente.nome}
             </h2>
             <span className="text-label-sm text-on-surface-variant">
-              Último pedido {rotuloRecencia(cliente.inativoDias)}
+              {cliente.qtdPedidos > 0 ? "Última compra" : "Último pedido (cancelado)"}{" "}
+              {rotuloRecencia(cliente.inativoDias)}
             </span>
           </div>
         </div>
@@ -204,7 +213,10 @@ function DetalheCliente({
 
         {/* Stats + cashback */}
         <div className="grid grid-cols-3 gap-sm">
-          <Stat rotulo="Pedidos" valor={String(cliente.qtdPedidos)} />
+          <Stat
+            rotulo={cliente.qtdCancelados ? `Compras (+${cliente.qtdCancelados} cancel.)` : "Compras"}
+            valor={String(cliente.qtdPedidos)}
+          />
           <Stat rotulo="Total gasto" valor={brl(cliente.totalGasto)} />
           {cashbackAtivo && (
             <Stat rotulo="Cashback" valor={brl(cashback)} destaque />
@@ -229,9 +241,16 @@ function DetalheCliente({
                   </p>
                   <span className="text-caption text-on-surface-variant">
                     {dataCurta(p.criadoEm)} · {p.canal}
+                    {p.status === "Cancelado" && (
+                      <span className="ml-1 rounded-full bg-error/10 px-2 py-0.5 text-error">Cancelado</span>
+                    )}
                   </span>
                 </div>
-                <span className="font-medium text-primary">{brl(p.total)}</span>
+                <span
+                  className={`font-medium ${p.status === "Cancelado" ? "text-on-surface-variant line-through" : "text-primary"}`}
+                >
+                  {brl(p.total)}
+                </span>
               </li>
             ))}
           </ul>

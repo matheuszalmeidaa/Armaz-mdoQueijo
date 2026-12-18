@@ -8,6 +8,7 @@
 // As telas NÃO mudam: continuam usando usePedidosLive / useUltimoPedido /
 // useClientes / adicionarPedido / registrarVendaPDV / avancarStatus.
 
+import { escutar } from "./ao-vivo";
 import { useEffect, useState } from "react";
 
 // "Cancelado" é um status de verdade: fora do fluxo, fora das somas de venda.
@@ -192,7 +193,7 @@ function telaInterna(): boolean {
 // Retorna a lista do servidor, ou null quando não há banco (modo local).
 // Resposta do servidor: a lista, "sem banco" (site sem banco configurado:
 // modo local de demonstração) ou "fora" (banco configurado mas sem responder).
-type Busca = { lista: PedidoLive[] } | { semBanco: true } | { fora: true };
+type Busca = { lista: PedidoLive[]; aoVivo?: string } | { semBanco: true } | { fora: true };
 async function buscarServidor(): Promise<Busca> {
   if (!telaInterna()) return { semBanco: true };
   try {
@@ -200,7 +201,10 @@ async function buscarServidor(): Promise<Busca> {
     const j = await res.json().catch(() => ({}));
     if (j.semBanco) return { semBanco: true };
     if (!res.ok || j.error) return { fora: true };
-    return { lista: (j.pedidos ?? []).map(rowParaLive) };
+    return {
+      lista: (j.pedidos ?? []).map(rowParaLive),
+      aoVivo: typeof j.aoVivo === "string" ? j.aoVivo : undefined,
+    };
   } catch {
     return { fora: true };
   }
@@ -310,6 +314,19 @@ let modoServidor: boolean | null = null;
 let cacheLista: PedidoLive[] = [];
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let assinantes = 0;
+// Canal do Realtime do painel: pedido novo ou mudado chega na hora (o sinal só
+// diz "mudou"; a lista vem de /api/pedidos, com login). A busca a cada 5 s fica
+// de reserva.
+let canalAoVivo: string | null = null;
+let pararAoVivo: (() => void) | null = null;
+function ouvirPainel(topico?: string) {
+  if (!topico || topico === canalAoVivo || !pollTimer) return;
+  pararAoVivo?.();
+  canalAoVivo = topico;
+  pararAoVivo = escutar(topico, () => {
+    refetch();
+  });
+}
 // Conexão do painel com o banco: "ok", "fora" (não responde) ou null (ainda não sabemos).
 let conexao: "ok" | "fora" | null = null;
 
@@ -323,6 +340,7 @@ async function refetch() {
     modoServidor = true;
     conexao = "ok";
     cacheLista = r.lista;
+    ouvirPainel(r.aoVivo);
     // No painel, o cache do aparelho passa a espelhar o banco: pedidos velhos
     // ou de teste guardados neste navegador não voltam a aparecer.
     if (telaInterna()) salvarLocal(r.lista);
@@ -360,6 +378,9 @@ function pararPoll() {
   if (assinantes === 0 && pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
+    pararAoVivo?.();
+    pararAoVivo = null;
+    canalAoVivo = null;
     document.removeEventListener("visibilitychange", aoVoltar);
     window.removeEventListener("focus", aoVoltar);
   }
@@ -600,8 +621,10 @@ export function useUltimoPedido(): PedidoLive | undefined {
 }
 
 // Pedido por ID — para o link de acompanhamento compartilhável (/pedido/[id]).
-// Busca no cache local e no servidor (funciona em qualquer aparelho) e atualiza
-// o status a cada 15s.
+// Busca no cache local e no servidor (funciona em qualquer aparelho). Quando o
+// painel muda o status, chega um sinal pelo Realtime e a tela busca na hora;
+// sem o sinal, confere sozinha a cada 8 s (30 s com o sinal ligado) e sempre
+// que a pessoa volta para a aba.
 export function usePedidoPorId(id: string): {
   pedido?: PedidoLive;
   carregando: boolean;
@@ -613,8 +636,11 @@ export function usePedidoPorId(id: string): {
 
   useEffect(() => {
     let vivo = true;
+    let aoVivo = false;
+    let ultima = 0;
     const local = () => cacheLista.find((p) => p.id === id);
     async function buscar() {
+      ultima = Date.now();
       const l = local();
       if (l && vivo) setPedido(l);
       try {
@@ -638,16 +664,32 @@ export function usePedidoPorId(id: string): {
       if (vivo) setCarregando(false);
     }
     buscar();
-    const t = setInterval(buscar, 15000);
+    const t = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - ultima >= (aoVivo ? 30000 : 8000)) buscar();
+    }, 2000);
+    const pararSinal = /^[0-9a-f-]{36}$/i.test(id)
+      ? escutar(`pedido:${id}`, () => buscar(), (ok) => {
+          aoVivo = ok;
+        })
+      : () => {};
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") buscar();
+    };
     const h = () => {
       const l = local();
       if (l) setPedido(l);
     };
     window.addEventListener(EVT, h);
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
     return () => {
       vivo = false;
       clearInterval(t);
+      pararSinal();
       window.removeEventListener(EVT, h);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
     };
   }, [id]);
 
@@ -659,9 +701,10 @@ export type ClienteAgg = {
   chave: string; // telefone (ou nome quando sem telefone)
   nome: string;
   telefone?: string;
-  qtdPedidos: number;
-  totalGasto: number;
-  ultimoPedidoEm: number;
+  qtdPedidos: number; // compras (sem contar os cancelados)
+  qtdCancelados: number;
+  totalGasto: number; // só das compras
+  ultimoPedidoEm: number; // última compra; sem compra, o último pedido
   inativoDias: number;
   canais: Array<"Delivery" | "PDV" | "Atacado">;
 };
@@ -670,16 +713,26 @@ export type ClienteAgg = {
 export const chaveCliente = (p: { telefone?: string; cliente: string }) =>
   (p.telefone && p.telefone.replace(/\D/g, "")) || p.cliente;
 
+// Venda de balcão sem nome nem telefone não é um cliente para a lista.
+const anonimo = (p: { telefone?: string; cliente: string }) =>
+  !(p.telefone ?? "").replace(/\D/g, "") && /^\s*(consumidor|cliente|balc[aã]o)?\s*$/i.test(p.cliente ?? "");
+
 function agregarClientes(lista: PedidoLive[]): ClienteAgg[] {
-  const mapa = new Map<string, ClienteAgg>();
+  const mapa = new Map<string, ClienteAgg & { ultimaCompraEm: number }>();
   for (const p of lista) {
-    if (p.status === "Cancelado") continue; // pedido cancelado não conta como compra
+    if (anonimo(p)) continue;
     const chave = chaveCliente(p);
     if (!chave) continue;
+    // Pedido cancelado não conta como compra (nem no total), mas o cliente
+    // aparece: ele pediu, é um contato da loja.
+    const compra = p.status !== "Cancelado";
     const atual = mapa.get(chave);
     if (atual) {
-      atual.qtdPedidos += 1;
-      atual.totalGasto += p.total;
+      if (compra) {
+        atual.qtdPedidos += 1;
+        atual.totalGasto += p.total;
+        if (p.criadoEm > atual.ultimaCompraEm) atual.ultimaCompraEm = p.criadoEm;
+      } else atual.qtdCancelados += 1;
       if (p.criadoEm > atual.ultimoPedidoEm) atual.ultimoPedidoEm = p.criadoEm;
       if (!atual.canais.includes(p.canal)) atual.canais.push(p.canal);
       if (!atual.telefone && p.telefone) atual.telefone = p.telefone;
@@ -688,9 +741,11 @@ function agregarClientes(lista: PedidoLive[]): ClienteAgg[] {
         chave,
         nome: p.cliente,
         telefone: p.telefone,
-        qtdPedidos: 1,
-        totalGasto: p.total,
+        qtdPedidos: compra ? 1 : 0,
+        qtdCancelados: compra ? 0 : 1,
+        totalGasto: compra ? p.total : 0,
         ultimoPedidoEm: p.criadoEm,
+        ultimaCompraEm: compra ? p.criadoEm : 0,
         inativoDias: 0,
         canais: [p.canal],
       });
@@ -698,10 +753,14 @@ function agregarClientes(lista: PedidoLive[]): ClienteAgg[] {
   }
   const agora = Date.now();
   return Array.from(mapa.values())
-    .map((c) => ({
-      ...c,
-      inativoDias: Math.floor((agora - c.ultimoPedidoEm) / (1000 * 60 * 60 * 24)),
-    }))
+    .map(({ ultimaCompraEm, ...c }) => {
+      const base = ultimaCompraEm || c.ultimoPedidoEm;
+      return {
+        ...c,
+        ultimoPedidoEm: base,
+        inativoDias: Math.floor((agora - base) / (1000 * 60 * 60 * 24)),
+      };
+    })
     .sort((a, b) => b.ultimoPedidoEm - a.ultimoPedidoEm);
 }
 

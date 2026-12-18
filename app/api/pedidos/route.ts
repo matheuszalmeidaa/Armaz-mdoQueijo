@@ -9,6 +9,7 @@ import {
   SEM_CACHE,
 } from "@/lib/guarda";
 import { montarPedido } from "@/lib/pedido-servidor";
+import { avisarMudanca, canalPainel } from "@/lib/ao-vivo-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,8 @@ export async function GET(request: Request) {
     .limit(300);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ pedidos: data }, { headers: SEM_CACHE });
+  // aoVivo: canal do Realtime em que o painel ouve "chegou/mudou pedido".
+  return NextResponse.json({ pedidos: data, aoVivo: canalPainel() }, { headers: SEM_CACHE });
 }
 
 // POST /api/pedidos — cria um pedido (checkout da loja ou venda do PDV).
@@ -87,6 +89,7 @@ export async function POST(request: Request) {
       { status: duplicado ? 409 : 500 }
     );
   }
+  avisarMudanca(data?.id); // pedido novo aparece no painel na hora
   // Quem não é do painel recebe só a confirmação (sem devolver os dados).
   return NextResponse.json(
     admin ? { pedido: data } : { ok: true, id: data?.id, numero: data?.numero },

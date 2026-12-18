@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { ehAdmin, exigirAdmin, SEM_CACHE, UUID_RE } from "@/lib/guarda";
 import { montarAlteracao, pedidoPublico } from "@/lib/pedido-servidor";
+import { avisarMudanca } from "@/lib/ao-vivo-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
     .select()
     .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  avisarMudanca(id); // a página de acompanhamento e o painel atualizam na hora
   return NextResponse.json({ pedido: data }, { headers: SEM_CACHE });
 }
 
@@ -73,5 +75,6 @@ export async function DELETE(request: Request, { params }: Ctx) {
 
   const { error } = await db.from("pedidos").delete().eq("id", id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  avisarMudanca(id);
   return NextResponse.json({ ok: true });
 }
