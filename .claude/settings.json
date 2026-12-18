@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git add -A)",
+      "Bash(git commit -q -F *)",
+      "Bash(git push -u origin claude/*)",
+      "Bash(git fetch origin main -q)",
+      "Bash(git checkout main -q)",
+      "Bash(git checkout claude/*)",
+      "Bash(git merge --ff-only claude/*)",
+      "Bash(git push origin main)"
+    ]
+  }
+}
