@@ -14,6 +14,7 @@ import {
   type Movimento,
 } from "./estoque";
 import { aplicarContagem, type ContagemProduto } from "./conferencia";
+import { escutar } from "./ao-vivo";
 
 const EVT = "estoque-change";
 
@@ -28,6 +29,7 @@ function telaInterna(): boolean {
   return /^\/(admin|pdv)(\/|$)/.test(window.location.pathname);
 }
 let timer: ReturnType<typeof setInterval> | null = null;
+let pararEscuta: (() => void) | null = null;
 let assinantes = 0;
 
 function notificar() {
@@ -310,6 +312,10 @@ export function useEstoque(): EstoqueDados {
     if (!timer) {
       refetch();
       timer = setInterval(refetch, 15000);
+      // Painel e PDV: o estoque atualiza na hora em que outro aparelho vende,
+      // recebe mercadoria ou confere. (A loja do cliente confere a cada 15 s.)
+      if (/^\/(admin|pdv)(\/|$)/.test(window.location.pathname))
+        pararEscuta = escutar("estoque-mudou", () => void refetch());
     }
     const h = () => setDados({ ...cache });
     window.addEventListener(EVT, h);
@@ -322,6 +328,8 @@ export function useEstoque(): EstoqueDados {
       if (assinantes === 0 && timer) {
         clearInterval(timer);
         timer = null;
+        pararEscuta?.();
+        pararEscuta = null;
       }
     };
   }, []);

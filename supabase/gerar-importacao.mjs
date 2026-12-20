@@ -420,6 +420,8 @@ select case
          when not exists (select 1 from pg_proc where proname = 'painel_criar_usuario' and pronargs = 4)
            or not exists (select 1 from information_schema.columns where table_name = 'usuarios' and column_name = 'login')
            then 'Rode a etapa 8 (equipe): ela libera criar as pessoas da equipe no painel'
+         when not exists (select 1 from pg_proc where proname = 'analise_loja')
+           then 'Rode a etapa 9 (análises): ela liga a medição da loja e a tela Admin → Análises'
          when s.produtos_de_natal = 0
            then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
          else 'Banco pronto. Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
@@ -479,10 +481,28 @@ const etapa8 =
     " (equipe)"
   ) + ler("schema-equipe.sql");
 
+// Etapa 9 — análises da loja (jornada anônima do cliente).
+const etapa9 =
+  cab(
+    9,
+    "análises da loja",
+    [
+      "Cria a tabela que guarda a jornada anônima dos clientes na loja (o que foi",
+      "visto e posto no carrinho, sem nome, telefone ou endereço), liga o pedido à",
+      "visita e cria o resumo usado em Admin → Análises: funil, carrinhos parados,",
+      "ticket médio e o que o Combina com vendeu. Só o servidor lê e grava.",
+      "Precisa da etapa 2. Pode rodar de novo.",
+      'Resultado esperado: "etapa 9 concluída", com colunas_de_eventos = 14,',
+      "colunas_no_pedido = 2, funcoes = 1 e chave_publica_le_eventos = false.",
+    ],
+    " (análises)"
+  ) + ler("schema-analises.sql");
+
 // Fora dos arquivos juntos: o Natal é opcional, e a conferência não muda nada.
 const avulsos = [
   ["etapa-7-natal.sql", etapa7],
   ["etapa-8-equipe.sql", etapa8],
+  ["etapa-9-analises.sql", etapa9],
   ["conferir.sql", conferir],
 ];
 for (const [nome, conteudo] of avulsos) fs.writeFileSync(path.join(ETAPAS, nome), limpo(conteudo));
@@ -543,13 +563,13 @@ fs.writeFileSync(path.join(AQUI, "importar-produtos.sql"), limpo(importar));
 const instalar = junta(
   "instalação completa do banco, num arquivo só",
   [
-    "São as etapas 1 a 6 e a 8 (equipe) da pasta supabase/etapas/, juntas. Prefira as etapas: são",
+    "São as etapas 1 a 6, a 8 (equipe) e a 9 (análises) da pasta supabase/etapas/, juntas. Prefira as etapas: são",
     "pequenas e, se alguma der erro, as anteriores já ficaram feitas.",
     "Serve para projeto novo e para projeto antigo restaurado; pode rodar de novo:",
     "não apaga nada e não desfaz o que foi mudado no painel.",
     `No fim aparece "Catálogo completo e fechado", com produtos_no_catalogo = ${N}.`,
   ],
-  [...arquivos, ["etapa-8-equipe.sql", etapa8]]
+  [...arquivos, ["etapa-8-equipe.sql", etapa8], ["etapa-9-analises.sql", etapa9]]
 );
 fs.writeFileSync(path.join(AQUI, "00-instalar-tudo.sql"), limpo(instalar));
 

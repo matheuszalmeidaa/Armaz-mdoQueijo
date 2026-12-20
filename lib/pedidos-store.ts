@@ -9,6 +9,7 @@
 // useClientes / adicionarPedido / registrarVendaPDV / avancarStatus.
 
 import { escutar } from "./ao-vivo";
+import { idsJornada } from "./jornada";
 import { useEffect, useState } from "react";
 
 // "Cancelado" é um status de verdade: fora do fluxo, fora das somas de venda.
@@ -29,6 +30,8 @@ export type ItemLive = {
   desconto?: number; // desconto em R$ na linha
   pesoRealG?: number; // peso realmente separado (atacado)
   baixaQtd?: number; // quantidade p/ baixa de estoque (kg p/ peso, un p/ unidade)
+  origem?: string; // de onde entrou no carrinho (ex.: "combina-oferta")
+  combinaDe?: string; // produto que puxou a sugestão do "Combina com"
 };
 export type PagoStatus = "pendente" | "pago" | "parcial";
 export type EventoHistorico = { em: number; texto: string };
@@ -216,9 +219,13 @@ const ESPERAS_REENVIO = [0, 2000, 6000, 15000];
 
 const PRAZO_ENVIO_MS = 15_000;
 
-async function enviarServidor(p: PedidoLive): Promise<boolean> {
+async function enviarServidor(
+  p: PedidoLive,
+  jornada: { visitante: string; sessao: string } | null = null
+): Promise<boolean> {
   let confirmado = false;
   const corpo = JSON.stringify({
+    ...(jornada ?? {}),
     id: p.id,
     numero: p.numero,
     cliente: p.cliente,
@@ -415,7 +422,7 @@ type NovoPedido = Omit<PedidoLive, "id" | "numero" | "criadoEm" | "status">;
 
 function inserir(
   p: NovoPedido,
-  opts: { status?: StatusLive; marcarUltimo?: boolean } = {}
+  opts: { status?: StatusLive; marcarUltimo?: boolean; jornada?: boolean } = {}
 ) {
   const lista = ler();
   const agora = Date.now();
@@ -435,13 +442,14 @@ function inserir(
   if (opts.marcarUltimo) localStorage.setItem(KEY_ULTIMO, pedido.id);
   notificar();
   // Sobe para o Supabase em segundo plano — cruza aparelhos.
-  confirmacoes.set(pedido.id, enviarServidor(pedido));
+  // Pedido feito pelo cliente na loja leva os códigos anônimos da visita.
+  confirmacoes.set(pedido.id, enviarServidor(pedido, opts.jornada ? idsJornada() : null));
   return pedido;
 }
 
 // Pedido do DELIVERY: entra como "Novo" e vira o "último pedido" acompanhado.
 export function adicionarPedido(p: NovoPedido) {
-  const pedido = inserir(p, { status: "Novo", marcarUltimo: true });
+  const pedido = inserir(p, { status: "Novo", marcarUltimo: true, jornada: true });
   registrarMeuPedido(pedido); // guarda no histórico do aparelho do cliente
   return pedido;
 }

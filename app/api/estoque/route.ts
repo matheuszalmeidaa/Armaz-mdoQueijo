@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, SEM_CACHE } from "@/lib/guarda";
 import { maisPedidos } from "@/lib/mais-pedidos-servidor";
+import { avisarEstoque } from "@/lib/ao-vivo-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -113,5 +114,6 @@ export async function PUT(request: Request) {
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  avisarEstoque(); // venda, chegada ou conferência: as outras telas atualizam na hora
   return NextResponse.json({ ok: true });
 }

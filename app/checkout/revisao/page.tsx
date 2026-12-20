@@ -20,6 +20,7 @@ import {
 import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { rastrear, reais } from "@/lib/pixel";
+import { enviarJornadaAgora, registrar } from "@/lib/jornada";
 
 const PAG_LABEL: Record<string, string> = {
   pix: "Pix",
@@ -93,6 +94,9 @@ export default function Revisao() {
       // Para a baixa de estoque ao aceitar o pedido (kg p/ peso, un p/ unidade).
       produtoId: it.produtoId,
       baixaQtd: it.pesoG ? (it.pesoG * it.qtd) / 1000 : it.qtd,
+      // De onde o item entrou no carrinho (o que o "Combina com" vendeu).
+      origem: it.origem,
+      combinaDe: it.combinaDe,
     }));
 
     // Cria o pedido na "espinha temporária" (localStorage) — cai no painel de
@@ -128,6 +132,15 @@ export default function Revisao() {
       pedido.id
     );
 
+    // Medição da loja: o pedido fecha a jornada desta visita.
+    registrar({
+      tipo: "pedido",
+      valor: reais(r.total),
+      qtd: itens.reduce((s, it) => s + it.qtd, 0),
+      dados: { modo },
+    });
+    enviarJornadaAgora();
+
     // Envia o pedido para o WhatsApp da loja (é como o pedido chega hoje).
     const texto = mensagemPedido({
       numero: pedido.numero,
@@ -152,6 +165,7 @@ export default function Revisao() {
       const gravou = await confirmacaoDoPedido(pedido.id);
       if (!gravou) {
         descartarPedidoLocal(pedido.id);
+        registrar({ tipo: "erro", origem: "pedido", texto: "O pedido não chegou à loja (sem gravação)" });
         setErroEnvio(true);
         setEnviando(false);
         return;

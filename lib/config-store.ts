@@ -77,6 +77,9 @@ export type ConfigLoja = {
   pixChave: string; // chave Pix mostrada ao cliente
   pedidoMinimo: number; // valor mínimo do pedido (entrega); 0 = sem mínimo
   metaDiaria?: number; // meta de vendas do dia no painel (R$); 0/ausente = sem meta
+  // Ticket médio de antes da loja nova (informado pelo lojista, ex.: o do
+  // ola.click). A tela Análises compara com ele. 0/ausente = sem comparação.
+  ticketAntes?: number;
   bairros?: BairroEntrega[]; // bairros com taxa de entrega própria
   entregaAtiva: boolean; // oferece entrega no delivery
   retiradaAtiva: boolean; // oferece retirada na loja
@@ -122,6 +125,7 @@ export const CONFIG_PADRAO: ConfigLoja = {
   pixChave: "",
   pedidoMinimo: 0,
   metaDiaria: 0,
+  ticketAntes: 0,
   bairros: [], // o lojista cadastra em Configurações → Entrega por bairro
   entregaAtiva: true,
   retiradaAtiva: true,

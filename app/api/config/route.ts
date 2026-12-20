@@ -6,10 +6,14 @@ export const dynamic = "force-dynamic";
 
 const ID = "principal";
 
-// O que a loja do cliente NÃO recebe: a lista de cupons (com os códigos). O
-// cliente confere um cupom digitado em /api/cupom, um por vez.
+// O que a loja do cliente NÃO recebe: a lista de cupons (com os códigos) — o
+// cliente confere um cupom digitado em /api/cupom, um por vez — e os números
+// de gestão da loja (meta de vendas e ticket médio), que só interessam ao painel.
 function parteParaCliente(dados: Record<string, unknown>) {
-  return { ...dados, cupons: [] };
+  const { metaDiaria: _meta, ticketAntes: _ticket, ...resto } = dados;
+  void _meta;
+  void _ticket;
+  return { ...resto, cupons: [] };
 }
 
 // GET /api/config — regras da loja.

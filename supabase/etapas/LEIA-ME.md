@@ -161,6 +161,18 @@ guardada só como hash: quem cria o hash é o banco, e ela nunca fica em
 texto. Precisa da etapa 3. Pode rodar de novo.
 Resultado esperado: "etapa 8 concluída", com funcoes = 2, login_por_nome = 1 e perfis = 2.
 
+## etapa-9-analises.sql
+
+**ETAPA 9 (análises): análises da loja**
+
+Cria a tabela que guarda a jornada anônima dos clientes na loja (o que foi
+visto e posto no carrinho, sem nome, telefone ou endereço), liga o pedido à
+visita e cria o resumo usado em Admin → Análises: funil, carrinhos parados,
+ticket médio e o que o Combina com vendeu. Só o servidor lê e grava.
+Precisa da etapa 2. Pode rodar de novo.
+Resultado esperado: "etapa 9 concluída", com colunas_de_eventos = 14,
+colunas_no_pedido = 2, funcoes = 1 e chave_publica_le_eventos = false.
+
 ## conferir.sql
 
 **CONFERÊNCIA DO BANCO**

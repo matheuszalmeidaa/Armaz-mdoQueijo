@@ -10,6 +10,8 @@ select case
          when not exists (select 1 from pg_proc where proname = 'painel_criar_usuario' and pronargs = 4)
            or not exists (select 1 from information_schema.columns where table_name = 'usuarios' and column_name = 'login')
            then 'Rode a etapa 8 (equipe): ela libera criar as pessoas da equipe no painel'
+         when not exists (select 1 from pg_proc where proname = 'analise_loja')
+           then 'Rode a etapa 9 (análises): ela liga a medição da loja e a tela Admin → Análises'
          when s.produtos_de_natal = 0
            then 'Banco pronto. Opcional: etapa 7 (Natal). Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'
          else 'Banco pronto. Se o site ainda não estiver ligado: variáveis na Vercel e Redeploy'

@@ -66,6 +66,7 @@ export default function Configuracoes() {
   const [heroTitulo, setHeroTitulo] = useState(CONFIG_PADRAO.heroTitulo);
   const [pixChave, setPixChave] = useState(CONFIG_PADRAO.pixChave);
   const [metaDiaria, setMetaDiaria] = useState(String(CONFIG_PADRAO.metaDiaria ?? 0));
+  const [ticketAntes, setTicketAntes] = useState(String(CONFIG_PADRAO.ticketAntes ?? 0));
   const [pedidoMinimo, setPedidoMinimo] = useState(
     String(CONFIG_PADRAO.pedidoMinimo)
   );
@@ -114,6 +115,7 @@ export default function Configuracoes() {
     setPixChave(c.pixChave);
     setPedidoMinimo(String(c.pedidoMinimo));
     setMetaDiaria(String(c.metaDiaria ?? 0));
+    setTicketAntes(String(c.ticketAntes ?? 0));
     setEntregaAtiva(c.entregaAtiva);
     setRetiradaAtiva(c.retiradaAtiva);
     setAgendamentoAtivo(c.agendamentoAtivo);
@@ -169,6 +171,7 @@ export default function Configuracoes() {
       pixChave: pixChave.trim(),
       pedidoMinimo: num(pedidoMinimo),
       metaDiaria: Math.max(0, num(metaDiaria)),
+      ticketAntes: Math.max(0, num(ticketAntes)),
       entregaAtiva,
       retiradaAtiva,
       agendamentoAtivo,
@@ -958,6 +961,13 @@ export default function Configuracoes() {
             valor={metaDiaria}
             onChange={setMetaDiaria}
             dica="Aparece no Dashboard com quanto falta para bater. 0 = sem meta (o cartão some)."
+          />
+          <Campo
+            rotulo="Ticket médio de antes (ex.: o do ola.click)"
+            prefixo="R$"
+            valor={ticketAntes}
+            onChange={setTicketAntes}
+            dica="O valor médio por pedido que a loja tinha antes do catálogo novo. A tela Análises compara o ticket de agora com ele. 0 = sem comparação."
           />
         </Secao>
       </div>

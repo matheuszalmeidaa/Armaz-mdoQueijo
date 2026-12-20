@@ -49,3 +49,12 @@ export function avisarMudanca(pedidoId?: string | null) {
   );
   after(() => enviar(topicos));
 }
+
+// Canal do estoque: só o sinal "mudou" (sem saldo nenhum). As telas do painel e
+// do PDV escutam e buscam o estoque de novo pelas rotas de sempre.
+export const CANAL_ESTOQUE = "estoque-mudou";
+
+/** Depois de responder, avisa as telas abertas que o estoque mudou. */
+export function avisarEstoque() {
+  after(() => enviar([CANAL_ESTOQUE]));
+}

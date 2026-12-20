@@ -4,11 +4,19 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useEstoque, salvarConferencia } from "@/lib/estoque-store";
 import { useLojas } from "@/lib/lojas-store";
-import { useCatalogo } from "@/lib/catalogo-store";
+import {
+  salvarProduto,
+  salvarProdutoComCfg,
+  useCatalogo,
+  useCfgMapa,
+} from "@/lib/catalogo-store";
+import { acharPorCodigo, limparCodigo, nomeDoAchado, pareceCodigo } from "@/lib/codigo-barras";
+import { LeitorCodigo } from "@/components/LeitorCodigo";
+import { ModalVincular } from "@/components/ModalVincularCodigo";
 import { useQuemEntrou } from "@/lib/quem-entrou";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { confirmar } from "@/components/Dialogo";
-import type { Produto } from "@/lib/catalogo";
+import type { Produto, Variante } from "@/lib/catalogo";
 import type { AvisoConferencia, Conferencia, EstoqueDados } from "@/lib/estoque";
 import {
   avaliar,
@@ -65,6 +73,53 @@ export default function AdminConferencia() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [salva, setSalva] = useState<Conferencia | null>(null);
+
+  // Leitor de código de barras: bipa o produto e já cai na contagem dele.
+  const cfgMapa = useCfgMapa();
+  const [leitorAberto, setLeitorAberto] = useState(false);
+  const [lido, setLido] = useState<{ id: string; nota?: string } | null>(null);
+  const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
+  const [avisoLeitura, setAvisoLeitura] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  function aoLerCodigo(bruto: string) {
+    const codigo = limparCodigo(bruto);
+    if (!codigo) return;
+    const achado = acharPorCodigo(codigo, catalogo, cfgMapa);
+    setLeitorAberto(false);
+    if (!achado) {
+      // Código ainda sem produto: pergunta de qual é e grava nele.
+      setCodigoNovo(codigo);
+      setAvisoLeitura(null);
+      return;
+    }
+    setCodigoNovo(null);
+    setLido({ id: achado.produto.id, nota: achado.variante ? `Variação lida: ${achado.variante.nome}` : undefined });
+    setAvisoLeitura({ ok: true, texto: nomeDoAchado(achado) });
+  }
+
+  async function vincularCodigo(p: Produto, v?: Variante) {
+    const codigo = codigoNovo;
+    if (!codigo) return;
+    const cfg = cfgMapa[p.id] ?? {};
+    const r = v
+      ? await salvarProdutoComCfg(p, {
+          ...cfg,
+          variantes: (cfg.variantes ?? []).map((x) => (x.id === v.id ? { ...x, codigoBarras: codigo } : x)),
+        })
+      : await salvarProduto({ ...p, codigoBarras: codigo });
+    setCodigoNovo(null);
+    if (!r.ok) {
+      setAvisoLeitura({
+        ok: false,
+        texto: /perfil/i.test(r.erro ?? "")
+          ? "Só o administrador liga um código novo a um produto. Ache o produto pela busca e avise o administrador."
+          : `Não foi possível gravar o código: ${r.erro ?? "tente de novo"}`,
+      });
+      return;
+    }
+    setLido({ id: p.id, nota: `Código ${codigo} gravado neste produto.` });
+    setAvisoLeitura({ ok: true, texto: `Código gravado em ${v ? `${p.nome} — ${v.nome}` : p.nome}` });
+  }
 
   // Lojas para conferir (e "sem loja" se houver estoque antigo sem loja).
   const opcoesLoja = useMemo(() => {
@@ -280,7 +335,8 @@ export default function AdminConferencia() {
           </button>
           <h1 className="mt-1 font-headline-lg text-headline-lg text-primary">{nomeLoja(lojaId)}</h1>
           <p className="text-body-md text-on-surface-variant">
-            Conte o que tem na prateleira, por vencimento. A contagem fica guardada neste aparelho até
+            Conte o que tem na prateleira, por vencimento. Toque em <b>Ler código</b> para bipar o
+            produto e cair direto na quantidade dele. A contagem fica guardada neste aparelho até
             salvar.
           </p>
         </div>
@@ -326,11 +382,99 @@ export default function AdminConferencia() {
           <input
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            placeholder="Buscar produto"
+            onKeyDown={(e) => {
+              // Leitor de mão: digita o código e manda Enter.
+              if (e.key === "Enter" && pareceCodigo(busca)) {
+                e.preventDefault();
+                aoLerCodigo(busca);
+                setBusca("");
+              }
+            }}
+            placeholder="Buscar produto ou bipar o código"
             className="min-w-[9rem] flex-grow rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1.5 text-label-sm outline-none focus:border-primary"
           />
+          <button
+            type="button"
+            onClick={() => {
+              setAvisoLeitura(null);
+              setLeitorAberto(true);
+            }}
+            className="flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-label-sm font-semibold text-on-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]">barcode_scanner</span>
+            Ler código
+          </button>
         </div>
       </div>
+
+      {avisoLeitura && !avisoLeitura.ok && (
+        <p role="alert" className="rounded-lg bg-error-container/50 p-sm text-label-md text-on-error-container">
+          {avisoLeitura.texto}
+        </p>
+      )}
+
+      {lido && (
+        <section
+          aria-label="Produto lido"
+          data-produto-lido
+          className="space-y-2 rounded-2xl border-2 border-primary/50 bg-primary/5 p-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <p className="flex items-center gap-1 whitespace-nowrap text-label-md font-semibold text-primary">
+              <span className="material-symbols-outlined text-[18px]">barcode_scanner</span>
+              Produto lido
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAvisoLeitura(null);
+                  setLeitorAberto(true);
+                }}
+                className="flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-label-sm font-semibold text-on-primary"
+              >
+                Ler o próximo
+              </button>
+              <button
+                type="button"
+                onClick={() => setLido(null)}
+                className="rounded-full border border-outline-variant px-3 py-1.5 text-label-sm text-on-surface"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+          {lido.nota && <p className="px-1 text-label-sm text-on-surface-variant">{lido.nota}</p>}
+          <CartaoProduto
+            key={`lido-${lido.id}`}
+            produtoId={lido.id}
+            produto={porId.get(lido.id)}
+            sistema={linhasDoSistema(estoque.lotes, lido.id, lojaId)}
+            contagem={rascunho.contagens[lido.id]}
+            minimoAtual={estoque.minimos[lido.id]}
+            onChange={(c) => mudarContagem(lido.id, c)}
+            autoFoco
+          />
+        </section>
+      )}
+
+      {leitorAberto && (
+        <LeitorCodigo
+          titulo="Ler o código do produto"
+          aviso={avisoLeitura}
+          onLer={aoLerCodigo}
+          onFechar={() => setLeitorAberto(false)}
+        />
+      )}
+      {codigoNovo && (
+        <ModalVincular
+          codigo={codigoNovo}
+          produtos={catalogo}
+          variantesDe={(id) => cfgMapa[id]?.variantes ?? []}
+          onFechar={() => setCodigoNovo(null)}
+          onEscolher={vincularCodigo}
+        />
+      )}
 
       {lista.length === 0 ? (
         <div className="rounded-xl border border-dashed border-outline-variant bg-surface-container-lowest p-lg text-center text-body-md text-on-surface-variant">
@@ -344,7 +488,7 @@ export default function AdminConferencia() {
           )}
         </div>
       ) : (
-        lista.map(({ id, p }) => (
+        lista.filter(({ id }) => id !== lido?.id).map(({ id, p }) => (
           <CartaoProduto
             key={id}
             produtoId={id}
@@ -550,6 +694,7 @@ function CartaoProduto({
   contagem,
   minimoAtual,
   onChange,
+  autoFoco = false,
 }: {
   produtoId: string;
   produto?: Produto;
@@ -557,6 +702,7 @@ function CartaoProduto({
   contagem?: ContagemProduto;
   minimoAtual?: number;
   onChange: (c: ContagemProduto | null) => void;
+  autoFoco?: boolean; // produto lido pelo código: o cursor já cai na quantidade
 }) {
   const un = unidadeDo(produto);
   // O que o sistema dizia quando o produto começou a ser contado (fica no
@@ -599,6 +745,7 @@ function CartaoProduto({
           <p className="text-body-lg leading-snug text-on-surface">{produto?.nome ?? produtoId}</p>
           <p className="text-caption text-on-surface-variant">
             {produto?.categoria ?? "Produto fora do catálogo"} · No sistema: {fmtQ(totalSistema)} {un}
+            {produto?.codigoBarras ? ` · Código ${produto.codigoBarras}` : ""}
           </p>
         </div>
         <span
@@ -669,6 +816,7 @@ function CartaoProduto({
                   aria-label={`Quantidade contada ${l.validade ? `do vencimento ${dataCurta(l.validade)}` : ""}`}
                   value={l.contado ?? ""}
                   placeholder="?"
+                  autoFocus={autoFoco && i === 0}
                   onChange={(e) => {
                     const v = e.target.value === "" ? null : Math.max(0, Number(e.target.value.replace(",", ".")));
                     atualizar(linhas.map((x, k) => (k === i ? { ...x, contado: Number.isFinite(v as number) || v === null ? v : null } : x)));

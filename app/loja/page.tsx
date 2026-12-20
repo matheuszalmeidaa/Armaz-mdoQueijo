@@ -18,6 +18,7 @@ import { useProdutoCfg } from "@/lib/produto-config-store";
 import { CAT_NATAL, TITULO_NATAL } from "@/lib/natal";
 import { BolinhasNatal, BrilhosNatal, SeloNatal, BolinhaIcone } from "@/components/Natal";
 import { useEstoque } from "@/lib/estoque-store";
+import { registrar } from "@/lib/jornada";
 
 const semAcento = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -136,6 +137,18 @@ export default function LojaHome() {
         .sort((a, b) => Number(b.noNome) - Number(a.noNome))
         .map((x) => x.p)
     : [];
+
+  // Medição da loja: o que o cliente buscou e se achou (quando para de digitar).
+  const totalResultados = resultados.length;
+  useEffect(() => {
+    const termo = busca.trim();
+    if (termo.length < 3) return;
+    const t = setTimeout(
+      () => registrar({ tipo: "busca", texto: termo, qtd: totalResultados }),
+      1800
+    );
+    return () => clearTimeout(t);
+  }, [busca, totalResultados]);
 
   // "Comprados anteriormente": o que este aparelho já pediu e ainda está à venda.
   const compradosAntes = compradosIds
@@ -280,7 +293,7 @@ export default function LojaHome() {
             ) : (
               <div className="mb-xl grid grid-cols-2 gap-gutter sm:grid-cols-3 lg:grid-cols-4 lg:gap-md xl:grid-cols-5">
                 {resultados.map((p) => (
-                  <CardProduto key={p.id} produto={p} />
+                  <CardProduto key={p.id} produto={p} origem="busca" />
                 ))}
               </div>
             )}
@@ -342,7 +355,7 @@ export default function LojaHome() {
               <div className="no-scrollbar -mx-md mt-3 flex gap-gutter overflow-x-auto px-md pb-1 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-md lg:overflow-visible lg:px-0 xl:grid-cols-5">
                 {natalinos.slice(0, 10).map((p) => (
                   <div key={p.id} className="w-[44vw] max-w-[13rem] flex-shrink-0 lg:w-auto lg:max-w-none">
-                    <CardProduto produto={p} />
+                    <CardProduto produto={p} origem="natal" />
                   </div>
                 ))}
               </div>
@@ -371,7 +384,7 @@ export default function LojaHome() {
             <div className="no-scrollbar flex gap-gutter overflow-x-auto px-md pb-1">
               {compradosAntes.map((p) => (
                 <div key={p.id} className="w-[44vw] max-w-[13rem] flex-shrink-0">
-                  <CardProduto produto={p} />
+                  <CardProduto produto={p} origem="recompra" />
                 </div>
               ))}
             </div>
@@ -563,7 +576,13 @@ export default function LojaHome() {
   );
 }
 
-function CardProduto({ produto }: { produto: Produto }) {
+function CardProduto({
+  produto,
+  origem = "vitrine",
+}: {
+  produto: Produto;
+  origem?: string; // de onde o cliente adicionou (vai com o pedido)
+}) {
   const router = useRouter();
   const { add } = useCart();
   const cfgP = useProdutoCfg(produto.id);
@@ -589,6 +608,7 @@ function CardProduto({ produto }: { produto: Produto }) {
         img: produto.img,
         qtd: 1,
         precoLinha: produto.preco,
+        origem,
       });
     }
   }

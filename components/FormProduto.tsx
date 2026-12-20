@@ -12,6 +12,7 @@ import {
   type Produto,
   type FaixaAtacado,
 } from "@/lib/catalogo";
+import { videoDe } from "@/lib/video";
 import { useConfig, atualizarConfig } from "@/lib/config-store";
 import { perguntar } from "@/components/Dialogo";
 import {
@@ -326,18 +327,18 @@ export function FormProduto({
     const base = {
       id,
       nome: nome.trim(),
-      produtor: produtor.trim() || undefined,
+      produtor: produtor.trim(),
       categoria,
       categoriasExtras: inicial?.categoriasExtras?.filter((c) => c !== categoria),
       icone: iconeSel || ICONE_CATEGORIA[categoria] || "nutrition",
       img: fotos[0]?.url ?? "",
       descricao: descricao.trim() || undefined,
       nota: inicial?.nota,
-      origem: origem.trim() || undefined,
+      origem: origem.trim(),
       intensidade: inicial?.intensidade,
       novidade: novidade || undefined,
       esgotado: esgotado || undefined,
-      acompanhamentos: acompanhamentos.length ? acompanhamentos : undefined,
+      acompanhamentos,
       codigoBarras: limparCodigo(codigoBarras) || undefined,
       natal: natal || undefined,
       seloNatal: natal ? limparSeloNatal(seloNatal) || undefined : undefined,
@@ -378,7 +379,7 @@ export function FormProduto({
       videoUrl: videoUrl.trim() || undefined,
       fotos: fotos.length ? fotos : undefined,
       oculto: oculto || undefined,
-      harmonizacao: harmonizacao.trim() || undefined,
+      harmonizacao: harmonizacao.trim(),
       ficha:
         fabricacao.trim() || ingredientes.trim()
           ? {
@@ -1280,10 +1281,11 @@ export function FormProduto({
 
       <Secao titulo={`Acompanhamentos (até ${MAX_ACOMPANHAMENTOS})`}>
         <p className="text-label-sm text-on-surface-variant">
-          Produtos que combinam com este. Aparecem em “Combina com” na página
-          do produto e como sugestão no carrinho, com um toque para adicionar —
-          é o que aumenta o valor do pedido. Produto esgotado ou oculto some
-          sozinho das sugestões.
+          Produtos que combinam com este, em ordem. Os 3 primeiros que
+          estiverem à venda aparecem em “Combina com” na página do produto, no
+          carrinho e na oferta que surge quando o cliente adiciona este produto —
+          é o que aumenta o valor do pedido. Os outros entram quando algum esgota.
+          A lista já vem com a sugestão da casa; troque à vontade.
         </p>
 
         {acompanhamentos.length > 0 && (
@@ -1524,17 +1526,31 @@ export function FormProduto({
       {/* Mídia — vídeo do produto */}
       <Secao titulo="Mídia (vídeo do produto)">
         <p className="text-label-sm text-on-surface-variant">
-          Cole a URL de um vídeo (.mp4). O cliente vê um botão de play na foto do
-          produto. Upload de arquivo entra com o Supabase.
+          Cole o link de um Reels ou post do Instagram da loja (abra o vídeo, toque
+          em Compartilhar → Copiar link). Também aceita YouTube ou um arquivo .mp4.
+          O cliente vê o botão “Ver vídeo” na foto do produto; o vídeo só carrega
+          quando ele toca.
         </p>
-        <Campo rotulo="Vídeo (URL .mp4)">
+        <Campo rotulo="Link do vídeo (Instagram, YouTube ou .mp4)">
           <input
             value={videoUrl}
             onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="https://.../video.mp4"
+            placeholder="https://www.instagram.com/reel/…"
+            inputMode="url"
             className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60"
           />
         </Campo>
+        {videoUrl.trim() !== "" && (
+          <p className={`text-label-sm ${videoDe(videoUrl) ? "text-tertiary" : "text-danger-red"}`}>
+            {(() => {
+              const v = videoDe(videoUrl);
+              if (!v) return "Não reconheci esse link. Use o link de um Reels/post do Instagram, do YouTube ou de um arquivo .mp4.";
+              if (v.tipo === "instagram") return "Vídeo do Instagram reconhecido. O perfil precisa ser público para o cliente ver.";
+              if (v.tipo === "youtube") return "Vídeo do YouTube reconhecido.";
+              return "Arquivo de vídeo.";
+            })()}
+          </p>
+        )}
       </Secao>
 
       {/* Variantes */}

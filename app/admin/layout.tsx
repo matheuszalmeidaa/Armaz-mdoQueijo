@@ -27,6 +27,7 @@ const NAV = [
   { href: "/admin/lojas", icon: "storefront", label: "Lojas" },
   { href: "/admin/clientes", icon: "group", label: "Clientes" },
   { href: "/admin/relatorios", icon: "bar_chart", label: "Relatórios" },
+  { href: "/admin/analises", icon: "insights", label: "Análises" },
   { href: "/admin/qrcode", icon: "qr_code_2", label: "QR do cardápio" },
   { href: "/admin/equipe", icon: "badge", label: "Equipe" },
   { href: "/admin/configuracoes", icon: "settings", label: "Configurações" },
@@ -36,8 +37,8 @@ const NAV = [
 const GRUPOS = [
   { titulo: "Operação", de: 0, ate: 3 },
   { titulo: "Catálogo", de: 3, ate: 8 },
-  { titulo: "Clientes e números", de: 8, ate: 10 },
-  { titulo: "Loja", de: 10, ate: 13 },
+  { titulo: "Clientes e números", de: 8, ate: 11 },
+  { titulo: "Loja", de: 11, ate: 14 },
 ];
 
 export default function AdminLayout({

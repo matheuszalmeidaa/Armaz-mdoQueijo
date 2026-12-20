@@ -4,11 +4,13 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { CupomAplicavel } from "./regras";
 import { rastrear, reais } from "./pixel";
+import { registrar } from "./jornada";
 
 export type ItemCarrinho = {
   key: string; // produtoId + peso (para diferenciar pesos do mesmo produto)
@@ -20,7 +22,15 @@ export type ItemCarrinho = {
   qtd: number; // produtos por unidade
   precoLinha: number; // preço já calculado desta linha (inclui adicionais)
   adicionais?: { nome: string; preco: number }[]; // complementos escolhidos
+  // De onde o item entrou no carrinho: "vitrine", "produto", "busca",
+  // "recompra" ou "combina-oferta" / "combina-produto" / "combina-carrinho".
+  // Vai com o pedido: é como a loja sabe o que o "Combina com" vendeu.
+  origem?: string;
+  combinaDe?: string; // produto que puxou a sugestão (quando veio do combina)
 };
+
+// Última adição ao carrinho (a oferta do "Combina com" reage a ela).
+export type UltimaAdicao = { produtoId: string; nome: string; origem?: string; em: number };
 
 export type DadosCheckout = {
   nome?: string;
@@ -47,6 +57,7 @@ export type DadosCheckout = {
 
 type CartCtx = {
   itens: ItemCarrinho[];
+  ultimaAdicao: UltimaAdicao | null;
   add: (item: ItemCarrinho) => void;
   alterarQtd: (key: string, delta: number) => void;
   remover: (key: string) => void;
@@ -68,6 +79,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     modo: "entrega",
   });
   const [hidratado, setHidratado] = useState(false);
+  const [ultimaAdicao, setUltimaAdicao] = useState<UltimaAdicao | null>(null);
 
   // Carrega do localStorage no cliente
   useEffect(() => {
@@ -89,6 +101,32 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (hidratado) localStorage.setItem(DADOS_KEY, JSON.stringify(dados));
   }, [dados, hidratado]);
 
+  // Retrato do carrinho para a medição da loja (só produtos e valores): é o
+  // que permite ver os carrinhos que ficaram pelo caminho. Um carrinho que
+  // nunca teve nada não gera retrato.
+  const teveItens = useRef(false);
+  useEffect(() => {
+    if (!hidratado) return;
+    if (itens.length) teveItens.current = true;
+    else if (!teveItens.current) return;
+    const t = setTimeout(() => {
+      registrar({
+        tipo: "carrinho",
+        valor: reais(itens.reduce((s, x) => s + x.precoLinha, 0)),
+        qtd: itens.reduce((s, x) => s + x.qtd, 0),
+        dados: {
+          itens: itens.map((x) => ({
+            p: x.produtoId,
+            n: x.nome,
+            q: x.qtd,
+            v: reais(x.precoLinha),
+          })),
+        },
+      });
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [itens, hidratado]);
+
   const setDados = (patch: Partial<DadosCheckout>) =>
     setDadosState((prev) => ({ ...prev, ...patch }));
 
@@ -100,6 +138,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
       contents: [{ id: item.produtoId, quantity: item.qtd }],
       value: reais(item.precoLinha),
       currency: "BRL",
+    });
+    registrar({
+      tipo: "add",
+      produto: item.produtoId,
+      origem: item.origem,
+      valor: reais(item.precoLinha),
+      qtd: item.qtd,
+      dados: item.combinaDe ? { de: item.combinaDe } : undefined,
+    });
+    setUltimaAdicao({
+      produtoId: item.produtoId,
+      nome: item.nome,
+      origem: item.origem,
+      em: Date.now(),
     });
     setItens((prev) => {
       const i = prev.findIndex((x) => x.key === item.key);
@@ -127,8 +179,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  const remover = (key: string) =>
+  const remover = (key: string) => {
+    const item = itens.find((x) => x.key === key);
+    if (item) registrar({ tipo: "tira", produto: item.produtoId, valor: reais(item.precoLinha) });
     setItens((prev) => prev.filter((x) => x.key !== key));
+  };
   const limpar = () => setItens([]);
 
   const total = itens.reduce((s, x) => s + x.precoLinha, 0);
@@ -136,7 +191,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider
-      value={{ itens, add, alterarQtd, remover, limpar, total, qtdItens, dados, setDados }}
+      value={{
+        itens,
+        ultimaAdicao,
+        add,
+        alterarQtd,
+        remover,
+        limpar,
+        total,
+        qtdItens,
+        dados,
+        setDados,
+      }}
     >
       {children}
     </Ctx.Provider>

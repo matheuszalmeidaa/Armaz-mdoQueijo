@@ -28,14 +28,20 @@ type Base = {
   // Código de barras da embalagem (EAN/UPC ou etiqueta própria): o PDV lança a
   // venda lendo o código com a câmera do celular ou com um leitor.
   codigoBarras?: string;
-  // Acompanhamentos: até 3 produtos que combinam com este (ex.: provolone →
-  // geleia de pimenta, mel, salame). Aparecem na página do produto e no
-  // carrinho para o cliente levar junto.
+  // "Combina com": até 5 produtos, em ordem (ex.: provolone → geleia de
+  // pimenta, mel, salame). Aparecem os 3 primeiros que estiverem à venda — na
+  // página do produto, no carrinho e na oferta ao adicionar; os outros entram
+  // quando algum esgota. Lista vazia = o lojista não quer sugestão neste produto.
   acompanhamentos?: string[];
   vinculadoId?: string; // formato antigo (1 só sugestão); lido como acompanhamento
+  // Por que combinam (frase curta da curadoria, mostrada junto das sugestões).
+  combinaMotivo?: string;
+  // Prêmio ou medalha citados na descrição (ex.: "Medalha de ouro no Prêmio do Fromage").
+  premio?: string;
 };
 
-export const MAX_ACOMPANHAMENTOS = 3;
+export const MAX_ACOMPANHAMENTOS = 5; // quantos o produto guarda
+export const ACOMPANHAMENTOS_VISIVEIS = 3; // quantos aparecem de cada vez
 
 export type Produto = Base &
   (
@@ -135,7 +141,7 @@ export const naCategoria = (p: Produto, categoria: string) =>
 // Aceita o formato antigo, que guardava uma única sugestão.
 export function idsAcompanhamentos(p?: Produto): string[] {
   if (!p) return [];
-  const ids = p.acompanhamentos?.length
+  const ids = Array.isArray(p.acompanhamentos)
     ? p.acompanhamentos
     : p.vinculadoId
       ? [p.vinculadoId]

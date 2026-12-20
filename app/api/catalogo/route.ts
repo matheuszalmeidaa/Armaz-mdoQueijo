@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, texto } from "@/lib/guarda";
+import { aplicarCuradoria } from "@/lib/curadoria";
+import type { Produto as ProdutoCatalogo } from "@/lib/catalogo";
 
 export const dynamic = "force-dynamic";
 
@@ -97,7 +99,9 @@ export async function GET() {
   const produtos = linhas.map((r) => r.dados).filter(Boolean);
   const cfg: Record<string, unknown> = {};
   for (const r of linhas) if (r.cfg && r.app_id) cfg[r.app_id] = r.cfg;
-  return NextResponse.json({ produtos, cfg });
+  // O que o lojista ainda não preencheu vem da curadoria da casa (combina com,
+  // fabricante, origem…). O que está no cadastro sempre ganha.
+  return NextResponse.json(aplicarCuradoria(produtos as unknown as ProdutoCatalogo[], cfg));
 }
 
 // PUT /api/catalogo — o painel SALVA produtos: { produtos: [...], cfg: {id: {...}} }.

@@ -20,6 +20,7 @@ import { useProdutoInicial } from "@/components/ProdutoInicial";
 import { SeloNatal } from "@/components/Natal";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
+import { videoDe } from "@/lib/video";
 import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
 import { useEstoque } from "@/lib/estoque-store";
 import { rastrear, reais } from "@/lib/pixel";
@@ -62,6 +63,7 @@ export default function ProdutoPage() {
   );
   const [varId, setVarId] = useState<string | null>(null);
   const [mostrarVideo, setMostrarVideo] = useState(false);
+  const video = videoDe(cfgP.videoUrl);
 
   // Pixel: produto visto (uma vez por produto aberto).
   const pid = produto?.id;
@@ -148,14 +150,29 @@ export default function ProdutoPage() {
       <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-xl lg:px-md lg:pt-lg">
         {/* Imagem / vídeo */}
         <div className="relative m-md overflow-hidden rounded-xl lg:m-0 lg:sticky lg:top-24">
-          {mostrarVideo && cfgP.videoUrl ? (
-            <video
-              src={cfgP.videoUrl}
-              controls
-              autoPlay
-              playsInline
-              className="aspect-square w-full bg-black object-cover"
-            />
+          {mostrarVideo && video ? (
+            video.tipo === "arquivo" ? (
+              <video
+                src={video.src}
+                controls
+                autoPlay
+                playsInline
+                className="aspect-square w-full bg-black object-cover"
+              />
+            ) : (
+              // Instagram / YouTube: só carrega depois do toque em "Ver vídeo".
+              <iframe
+                src={video.embed}
+                title={`Vídeo: ${produto.nome}`}
+                loading="lazy"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+                className={`w-full border-0 bg-surface-container ${
+                  video.tipo === "instagram" ? "h-[34rem] sm:h-[38rem]" : "aspect-video"
+                }`}
+              />
+            )
           ) : (
             <ProdutoImagem
               src={imgSrc}
@@ -165,10 +182,14 @@ export default function ProdutoPage() {
               iconSize={96}
             />
           )}
-          {cfgP.videoUrl && (
+          {video && (
             <button
               onClick={() => setMostrarVideo((v) => !v)}
-              className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5 text-label-md text-white backdrop-blur active:scale-95"
+              className={`absolute right-3 flex items-center gap-1 rounded-full px-3 py-1.5 text-label-md backdrop-blur active:scale-95 ${
+                mostrarVideo
+                  ? "top-3 bg-black/70 text-white"
+                  : "bottom-3 bg-white/95 font-semibold text-primary shadow-md"
+              }`}
             >
               <span className="material-symbols-outlined text-[18px]">
                 {mostrarVideo ? "image" : "play_circle"}
@@ -313,8 +334,8 @@ function Detalhes({
   const texto = descricao || produto.descricao;
   const [compartilhado, setCompartilhado] = useState(false);
   const infos = [
-    produto.produtor && { icone: "storefront", rotulo: "Produzido por", valor: produto.produtor },
-    produto.origem && { icone: "location_on", rotulo: "Origem", valor: produto.origem },
+    produto.produtor && { icone: "agriculture", rotulo: "Quem faz", valor: produto.produtor },
+    produto.origem && { icone: "location_on", rotulo: "De onde vem", valor: produto.origem },
     produto.intensidade && { icone: "eco", rotulo: "Intensidade", valor: produto.intensidade },
   ].filter(Boolean) as { icone: string; rotulo: string; valor: string }[];
 
@@ -365,6 +386,16 @@ function Detalhes({
         </div>
       )}
 
+      {produto.premio && (
+        <p className="mt-sm flex items-start gap-sm rounded-xl border border-[#dcae4a]/60 bg-[#fdf6e3] px-md py-3 text-body-md text-on-surface">
+          <span className="material-symbols-outlined shrink-0 text-[22px] text-[#b8860b]">workspace_premium</span>
+          <span>
+            <span className="block text-caption uppercase tracking-wide text-on-surface-variant">Premiado</span>
+            {produto.premio}
+          </span>
+        </p>
+      )}
+
       <button
         onClick={compartilhar}
         className="mt-md flex w-full items-center justify-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest py-3 text-label-md text-primary active:scale-[0.99]"
@@ -396,7 +427,7 @@ function InfoCard({
         <span className="block text-caption uppercase tracking-wide text-on-surface-variant">
           {rotulo}
         </span>
-        <span className="block truncate text-label-md text-on-surface">
+        <span className="line-clamp-2 block text-label-md text-on-surface">
           {valor}
         </span>
       </div>
@@ -528,6 +559,7 @@ function SeletorPeso({
       pesoG: peso,
       qtd: 1,
       precoLinha: total,
+      origem: "produto",
       adicionais: escolhidos.map((a) => ({ nome: a.nome, preco: a.preco })),
     });
     router.push("/loja");
@@ -659,6 +691,7 @@ function SeletorUnidade({
       img: variante?.fotoUrl || produto.img,
       qtd,
       precoLinha: total,
+      origem: "produto",
       adicionais: escolhidos.map((a) => ({ nome: a.nome, preco: a.preco })),
     });
     router.push("/loja");

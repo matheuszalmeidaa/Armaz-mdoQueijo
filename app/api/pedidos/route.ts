@@ -8,7 +8,7 @@ import {
   muitasTentativas,
   SEM_CACHE,
 } from "@/lib/guarda";
-import { montarPedido } from "@/lib/pedido-servidor";
+import { CAMPOS_JORNADA, montarPedido } from "@/lib/pedido-servidor";
 import { avisarMudanca, canalPainel } from "@/lib/ao-vivo-servidor";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +61,17 @@ export async function POST(request: Request) {
   const registro = montado.registro;
 
   let { data, error } = await db.from("pedidos").insert(registro).select().single();
+
+  // Banco sem as colunas da medição (etapa 9 ainda não rodada): grava o pedido
+  // completo, só sem elas.
+  if (
+    error &&
+    /column .* does not exist|Could not find/i.test(error.message) &&
+    CAMPOS_JORNADA.some((c) => c in registro)
+  ) {
+    for (const c of CAMPOS_JORNADA) delete registro[c];
+    ({ data, error } = await db.from("pedidos").insert(registro).select().single());
+  }
 
   // Resiliência: se alguma coluna nova ainda não existir no banco, remove os
   // campos opcionais e tenta de novo — o pedido NUNCA deixa de ser salvo por isso.

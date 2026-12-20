@@ -53,6 +53,12 @@ export function limparItens(bruto: unknown): Record<string, unknown>[] {
     }
     const produtoId = texto(o.produtoId, 120);
     if (produtoId) item.produtoId = produtoId;
+    // De onde o item entrou no carrinho (ex.: "combina-oferta") e, quando veio
+    // do "Combina com", de qual produto.
+    const origem = texto(o.origem, 24);
+    if (/^[a-z][a-z-]{1,23}$/.test(origem)) item.origem = origem;
+    const combinaDe = texto(o.combinaDe, 120);
+    if (combinaDe && item.origem) item.combinaDe = combinaDe;
     if (o.unidade === "kg" || o.unidade === "un") item.unidade = o.unidade;
     for (const campo of ["qtdNum", "precoUnit", "desconto", "pesoRealG", "baixaQtd"]) {
       if (o[campo] === undefined || o[campo] === null) continue;
@@ -77,6 +83,9 @@ export function limparHistorico(bruto: unknown): { em: number; texto: string }[]
 }
 
 export type RegistroPedido = Record<string, unknown>;
+
+// Colunas da medição: se o banco ainda não as tiver, o pedido é gravado sem elas.
+export const CAMPOS_JORNADA = ["visitante", "sessao"] as const;
 
 // Monta o registro a gravar. `admin` = veio do painel/PDV (com login).
 // O cliente da loja NUNCA define status, pagamento ou histórico: o pedido dele
@@ -119,6 +128,11 @@ export function montarPedido(
       ? limparHistorico(b.historico)
       : [{ em: Date.now(), texto: "Pedido criado" }],
   };
+  // Códigos anônimos do aparelho (medição da loja): ligam o pedido à visita.
+  for (const campo of CAMPOS_JORNADA) {
+    const v = texto(b[campo], 40);
+    if (/^[a-z0-9-]{16,40}$/i.test(v)) registro[campo] = v;
+  }
   // O aparelho pode mandar o id que já usou (para o link/WhatsApp baterem).
   if (typeof b.id === "string" && UUID_RE.test(b.id)) registro.id = b.id.toLowerCase();
   return { registro };

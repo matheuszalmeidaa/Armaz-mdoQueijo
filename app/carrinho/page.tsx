@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCart } from "@/lib/cart";
-import { brl, gramas, getProduto } from "@/lib/catalogo";
+import { brl, gramas, getProduto, type Produto } from "@/lib/catalogo";
 import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
 import { estaEsgotado } from "@/lib/badges";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
@@ -48,8 +48,7 @@ export default function Carrinho() {
   // carrinho (até 3; sem os que já estão no carrinho, ocultos ou esgotados).
   const vinculados = useAcompanhamentos(
     itens.map((i) => i.produtoId),
-    itens.map((i) => i.produtoId),
-    3
+    itens.map((i) => i.produtoId)
   );
 
   // Sem acompanhamento cadastrado: sugestão genérica (unidades disponíveis que
@@ -63,7 +62,11 @@ export default function Carrinho() {
       !estaEsgotado(p.id)
   ).slice(0, 2);
 
-  const sugestoes = vinculados.length > 0 ? vinculados : genericos;
+  // Do "Combina com": leva a marca até o pedido. Genérico: é só "leve também".
+  const sugestoes: { produto: Produto; de?: string; origem: string }[] =
+    vinculados.length > 0
+      ? vinculados.map((v) => ({ ...v, origem: "combina-carrinho" }))
+      : genericos.map((produto) => ({ produto, origem: "leve-tambem" }));
   const tituloUpsell =
     vinculados.length > 0 ? "Combina com seu pedido" : "Leve também";
 
@@ -240,8 +243,14 @@ export default function Carrinho() {
                 {tituloUpsell}
               </h3>
               <ul className="space-y-sm">
-                {sugestoes.map((p) => (
-                  <ItemAcompanhamento key={p.id} produto={p} noCarrinho={false} />
+                {sugestoes.map((s) => (
+                  <ItemAcompanhamento
+                    key={s.produto.id}
+                    produto={s.produto}
+                    noCarrinho={false}
+                    origem={s.origem}
+                    de={s.de}
+                  />
                 ))}
               </ul>
             </section>
