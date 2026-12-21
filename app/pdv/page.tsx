@@ -33,6 +33,7 @@ import {
   pareceCodigo,
 } from "@/lib/codigo-barras";
 import { LeitorCodigo } from "@/components/LeitorCodigo";
+import { useLeitorDeMao } from "@/lib/leitor-de-mao";
 import { ModalVincular } from "@/components/ModalVincularCodigo";
 import { lojaAbertaAgora, useConfig } from "@/lib/config-store";
 import { useMontado } from "@/lib/montado";
@@ -218,6 +219,13 @@ export default function PDV() {
     else clicarProduto(achado.produto);
     setAvisoLeitura({ ok: true, texto: `+ ${nomeDoAchado(achado)}` });
   }
+
+  // Leitor de mão: bipou, lançou — sem precisar clicar na busca antes. Fica
+  // em espera enquanto uma janela pede uma escolha (peso, variação, desconto…).
+  useLeitorDeMao(
+    aoLerCodigo,
+    !vincularAberto && !produtoPeso && !variantesDe && !ajusteAberto && !fecharAberto && !entregaOk
+  );
 
   // Liga o código lido a um produto (ou variação) e já lança na venda.
   async function vincularCodigo(p: Produto, v?: Variante) {

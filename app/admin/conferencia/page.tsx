@@ -12,6 +12,7 @@ import {
 } from "@/lib/catalogo-store";
 import { acharPorCodigo, limparCodigo, nomeDoAchado, pareceCodigo } from "@/lib/codigo-barras";
 import { LeitorCodigo } from "@/components/LeitorCodigo";
+import { useLeitorDeMao } from "@/lib/leitor-de-mao";
 import { ModalVincular } from "@/components/ModalVincularCodigo";
 import { useQuemEntrou } from "@/lib/quem-entrou";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
@@ -96,6 +97,10 @@ export default function AdminConferencia() {
     setLido({ id: achado.produto.id, nota: achado.variante ? `Variação lida: ${achado.variante.nome}` : undefined });
     setAvisoLeitura({ ok: true, texto: nomeDoAchado(achado) });
   }
+
+  // Leitor de mão: bipa de qualquer lugar da tela, mesmo com o cursor na
+  // quantidade de outro produto (o número do código não entra na contagem).
+  useLeitorDeMao(aoLerCodigo, etapa === "contando" && !codigoNovo);
 
   async function vincularCodigo(p: Produto, v?: Variante) {
     const codigo = codigoNovo;

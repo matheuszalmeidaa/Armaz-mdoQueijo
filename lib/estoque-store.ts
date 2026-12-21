@@ -150,6 +150,70 @@ export function registrarChegada(
   publicar();
 }
 
+// Chegada com confirmação: busca o estoque mais novo, soma os lotes recebidos
+// (cada um na sua loja) e grava ESPERANDO o servidor confirmar — a tela só diz
+// "registrado" quando registrou mesmo. Usada na chegada pelo leitor, onde um
+// produto vem atrás do outro e dois aparelhos podem receber ao mesmo tempo.
+export async function registrarChegadaConfirmada(
+  produtoId: string,
+  entradas: { lojaId?: string; qtd: number; validade?: string; codigo?: string }[]
+): Promise<{ ok: true } | { ok: false; erro: string }> {
+  const validas = entradas.filter((e) => e.qtd > 0);
+  if (!validas.length) return { ok: false, erro: "Informe a quantidade que chegou." };
+  await refetch();
+  if (modoServidor !== false && !completo)
+    return {
+      ok: false,
+      erro: "Não deu para carregar o estoque atual do servidor. Confira a internet e tente de novo.",
+    };
+  const agora = Date.now();
+  const novos: Lote[] = validas.map((e) => ({
+    id: crypto.randomUUID(),
+    produtoId,
+    lojaId: e.lojaId || undefined,
+    qtd: e.qtd,
+    usado: 0,
+    entradaEm: agora,
+    validade: e.validade || undefined,
+    codigo: e.codigo || undefined,
+  }));
+  // Um movimento de entrada por loja.
+  const porLoja = new Map<string, number>();
+  for (const l of novos) porLoja.set(l.lojaId ?? "", (porLoja.get(l.lojaId ?? "") ?? 0) + l.qtd);
+  const movimentos: Movimento[] = [...porLoja].map(([loja, qtd]) => ({
+    id: crypto.randomUUID(),
+    tipo: "entrada",
+    produtoId,
+    qtd,
+    destinoLojaId: loja || undefined,
+    em: agora,
+  }));
+  const dados: EstoqueDados = {
+    ...cache,
+    lotes: [...cache.lotes, ...novos],
+    movimentos: [...movimentos, ...cache.movimentos],
+  };
+  if (modoServidor !== false) {
+    try {
+      const res = await fetch("/api/estoque", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ saldos: dados }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        return { ok: false, erro: j.error || `O servidor recusou (erro ${res.status}).` };
+      }
+    } catch {
+      return { ok: false, erro: "Sem conexão. Nada foi registrado; tente de novo." };
+    }
+  }
+  cache = dados;
+  setEstoqueLive(cache);
+  notificar();
+  return { ok: true };
+}
+
 // Transfere `qtd` de um produto da loja ORIGEM para a loja DESTINO.
 // Consome os lotes da origem em FEFO (validade mais próxima primeiro),
 // REDUZINDO a quantidade deles (não conta como venda), e cria lotes
