@@ -10,6 +10,7 @@ import { PainelPedido } from "@/components/PainelPedido";
 import { ComandaTermica } from "@/components/ComandaTermica";
 import { useEstoque } from "@/lib/estoque-store";
 import { avisosEstoquePedido } from "@/lib/estoque-pedido";
+import { BotaoAvisos } from "@/components/AvisosDePedido";
 
 // --- Alerta sonoro (um único AudioContext, destravado no 1º gesto) ---
 let audioCtx: AudioContext | null = null;
@@ -164,7 +165,8 @@ export default function Recebimento() {
             Painel operacional ao vivo. Quando entra um pedido novo, toca o alerta.
           </p>
         </div>
-        <div className="flex items-center gap-sm">
+        <div className="flex flex-wrap items-center gap-sm">
+          <BotaoAvisos />
           <button
             onClick={alternarAutoPrint}
             title="Imprime a comanda automaticamente quando entra um pedido novo"

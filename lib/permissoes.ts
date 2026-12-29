@@ -43,6 +43,9 @@ const API_VENDEDOR: { metodo: string[]; caminho: RegExp }[] = [
   { metodo: ["GET", "PUT"], caminho: /^\/api\/estoque$/ },
   { metodo: ["GET"], caminho: /^\/api\/(config|lojas|catalogo|vitrine)$/ },
   { metodo: ["POST"], caminho: /^\/api\/(sair|cupom)$/ },
+  // avisos de pedido no próprio celular (ligar, testar, desligar)
+  { metodo: ["GET", "POST", "DELETE"], caminho: /^\/api\/avisos$/ },
+  { metodo: ["POST"], caminho: /^\/api\/avisos\/teste$/ },
 ];
 
 export function apiPermitida(

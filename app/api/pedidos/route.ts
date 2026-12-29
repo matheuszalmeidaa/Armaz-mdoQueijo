@@ -10,6 +10,7 @@ import {
 } from "@/lib/guarda";
 import { CAMPOS_JORNADA, montarPedido } from "@/lib/pedido-servidor";
 import { avisarMudanca, canalPainel } from "@/lib/ao-vivo-servidor";
+import { avisarEquipeDoPedido } from "@/lib/avisos-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,9 @@ export async function POST(request: Request) {
     );
   }
   avisarMudanca(data?.id); // pedido novo aparece no painel na hora
+  // Pedido feito pelo cliente: toca o aviso nos celulares da equipe. (Venda
+  // lançada pela própria equipe, no PDV ou no painel, não avisa.)
+  if (!admin) avisarEquipeDoPedido(data);
   // Quem não é do painel recebe só a confirmação (sem devolver os dados).
   return NextResponse.json(
     admin ? { pedido: data } : { ok: true, id: data?.id, numero: data?.numero },

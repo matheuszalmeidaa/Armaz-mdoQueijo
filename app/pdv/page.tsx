@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AppDoPainel, useAvisosEmDia } from "@/components/AvisosDePedido";
 import { useMemo, useState } from "react";
 import {
   CATEGORIAS,
@@ -105,6 +106,7 @@ const caixaZero = (): Record<string, CaixaMetodo> => ({
 });
 
 export default function PDV() {
+  useAvisosEmDia(); // aplicativo no celular: mantém os avisos de pedido em dia
   const { lojas } = useLojas();
   const [lojaAparelho, setLojaAparelho] = useLojaAparelho();
   // Nome da loja deste aparelho (para cabeçalho e cupom); cai no padrão sem loja.
@@ -390,6 +392,7 @@ export default function PDV() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
+      <AppDoPainel />
       {/* Cabeçalho */}
       <header className="flex flex-shrink-0 items-center justify-between gap-md border-b border-outline-variant/30 bg-surface px-md py-sm">
         <div className="flex items-center gap-sm">

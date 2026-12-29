@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AppDoPainel } from "@/components/AvisosDePedido";
 import { useRouter } from "next/navigation";
 
 export default function EntrarPage() {
@@ -76,6 +77,7 @@ export default function EntrarPage() {
 
   return (
     <main className="grid min-h-dvh bg-surface-container-low lg:grid-cols-[1.1fr_1fr]">
+      <AppDoPainel />
       {/* Esquerda (computador): foto real da loja */}
       <aside className="relative hidden overflow-hidden lg:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}

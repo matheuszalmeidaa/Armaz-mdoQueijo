@@ -15,6 +15,7 @@ import { DialogHost, confirmar } from "@/components/Dialogo";
 import { usePedidosLive, useConexaoPainel } from "@/lib/pedidos-store";
 import { useQuemEntrou } from "@/lib/quem-entrou";
 import { ehAdministrador, paginaPermitida } from "@/lib/permissoes";
+import { AppDoPainel, avisosAoSair, useAvisosEmDia, useIdDoAparelho } from "@/components/AvisosDePedido";
 
 const NAV = [
   { href: "/admin", icon: "dashboard", label: "Dashboard" },
@@ -64,6 +65,9 @@ export default function AdminLayout({
   const [avisoLoja, setAvisoLoja] = useState<{ ok: boolean; texto: string } | null>(null);
   // O painel está falando com o banco? (sem isso, nada salva nem chega)
   const conexao = useConexaoPainel();
+  // Aplicativo no celular: mantém em dia a inscrição dos avisos de pedido.
+  useAvisosEmDia();
+  const idAviso = useIdDoAparelho();
   const modo = modoDaLoja(cfg);
   const hoje = cfg.excecoes.find((e) => e.data === new Date().toLocaleDateString("sv-SE")) ??
     cfg.horarios[new Date().getDay()];
@@ -131,6 +135,7 @@ export default function AdminLayout({
 
   return (
     <div className="flex h-dvh overflow-hidden bg-surface-container-low">
+      <AppDoPainel />
       {/* Sidebar (desktop) */}
       <aside className="hidden w-[17rem] flex-shrink-0 flex-col border-r border-outline-variant/70 bg-surface lg:flex">
         <div className="flex items-center gap-3 px-5 pb-4 pt-5">
@@ -311,7 +316,9 @@ export default function AdminLayout({
                 {perfil !== quem && <span className="opacity-70"> · {perfil || "…"}</span>}
               </span>
             )}
-            <form action="/api/sair" method="post">
+            <form action="/api/sair" method="post" onSubmit={avisosAoSair}>
+              {/* Quem sai do painel deixa de receber aviso de pedido neste aparelho. */}
+              {idAviso && <input type="hidden" name="aviso" value={idAviso} />}
               <button
                 type="submit"
                 title="Sair"

@@ -53,6 +53,17 @@ const nextConfig: NextConfig = {
       { source: "/pedido", headers: privado },
       { source: "/pedido/:path*", headers: privado },
       { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      // Aplicativo do painel: o arquivo que recebe os avisos nunca fica em cache
+      // (o aparelho sempre pega a versão nova) e não entra em buscador.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      { source: "/painel.webmanifest", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
   // Enquanto o catálogo novo não é lançado, a bio e o Queijo do Reino levam ao

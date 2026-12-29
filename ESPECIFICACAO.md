@@ -92,7 +92,7 @@ Um painel só, que comanda PDV e delivery.
 
 ### Base & Conta (transversal)
 - ✅ Design system único · ✅ schema da espinha (SQL)
-- ⬜ Supabase (banco + login + realtime) · ⬜ login · ⬜ PWA
+- ⬜ Supabase (banco + login + realtime) · ⬜ login · ✅ PWA do painel (instalável no celular, com aviso de pedido novo)
 
 ## Modelo de dados (a espinha)
 
