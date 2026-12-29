@@ -61,6 +61,8 @@ export default function OrganizarCatalogo() {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [segmento, setSegmento] = useState<Segmento>("todos");
+  // Com o Natal desligado, a coluna e as ações de Natal só aparecem na aba "Catálogo de Natal".
+  const verNatal = cfgLoja.natalAtivo === true || segmento === "natal";
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   // Linha mexida continua na tela mesmo que a edição a tire do filtro (ex.: apagar o
   // nome com a busca ligada, ou corrigir a pendência dentro de "Com pendência").
@@ -350,12 +352,16 @@ export default function OrganizarCatalogo() {
       {selecionados.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-surface-container px-3 py-2 text-label-md">
           <span className="font-semibold">{selecionados.size} selecionado(s):</span>
-          <button onClick={() => emLote({ natal: true })} className="rounded-full border border-[#e2b74e] bg-[#fff6dc] px-3 py-1 text-[#7a3d06]">
-            Colocar no Natal
-          </button>
-          <button onClick={() => emLote({ natal: false })} className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1">
-            Tirar do Natal
-          </button>
+          {verNatal && (
+            <>
+              <button onClick={() => emLote({ natal: true })} className="rounded-full border border-[#e2b74e] bg-[#fff6dc] px-3 py-1 text-[#7a3d06]">
+                Colocar no Natal
+              </button>
+              <button onClick={() => emLote({ natal: false })} className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1">
+                Tirar do Natal
+              </button>
+            </>
+          )}
           <button onClick={() => emLote({ esgotado: true })} className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1">
             Marcar esgotado
           </button>
@@ -419,7 +425,7 @@ export default function OrganizarCatalogo() {
               <th className="px-2 py-2.5 font-medium">Produto</th>
               <th className="px-2 py-2.5 font-medium">Categoria</th>
               <th className="px-2 py-2.5 font-medium">Preço</th>
-              <th className="px-2 py-2.5 font-medium">Catálogo de Natal</th>
+              {verNatal && <th className="px-2 py-2.5 font-medium">Catálogo de Natal</th>}
               <th className="px-2 py-2.5 text-center font-medium">Novidade</th>
               <th className="px-2 py-2.5 text-center font-medium">Esgotado</th>
               <th className="px-2 py-2.5 text-center font-medium">Oculto</th>
@@ -510,6 +516,7 @@ export default function OrganizarCatalogo() {
                     <span className="px-2 text-label-sm text-on-surface-variant">por peso</span>
                   )}
                 </td>
+                {verNatal && (
                 <td className="px-2 py-2.5">
                   <div className="flex flex-col gap-1.5">
                     <button
@@ -542,6 +549,7 @@ export default function OrganizarCatalogo() {
                     )}
                   </div>
                 </td>
+                )}
                 {(["novidade", "esgotado", "oculto"] as const).map((campo) => (
                   <td key={campo} className="px-2 py-2.5 text-center">
                     <input
@@ -566,7 +574,7 @@ export default function OrganizarCatalogo() {
             ))}
             {visiveis.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-md py-xl text-center text-body-md text-on-surface-variant">
+                <td colSpan={verNatal ? 9 : 8} className="px-md py-xl text-center text-body-md text-on-surface-variant">
                   {catalogo.length === 0
                     ? "Ainda não há produtos no banco. Use Produtos → Importar para trazer o catálogo."
                     : "Nenhum produto neste filtro."}

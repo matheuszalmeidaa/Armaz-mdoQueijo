@@ -194,6 +194,8 @@ function LinhaProduto({
       : st === "baixo"
         ? "bg-warning-amber/20 text-secondary"
         : "bg-tertiary-container/30 text-tertiary";
+  // Nunca teve lote lançado: ainda não foi contado (não é o mesmo que esgotado).
+  const semContagem = lojasP.length === 0;
   const rot = st === "esgotado" ? "Esgotado" : st === "baixo" ? "Baixo" : "OK";
 
   // Estimativa em kg quando vendido por peça e há peso médio.
@@ -213,9 +215,10 @@ function LinhaProduto({
           <div>
             <p className="font-medium text-on-surface">{nome}</p>
             <span
-              className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label-sm ${corStatus}`}
+              data-estoque-situacao={semContagem ? "sem-contagem" : st}
+              className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-label-sm ${semContagem ? "bg-surface-container text-on-surface-variant" : corStatus}`}
             >
-              {rot} · {fmtQtd(saldo, un)}
+              {semContagem ? "Ainda não contado" : `${rot} · ${fmtQtd(saldo, un)}`}
               {kgEstimado !== null && (
                 <span className="text-on-surface-variant">
                   {" "}

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Produto, ProdutoCfg } from "@/lib/catalogo";
 import { brl } from "@/lib/catalogo";
-import { importarProdutos, useCatalogo } from "@/lib/catalogo-store";
+import { importarProdutos, useCatalogo, useCatalogoCarregando } from "@/lib/catalogo-store";
 import { atualizarConfig } from "@/lib/config-store";
 
 const ICONE: Record<string, string> = {
@@ -300,6 +300,8 @@ type ItemOla = { produto: Produto; cfg?: ProdutoCfg };
 type ArquivoOla = { coletadoEm: string; categorias: string[]; itens: ItemOla[] };
 
 function CatalogoOla() {
+  const carregando = useCatalogoCarregando();
+  const [mesmoAssim, setMesmoAssim] = useState(false);
   const [arquivo, setArquivo] = useState<ArquivoOla | null>(null);
   const [estado, setEstado] = useState<"carregando" | "pronto" | "importando" | "ok" | "erro" | "ausente">(
     "carregando"
@@ -349,6 +351,25 @@ function CatalogoOla() {
   }
 
   if (estado === "carregando" || estado === "ausente" || !arquivo) return null;
+
+  // Catálogo já carregado: ele acompanha o ola.click sozinho, então importar de
+  // novo não é o caminho — só aparece para quem pedir.
+  if (carregando && estado === "pronto") return null;
+  if (atuais.length > 0 && estado === "pronto" && !mesmoAssim)
+    return (
+      <section data-importar-ja-tem className="flex flex-wrap items-center gap-md rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-md">
+        <span className="material-symbols-outlined text-tertiary">check_circle</span>
+        <p className="min-w-[14rem] flex-1 text-body-md text-on-surface">
+          O catálogo já está carregado ({atuais.length} produtos) e acompanha o ola.click sozinho.{" "}
+          <a href="/admin/ola" className="font-semibold text-primary underline">
+            Conferir com o ola.click
+          </a>
+        </p>
+        <button onClick={() => setMesmoAssim(true)} className="text-label-md text-on-surface-variant underline">
+          Importar a cópia de reserva mesmo assim
+        </button>
+      </section>
+    );
 
   const total = arquivo.itens.length;
   const esgotados = arquivo.itens.filter((i) => i.produto.esgotado).length;

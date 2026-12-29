@@ -3,13 +3,23 @@
 import { useEffect, useMemo, useState } from "react";
 import QRCode from "qrcode";
 
-type Destino = { id: string; rota: string; label: string; chamada: string };
+// `fora`: endereço completo de outro site (o cardápio que está vendendo hoje).
+type Destino = { id: string; rota: string; fora?: string; label: string; chamada: string; aviso?: string };
 const DESTINOS: Destino[] = [
+  {
+    id: "ola",
+    rota: "",
+    fora: "https://armazem-do-queijo.ola.click/",
+    label: "Cardápio atual (ola.click)",
+    chamada: "Peça pelo celular",
+  },
   {
     id: "loja",
     rota: "/loja",
-    label: "Cardápio (delivery)",
+    label: "Catálogo novo",
     chamada: "Peça pelo celular",
+    aviso:
+      "O catálogo novo ainda não foi lançado para os clientes. Para imprimir e deixar na loja hoje, use o cardápio atual (ola.click).",
   },
   {
     id: "atacado",
@@ -21,7 +31,7 @@ const DESTINOS: Destino[] = [
 
 export default function QrCodePage() {
   const [origin, setOrigin] = useState("");
-  const [destinoId, setDestinoId] = useState("loja");
+  const [destinoId, setDestinoId] = useState("ola");
   const [dataUrl, setDataUrl] = useState("");
   const [copiado, setCopiado] = useState(false);
 
@@ -31,7 +41,7 @@ export default function QrCodePage() {
 
   const destino = DESTINOS.find((d) => d.id === destinoId) ?? DESTINOS[0];
   const url = useMemo(
-    () => (origin ? `${origin}${destino.rota}` : ""),
+    () => destino.fora ?? (origin ? `${origin}${destino.rota}` : ""),
     [origin, destino]
   );
 
@@ -93,6 +103,13 @@ export default function QrCodePage() {
         ))}
       </div>
 
+      {destino.aviso && (
+        <p data-qr-aviso className="no-print flex items-start gap-2 rounded-xl border border-warning-amber/50 bg-warning-amber/10 p-3 text-body-md text-on-surface">
+          <span className="material-symbols-outlined text-[20px] text-secondary">info</span>
+          {destino.aviso}
+        </p>
+      )}
+
       {/* Cartaz imprimível */}
       <div className="flex justify-center">
         <div
@@ -128,7 +145,7 @@ export default function QrCodePage() {
             ou acesse
           </p>
           <p className="break-all text-label-md font-semibold text-on-surface">
-            {url.replace(/^https?:\/\//, "")}
+            {url.replace(/^https?:\/\//, "").replace(/\/$/, "")}
           </p>
         </div>
       </div>

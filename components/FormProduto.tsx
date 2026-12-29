@@ -1078,7 +1078,8 @@ export function FormProduto({
             Marcar como <strong>Novidade</strong> (destaca com a tag na loja)
           </span>
         </label>
-        {/* Catálogo de Natal */}
+        {/* Catálogo de Natal: só com o Natal ligado na loja (ou se o produto já está marcado) */}
+        {(cfg.natalAtivo === true || natal) && (
         <div className="rounded-lg border border-[#e2b74e] bg-[#fff8e3] px-md py-2.5">
           <label className="flex items-center gap-sm">
             <input
@@ -1123,6 +1124,7 @@ export function FormProduto({
             </div>
           )}
         </div>
+        )}
         <label className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
           <input
             type="checkbox"

@@ -99,7 +99,11 @@ export default function AdminRelatorios() {
           {DIAS.map((d, i) => (
             <div key={i} className="flex flex-1 flex-col items-center gap-1">
               <span className="text-caption text-on-surface-variant">
-                {d.valor > 0 ? `${(d.valor / 1000).toFixed(1)}k` : ""}
+                {d.valor > 0
+                  ? d.valor >= 10000
+                    ? `R$ ${(d.valor / 1000).toFixed(1).replace(".", ",")} mil`
+                    : `R$ ${Math.round(d.valor).toLocaleString("pt-BR")}`
+                  : ""}
               </span>
               <div
                 className="w-full rounded-t-md bg-primary-container/30"
