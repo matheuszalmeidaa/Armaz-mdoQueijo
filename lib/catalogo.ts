@@ -13,6 +13,9 @@ type Base = {
   // que é "Trufados e patês" e também "Zero lactose"). É UM produto só — nada
   // de cadastro repetido por categoria.
   categoriasExtras?: string[];
+  // Endereço do produto no ola.click (quando difere do id): a conferência do
+  // painel usa para reconhecer o mesmo produto depois de uma troca de nome.
+  ola?: string;
   icone: string; // fallback quando a imagem falha
   img: string;
   descricao?: string;

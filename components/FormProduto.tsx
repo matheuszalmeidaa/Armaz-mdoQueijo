@@ -330,6 +330,7 @@ export function FormProduto({
       produtor: produtor.trim(),
       categoria,
       categoriasExtras: inicial?.categoriasExtras?.filter((c) => c !== categoria),
+      ola: inicial?.ola,
       icone: iconeSel || ICONE_CATEGORIA[categoria] || "nutrition",
       img: fotos[0]?.url ?? "",
       descricao: descricao.trim() || undefined,

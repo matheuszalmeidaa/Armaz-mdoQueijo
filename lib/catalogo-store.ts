@@ -129,6 +129,11 @@ async function refetch() {
   notificar();
 }
 
+/** Busca o catálogo de novo agora (depois de uma gravação feita por outra rota). */
+export function recarregarCatalogo() {
+  return refetch();
+}
+
 // true até o catálogo responder pela primeira vez — as telas mostram
 // "carregando" em vez de "não encontrado"/"vitrine vazia" nesse intervalo.
 export function useCatalogoCarregando(): boolean {
