@@ -83,12 +83,6 @@ footer a{color:var(--terra2);font-weight:600}
 
 <nav class="banners" aria-label="Seções do Armazém">
 
-  <!-- Queijo do Reino · Natal -->
-  <a class="banner esq" data-medir="reino" style="--c1:#96301e;--c2:#5a0f08;--acc:#ffcf6a" href="https://armazem-do-queijo.ola.click/tabua-de-frios/queijo-reino-cuia">
-    <div class="media"><img src="/produtos/reino.webp" alt="" loading="lazy"></div>
-    <div class="txt"><span class="pil">Natal 2026</span><h2>Queijo do <b>Reino</b></h2><p>Da Serra da Canastra · <b>R$ 50 a peça</b></p><span class="cta">Ver e pedir <i>›</i></span></div>
-  </a>
-
   <!-- Catálogo -->
   <a class="banner dir" data-medir="catalogo" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="https://armazem-do-queijo.ola.click/">
     <div class="media"><img src="/produtos/tetra.webp" alt="" loading="lazy"></div>
@@ -174,8 +168,7 @@ function medir(botao) {
   if (!ligado) return;
   try {
     fbq('trackCustom', 'CliqueBio', { botao, origem: anuncio || 'direto' });
-    if (botao === 'reino') fbq('track', 'ViewContent', { content_ids: ['queijo-reino-cuia'], content_name: 'Queijo Reino (Cuia)', content_type: 'product', value: 50, currency: 'BRL' });
-    else if (botao === 'whatsapp' || botao === 'telefone') fbq('track', 'Contact');
+    if (botao === 'whatsapp' || botao === 'telefone') fbq('track', 'Contact');
     else if (botao.startsWith('loja-')) fbq('track', 'FindLocation');
   } catch {}
 }
