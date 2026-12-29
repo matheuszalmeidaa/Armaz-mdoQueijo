@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { bateNome, brl } from "@/lib/catalogo";
 import { usePedidosLive, FLUXO } from "@/lib/pedidos-store";
 import { useCatalogo } from "@/lib/catalogo-store";
+import { useConfig } from "@/lib/config-store";
 import {
   tipoLista,
   pagamentoDe,
@@ -35,7 +36,8 @@ export default function AdminPedidos() {
   const [msg, setMsg] = useState("");
 
   // Catálogo de Natal: quais pedidos têm item marcado para o Natal.
-  const idsNatal = useMemo(() => idsDoNatal(catalogo), [catalogo]);
+  const natalLigado = useConfig().natalAtivo === true;
+  const idsNatal = useMemo(() => (natalLigado ? idsDoNatal(catalogo) : new Set<string>()), [catalogo, natalLigado]);
   const temNatal = (p: (typeof pedidos)[number]) => natalDoPedido(p.itens, idsNatal).itens > 0;
 
   const lista = useMemo(() => {
@@ -154,7 +156,7 @@ export default function AdminPedidos() {
         <div className="flex flex-wrap gap-md">
           <Filtro rotulo="Pagamento" opcoes={PAGTOS} valor={pagto} onSel={setPagto} />
           <Filtro rotulo="Período" opcoes={PERIODOS} valor={periodo} onSel={setPeriodo} />
-          <Filtro rotulo="Segmento" opcoes={SEGMENTOS} valor={segmento} onSel={setSegmento} />
+          <Filtro rotulo="Segmento" opcoes={natalLigado ? SEGMENTOS : SEGMENTOS.filter((s) => s !== "Natal")} valor={segmento} onSel={setSegmento} />
         </div>
       </div>
 

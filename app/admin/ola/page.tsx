@@ -11,13 +11,28 @@ import { recarregarCatalogo } from "@/lib/catalogo-store";
 const GRUPOS = ["esgotaram", "voltaram", "sairam", "reaparecem", "pesos", "precos", "novos"] as const;
 type Grupo = (typeof GRUPOS)[number];
 type Linha = { id: string; nome: string; categoria: string; detalhe?: string; marcar: boolean };
+type Auto = {
+  ligada: boolean;
+  ultima: string | null;
+  resultado: { quando: string; produtos: number; feitos: Record<Grupo, number> } | null;
+  erro: string | null;
+};
 type Diferencas = {
   conferidoEm: string;
   noOla: number;
   noNosso: number;
   criadosNoPainel: number;
   alerta?: string;
+  auto?: Auto;
 } & Record<Grupo, Linha[]>;
+
+const quando = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const hoje = d.toDateString() === new Date().toDateString();
+  const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return hoje ? `hoje às ${hora}` : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${hora}`;
+};
 
 const TEXTO: Record<Grupo, { titulo: string; acao: string; icone: string; cor: string }> = {
   esgotaram: { titulo: "Esgotaram", acao: "No ola.click estão esgotados. Aqui passam a aparecer como esgotados.", icone: "block", cor: "text-error" },
@@ -41,6 +56,7 @@ export default function ConferirOla() {
   const [aplicando, setAplicando] = useState(false);
   const [erro, setErro] = useState("");
   const [feito, setFeito] = useState("");
+  const [trocandoAuto, setTrocandoAuto] = useState(false);
 
   const conferir = useCallback(async () => {
     setCarregando(true);
@@ -80,6 +96,31 @@ export default function ConferirOla() {
     setMarcados((m) => ({ ...m, [g]: m[g].size === dif[g].length ? new Set() : new Set(dif[g].map((l) => l.id)) }));
   }
 
+  async function alternarAuto() {
+    if (!dif?.auto) return;
+    const ligar = !dif.auto.ligada;
+    if (!ligar) {
+      const sim = await confirmar({
+        titulo: "Desligar a atualização automática?",
+        mensagem: "O catálogo daqui deixa de acompanhar o ola.click sozinho. Você continua podendo conferir e aplicar por esta tela.",
+        okLabel: "Desligar",
+      });
+      if (!sim) return;
+    }
+    setTrocandoAuto(true);
+    setErro("");
+    try {
+      const r = await fetch("/api/ola", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auto: ligar }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
+      setDif((d) => (d ? { ...d, auto: j.auto as Auto } : d));
+    } catch (e) {
+      setErro((e as Error).message || "Não foi possível mudar a atualização automática.");
+    } finally {
+      setTrocandoAuto(false);
+    }
+  }
+
   async function aplicar() {
     if (!dif || !total) return;
     const partes = GRUPOS.filter((g) => marcados[g].size).map((g) => `${TEXTO[g].titulo.toLowerCase()}: ${marcados[g].size}`);
@@ -117,7 +158,7 @@ export default function ConferirOla() {
           <h1 className="text-headline-md font-semibold text-on-surface">Conferir com o ola.click</h1>
           <p className="mt-1 max-w-[40rem] text-body-md text-on-surface-variant">
             Compara o cardápio que está vendendo hoje no ola.click com o catálogo daqui: o que esgotou, o que voltou, o
-            que saiu, preços e produtos novos. Nada muda sem você tocar em Aplicar.
+            que saiu, preços e produtos novos.
           </p>
         </div>
         <button
@@ -152,6 +193,50 @@ export default function ConferirOla() {
               <> · {dif.criadosNoPainel} {dif.criadosNoPainel === 1 ? "criado" : "criados"} no painel (fora da conferência)</>
             )}
           </p>
+
+          {dif.auto && (
+            <div data-ola-auto={dif.auto.ligada ? "ligada" : "desligada"} className="mb-md flex items-start gap-3 rounded-2xl border border-outline-variant/60 bg-surface p-4">
+              <span className={`material-symbols-outlined mt-0.5 ${dif.auto.ligada ? "text-tertiary" : "text-on-surface-variant"}`}>
+                {dif.auto.ligada ? "autorenew" : "sync_disabled"}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-title-md font-semibold text-on-surface">
+                  Atualização automática {dif.auto.ligada ? "ligada" : "desligada"}
+                </p>
+                <p className="text-body-md text-on-surface-variant">
+                  {dif.auto.ligada
+                    ? "O catálogo daqui acompanha o ola.click sozinho, a cada meia hora: esgotados, o que saiu ou voltou, preços e produtos novos. O que vale é o que está lá. Desligue quando o catálogo novo passar a ser o oficial."
+                    : "Nada muda sozinho. Use os grupos abaixo para conferir e aplicar quando quiser."}
+                </p>
+                {dif.auto.ligada && (dif.auto.resultado || dif.auto.ultima) && (
+                  <p className="mt-1 text-caption text-on-surface-variant" data-ola-auto-ultima>
+                    {dif.auto.ultima && <>Última conferência: {quando(dif.auto.ultima)}. </>}
+                    {dif.auto.resultado && (
+                      <>
+                        Última mudança: {quando(dif.auto.resultado.quando)} ({dif.auto.resultado.produtos}{" "}
+                        {dif.auto.resultado.produtos === 1 ? "produto" : "produtos"}).
+                      </>
+                    )}
+                  </p>
+                )}
+                {dif.auto.ligada && dif.auto.erro && (
+                  <p className="mt-1 text-caption text-error" data-ola-auto-erro>
+                    Na última tentativa não deu para aplicar: {dif.auto.erro}
+                  </p>
+                )}
+              </div>
+              <button
+                onClick={alternarAuto}
+                disabled={trocandoAuto}
+                role="switch"
+                aria-checked={dif.auto.ligada}
+                aria-label="Atualização automática"
+                className={`relative mt-1 h-7 w-12 flex-shrink-0 rounded-full transition-colors disabled:opacity-50 ${dif.auto.ligada ? "bg-tertiary" : "bg-outline-variant"}`}
+              >
+                <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${dif.auto.ligada ? "left-[1.375rem]" : "left-0.5"}`} />
+              </button>
+            </div>
+          )}
 
           {dif.alerta && (
             <p role="alert" data-ola-alerta className="mb-md rounded-xl border border-error/40 bg-error-container/30 px-4 py-3 text-body-md text-on-surface">

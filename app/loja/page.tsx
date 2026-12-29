@@ -105,7 +105,7 @@ export default function LojaHome() {
   // Catálogo de Natal: os produtos que o lojista marcou. Vira uma seção no
   // topo da loja e um filtro próprio (link /loja?categoria=Natal).
   const natalinos = visiveis
-    .filter((p) => p.natal)
+    .filter((p) => cfg.natalAtivo === true && p.natal)
     .sort((a, b) => Number(Boolean(b.seloNatal)) - Number(Boolean(a.seloNatal)));
   const verNatal = natalinos.length > 0 && semAcento(catAtual) === semAcento(CAT_NATAL);
   const lista = verNatal
@@ -586,6 +586,8 @@ function CardProduto({
   const router = useRouter();
   const { add } = useCart();
   const cfgP = useProdutoCfg(produto.id);
+  // Enfeites de Natal só com o Catálogo de Natal ligado (Organizar catálogo → Natal).
+  const natal = useConfig().natalAtivo === true && Boolean(produto.natal);
   const porPeso = produto.tipo === "peso";
   const badges = badgesDe(produto.id);
   const esgotado = estaEsgotado(produto.id);
@@ -615,7 +617,7 @@ function CardProduto({
 
   return (
     <div className={`group relative flex flex-col overflow-hidden rounded-2xl border bg-surface-container-lowest transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
-        produto.natal
+        natal
           ? "border-[#dcae4a] shadow-[0_8px_24px_-10px_rgba(201,139,27,0.75)] ring-1 ring-[#f6dc94]/70"
           : "border-outline-variant/70 shadow-card"
       }`}>
@@ -633,7 +635,7 @@ function CardProduto({
           icone={produto.icone}
           className={`aspect-square w-full transition-transform duration-500 ease-mola group-hover:scale-[1.04] ${esgotado ? "opacity-50 grayscale" : ""}`}
         />
-        {produto.natal && (
+        {natal && (
           <>
             <BrilhosNatal className="pointer-events-none absolute inset-0 z-[4] h-full w-full" />
             <BolinhasNatal className="pointer-events-none absolute -top-0.5 right-1.5 z-[5] h-12 w-[4.5rem] drop-shadow-[0_2px_2px_rgba(0,0,0,0.25)]" />
@@ -670,7 +672,7 @@ function CardProduto({
       </div>
       <div className="flex flex-grow flex-col p-3">
         {/* Selo abaixo da foto: cabe inteiro no celular, sem disputar espaço com o "+". */}
-        {produto.natal && <SeloNatal texto={produto.seloNatal} className="mb-1.5 w-fit" />}
+        {natal && <SeloNatal texto={produto.seloNatal} className="mb-1.5 w-fit" />}
         <h4 className="line-clamp-2 min-h-[2.4em] font-produto text-[15px] font-semibold leading-[1.2] tracking-[-0.005em] text-on-surface">
           {produto.nome}
         </h4>

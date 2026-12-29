@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePedidosLive, type PedidoLive } from "@/lib/pedidos-store";
 import { useCatalogo } from "@/lib/catalogo-store";
 import { idsDoNatal, natalDoPedido } from "@/lib/natal";
+import { useConfig } from "@/lib/config-store";
 import { COLUNAS, colunaDe } from "@/lib/pedido-ui";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
@@ -79,7 +80,8 @@ export default function Recebimento() {
   const pedidos = usePedidosLive().filter((p) => p.status !== "Cancelado");
   // Pedidos com item do Catálogo de Natal ganham o selo no card.
   const catalogoNatal = useCatalogo();
-  const idsNatal = useMemo(() => idsDoNatal(catalogoNatal), [catalogoNatal]);
+  const natalLigado = useConfig().natalAtivo === true;
+  const idsNatal = useMemo(() => (natalLigado ? idsDoNatal(catalogoNatal) : new Set<string>()), [catalogoNatal, natalLigado]);
   const [somOn, setSomOn] = useState(true);
   const [autoPrint, setAutoPrint] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);

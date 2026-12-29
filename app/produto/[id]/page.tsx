@@ -217,7 +217,7 @@ export default function ProdutoPage() {
         </div>
 
         <div className="px-md lg:px-0">
-          {produto.natal && <SeloNatal grande texto={produto.seloNatal} className="mb-2" />}
+          {cfgLoja.natalAtivo === true && produto.natal && <SeloNatal grande texto={produto.seloNatal} className="mb-2" />}
           <p className="text-label-sm uppercase tracking-wide text-on-surface-variant">
             {produto.categoria}
             {produto.produtor ? ` · ${produto.produtor}` : ""}

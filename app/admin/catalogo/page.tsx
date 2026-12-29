@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { bateNome, type Produto, type ProdutoCfg } from "@/lib/catalogo";
 import { importarProdutos, useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
-import { useConfig } from "@/lib/config-store";
+import { atualizarConfig, useConfig } from "@/lib/config-store";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { BolinhaIcone, SeloNatal } from "@/components/Natal";
 import { MAX_SELO_NATAL, SELOS_NATAL, limparSeloNatal } from "@/lib/natal";
@@ -286,6 +286,30 @@ export default function OrganizarCatalogo() {
           </button>
         ))}
       </div>
+
+      {/* Catálogo de Natal: ligado ou desligado na loja */}
+      {segmento === "natal" && (
+        <div data-natal-chave={cfgLoja.natalAtivo ? "ligado" : "desligado"} className="flex items-start gap-3 rounded-2xl border border-[#e2b74e] bg-[#fff6dc] p-4 text-[#5c2f05]">
+          <BolinhaIcone cor="#c8322b" />
+          <div className="min-w-0 flex-1">
+            <p className="text-title-md font-semibold">Catálogo de Natal {cfgLoja.natalAtivo ? "ligado" : "desligado"} na loja</p>
+            <p className="text-body-md">
+              {cfgLoja.natalAtivo
+                ? "Os produtos marcados aparecem na seção de Natal, com selo e card enfeitado."
+                : "A loja não mostra nada de Natal. Os produtos marcados ficam guardados aqui para o ano que vem."}
+            </p>
+          </div>
+          <button
+            onClick={() => atualizarConfig((c) => ({ natalAtivo: !c.natalAtivo }))}
+            role="switch"
+            aria-checked={cfgLoja.natalAtivo === true}
+            aria-label="Catálogo de Natal na loja"
+            className={`relative mt-1 h-7 w-12 flex-shrink-0 rounded-full transition-colors ${cfgLoja.natalAtivo ? "bg-[#b3261e]" : "bg-[#d9c9a3]"}`}
+          >
+            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${cfgLoja.natalAtivo ? "left-[1.375rem]" : "left-0.5"}`} />
+          </button>
+        </div>
+      )}
 
       {/* Busca e categoria */}
       <div className="flex flex-wrap gap-2">

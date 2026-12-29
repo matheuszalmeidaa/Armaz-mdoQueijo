@@ -542,32 +542,26 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[]): Plano {
 }
 
 // ---------------------------------------------------------------------------
-// 4) Aplicar o que o dono marcou
+// 4) Aplicar
 // ---------------------------------------------------------------------------
 
 export type Selecao = Partial<Record<Grupo, string[]>>;
+type Feitos = Record<Grupo, number>;
 
 export async function conferirComOla(db: Db): Promise<Plano> {
   const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
   return planejar(linhas, montar(brutos));
 }
 
-/**
- * Lê tudo de novo (cardápio e banco) e grava só o que foi marcado E continua
- * valendo. Uma tela aberta há horas não consegue aplicar uma diferença velha.
- */
-export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<{ feitos: Record<Grupo, number>; produtos: number; alerta?: string }> {
-  const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
-  const { dif, mudancas } = planejar(linhas, montar(brutos));
-  const feitos = Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Record<Grupo, number>;
-  if (dif.alerta) return { feitos, produtos: 0, alerta: dif.alerta };
-
+/** Grava o que está na seleção E ainda consta no plano (calculado agora). */
+async function gravarPlano(db: Db, linhas: LinhaCatalogo[], plano: Plano, selecao: Selecao): Promise<{ feitos: Feitos; produtos: number }> {
+  const feitos = Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos;
   const porApp = new Map(linhas.map((l) => [l.app_id, l]));
   let maior = linhas.reduce((m, l) => Math.max(m, Number(l.ordem) || 0), -1);
   const editados = new Map<string, { dados: Obj; cfg: Obj; ordem: number }>();
   for (const g of GRUPOS) {
     for (const id of new Set(selecao[g] ?? [])) {
-      const m = mudancas.get(`${g}:${id}`);
+      const m = plano.mudancas.get(`${g}:${id}`);
       if (!m) continue; // já não vale mais
       let e = editados.get(m.appId);
       if (!e) {
@@ -582,7 +576,6 @@ export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<{ fe
       feitos[g] += 1;
     }
   }
-
   const gravar = [...editados.values()].map((e) => ({ ...linhaDe(e.dados as unknown as ProdutoBanco, e.ordem), cfg: e.cfg }));
   for (let i = 0; i < gravar.length; i += 200) {
     const { error } = await db.from("produtos").upsert(gravar.slice(i, i + 200), { onConflict: "app_id" });
@@ -590,4 +583,94 @@ export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<{ fe
   }
   if (gravar.length) await espelhar(db);
   return { feitos, produtos: gravar.length };
+}
+
+/**
+ * O que o dono marcou na tela. Lê tudo de novo (cardápio e banco) e grava só o
+ * que foi marcado E continua valendo: uma tela aberta há horas não consegue
+ * aplicar uma diferença velha.
+ */
+export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<{ feitos: Feitos; produtos: number; alerta?: string }> {
+  const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
+  const plano = planejar(linhas, montar(brutos));
+  if (plano.dif.alerta) return { feitos: Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos, produtos: 0, alerta: plano.dif.alerta };
+  return gravarPlano(db, linhas, plano, selecao);
+}
+
+// ---------------------------------------------------------------------------
+// 5) Atualização automática
+// ---------------------------------------------------------------------------
+// Com ela ligada (o padrão enquanto o ola.click é quem vende), o catálogo daqui
+// acompanha o de lá sozinho: de tempos em tempos o servidor confere e aplica
+// tudo o que a tela traria marcado. Produto sem preço e cardápio lido pela
+// metade nunca são aplicados. O estado fica numa linha própria ("ola") de
+// config_app, que só o servidor alcança.
+
+const LINHA_OLA = "ola";
+const INTERVALO_MS = 30 * 60 * 1000;
+const OLHAR_A_CADA_MS = 5 * 60 * 1000; // por instância do servidor: não consulta o banco a cada visita
+
+export type EstadoOla = {
+  auto?: boolean; // ausente = ligada
+  ultima?: string; // quando a conferência automática rodou pela última vez
+  resultado?: { quando: string; produtos: number; feitos: Feitos };
+  erro?: string;
+};
+
+export async function lerEstadoOla(db: Db): Promise<EstadoOla> {
+  const { data, error } = await db.from("config_app").select("dados").eq("id", LINHA_OLA).maybeSingle();
+  if (error) throw new Error(error.message);
+  return ((data?.dados ?? {}) as EstadoOla) || {};
+}
+
+async function gravarEstadoOla(db: Db, estado: EstadoOla) {
+  const { error } = await db.from("config_app").upsert({ id: LINHA_OLA, dados: estado, atualizado_em: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
+
+export async function definirAutoOla(db: Db, ligada: boolean): Promise<EstadoOla> {
+  const estado = { ...(await lerEstadoOla(db)), auto: ligada };
+  await gravarEstadoOla(db, estado);
+  return estado;
+}
+
+/** Confere e aplica agora tudo o que viria marcado. Registra o resultado. */
+export async function atualizarAgora(db: Db): Promise<EstadoOla> {
+  const estado = await lerEstadoOla(db);
+  const quando = new Date().toISOString();
+  await gravarEstadoOla(db, { ...estado, ultima: quando }); // reserva a vez (outra instância não repete)
+  let novo: EstadoOla;
+  try {
+    const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
+    const plano = planejar(linhas, montar(brutos));
+    if (plano.dif.alerta) novo = { ...estado, ultima: quando, erro: plano.dif.alerta };
+    else {
+      const selecao = Object.fromEntries(GRUPOS.map((g) => [g, plano.dif[g].filter((l) => l.marcar).map((l) => l.id)])) as Selecao;
+      const r = await gravarPlano(db, linhas, plano, selecao);
+      // Só troca o "último resultado" quando algo mudou: assim a tela mostra a última mudança de verdade.
+      novo = { auto: estado.auto, ultima: quando, resultado: r.produtos ? { quando, ...r } : estado.resultado };
+    }
+  } catch (e) {
+    novo = { ...estado, ultima: quando, erro: e instanceof Error ? e.message : "falha na conferência automática" };
+  }
+  await gravarEstadoOla(db, novo);
+  return novo;
+}
+
+let proximaOlhada = 0;
+
+/**
+ * Chamado depois de responder a quem pediu o catálogo. Se a atualização
+ * automática está ligada e a última foi há mais de meia hora, roda outra.
+ */
+export async function manterEmDia(db: Db): Promise<void> {
+  const agora = Date.now();
+  if (agora < proximaOlhada) return;
+  proximaOlhada = agora + OLHAR_A_CADA_MS;
+  const estado = await lerEstadoOla(db);
+  if (estado.auto === false) return;
+  if (estado.ultima && agora - Date.parse(estado.ultima) < INTERVALO_MS) return;
+  const r = await atualizarAgora(db);
+  if (r.erro) console.warn(`ola.click: conferência automática não aplicada (${r.erro})`);
+  else if (r.resultado && r.resultado.quando === r.ultima) console.info(`ola.click: conferência automática atualizou ${r.resultado.produtos} produtos`);
 }

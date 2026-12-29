@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, texto } from "@/lib/guarda";
 import { aplicarCuradoria } from "@/lib/curadoria";
 import type { Produto as ProdutoCatalogo } from "@/lib/catalogo";
 import { espelhar, lerLinhas, linhaDe, type LinhaCatalogo, type ProdutoBanco } from "@/lib/catalogo-servidor";
+import { manterEmDia } from "@/lib/ola-servidor";
 
 export const dynamic = "force-dynamic";
 
@@ -49,6 +50,10 @@ export async function GET() {
   const produtos = linhas.map((r) => r.dados).filter(Boolean);
   const cfg: Record<string, unknown> = {};
   for (const r of linhas) if (r.cfg && r.app_id) cfg[r.app_id] = r.cfg;
+  // Enquanto o ola.click é quem vende, o catálogo daqui acompanha o de lá
+  // sozinho (esgotados, novos, preços). Roda depois da resposta, no máximo a
+  // cada meia hora, e só se estiver ligado em Catálogo → Conferir com o ola.click.
+  after(() => manterEmDia(db).catch(() => {}));
   // O que o lojista ainda não preencheu vem da curadoria da casa (combina com,
   // fabricante, origem…). O que está no cadastro sempre ganha.
   return NextResponse.json(aplicarCuradoria(produtos as unknown as ProdutoCatalogo[], cfg));

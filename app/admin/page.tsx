@@ -80,7 +80,7 @@ export default function AdminDashboard() {
 
   // Catálogo de Natal: quanto dos pedidos de hoje é de itens marcados para o Natal.
   const catalogo = useCatalogo();
-  const idsNatal = idsDoNatal(catalogo);
+  const idsNatal = cfg.natalAtivo === true ? idsDoNatal(catalogo) : new Set<string>();
   // Só no navegador (a página pode ter sido montada em outro mês).
   const epocaNatal = useSyncExternalStore(semAssinatura, epocaDeNatal, () => false);
   const natalHoje = pedidosHoje.reduce(
@@ -144,7 +144,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Catálogo de Natal */}
-      {(idsNatal.size > 0 || epocaNatal) && (
+      {cfg.natalAtivo === true && (idsNatal.size > 0 || epocaNatal) && (
       <KpiNatal
         valor={idsNatal.size > 0 ? brl(natalHoje.valor) : "Monte a sua lista"}
         detalhe={
