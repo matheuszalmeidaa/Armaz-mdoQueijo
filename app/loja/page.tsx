@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CATEGORIAS, brl, precoBase, naCategoria, ordenarNaCategoria, type Produto } from "@/lib/catalogo";
+import { CATEGORIAS, brl, precoBase, naCategoria, ordenarNaCategoria, etiquetasDe, type Produto } from "@/lib/catalogo";
 import { useCatalogo, useCfgMapa, useCategoriasReserva, useCatalogoCarregando } from "@/lib/catalogo-store";
 import { useCart } from "@/lib/cart";
 import { useCompradosAntes } from "@/lib/pedidos-store";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
-import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
+import { badgesDe, estadosNaFoto, estaEsgotado, MAX_ESTADOS_CARD, MAX_SELOS_CARD } from "@/lib/badges";
+import { CarimbosFoto, SelosFoto, SelosTexto } from "@/components/EtiquetasProduto";
 import { flyToCart } from "@/lib/anim";
 import { MenuLoja } from "@/components/MenuLoja";
 import { useConfig, proximaAbertura, avisoLojaFechada, useStatusLoja } from "@/lib/config-store";
@@ -595,7 +596,10 @@ function CardProduto({
   // Enfeites de Natal só com o Catálogo de Natal ligado (Organizar catálogo → Natal).
   const natal = useConfig().natalAtivo === true && Boolean(produto.natal);
   const porPeso = produto.tipo === "peso";
-  const badges = badgesDe(produto.id);
+  // Um carimbo de estado sobre a foto (o mais importante) e os selos do
+  // produto (Zero açúcar, Zero lactose...): ícone na foto, nome junto do nome.
+  const estados = estadosNaFoto(badgesDe(produto.id), MAX_ESTADOS_CARD);
+  const selos = etiquetasDe(produto).slice(0, MAX_SELOS_CARD);
   const esgotado = estaEsgotado(produto.id);
   const temVariantes = (cfgP.variantes?.length ?? 0) > 0;
   const precisaEscolher = porPeso || temVariantes;
@@ -647,19 +651,8 @@ function CardProduto({
             <BolinhasNatal className="pointer-events-none absolute -top-0.5 right-1.5 z-[5] h-12 w-[4.5rem] drop-shadow-[0_2px_2px_rgba(0,0,0,0.25)]" />
           </>
         )}
-        {badges.length > 0 && (
-          <div className="absolute left-2 top-2 flex flex-col items-start gap-1">
-            {badges.map((b) => (
-              <span
-                key={b.label}
-                data-badge={b.tipo}
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm ${BADGE_CLS[b.tipo]}`}
-              >
-                {b.label}
-              </span>
-            ))}
-          </div>
-        )}
+        <CarimbosFoto estados={estados} />
+        <SelosFoto etiquetas={selos} />
         <button
           onClick={clicarMais}
           disabled={esgotado}
@@ -688,6 +681,7 @@ function CardProduto({
             {produto.produtor}
           </span>
         )}
+        <SelosTexto etiquetas={selos} className="mt-1.5" />
         <div className="mt-auto flex flex-col pt-2 leading-tight">
           {porPeso && (
             <span className="text-caption text-on-surface-variant">

@@ -9,6 +9,7 @@ import {
   precoPorKg,
   brl,
   gramas,
+  etiquetasDe,
   type Produto,
   type Adicional,
 } from "@/lib/catalogo";
@@ -21,7 +22,8 @@ import { SeloNatal } from "@/components/Natal";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { Acompanhamentos } from "@/components/Acompanhamentos";
 import { videoDe } from "@/lib/video";
-import { badgesDe, BADGE_CLS, estaEsgotado } from "@/lib/badges";
+import { badgesDe, estadosNaFoto, estaEsgotado, MAX_ESTADOS_PAGINA } from "@/lib/badges";
+import { CarimbosFoto, SelosComNome, type EstadoFoto } from "@/components/EtiquetasProduto";
 import { useEstoque } from "@/lib/estoque-store";
 import { rastrear, reais } from "@/lib/pixel";
 
@@ -142,6 +144,13 @@ export default function ProdutoPage() {
 
   const variante = variantes.find((v) => v.id === varId);
   const imgSrc = variante?.fotoUrl || produto.img;
+  // Carimbos sobre a foto: o que o produto tem de fixo ("Corte na hora") e o
+  // estado (estoque, promoção, novidade). Esgotado aparece sozinho.
+  const esgotadoNaFoto = estaEsgotado(produto.id, produto);
+  const carimbos: EstadoFoto[] = [
+    ...(produto.tipo === "peso" ? [{ tipo: "info" as const, label: "Corte na hora" }] : []),
+    ...estadosNaFoto(badgesDe(produto.id, produto), MAX_ESTADOS_PAGINA),
+  ];
 
   return (
     <main className="min-h-full pb-32 lg:pb-lg">
@@ -178,7 +187,7 @@ export default function ProdutoPage() {
               src={imgSrc}
               alt={produto.nome}
               icone={produto.icone}
-              className="aspect-square w-full"
+              className={`aspect-square w-full ${esgotadoNaFoto ? "opacity-50 grayscale" : ""}`}
               iconSize={96}
             />
           )}
@@ -197,24 +206,9 @@ export default function ProdutoPage() {
               {mostrarVideo ? "Ver foto" : "Ver vídeo"}
             </button>
           )}
-          {!mostrarVideo && produto.tipo === "peso" && (
-            <span className="absolute left-3 top-3 rounded-full bg-warning-amber px-3 py-1 text-label-sm font-semibold text-on-secondary-fixed shadow-sm">
-              Corte na hora
-            </span>
-          )}
-          {!mostrarVideo && (
-            <div className="absolute right-3 top-3 flex flex-col items-end gap-1">
-              {badgesDe(produto.id, produto).map((b) => (
-                <span
-                  key={b.label}
-                  data-badge={b.tipo}
-                  className={`rounded-full px-2.5 py-1 text-label-sm font-semibold shadow-sm ${BADGE_CLS[b.tipo]}`}
-                >
-                  {b.label}
-                </span>
-              ))}
-            </div>
-          )}
+          {/* Carimbos sobre a foto: "Esgotado" grande no meio; os outros
+              (corte na hora, estoque, promoção) no canto de cima. */}
+          {!mostrarVideo && <CarimbosFoto tamanho="grande" estados={carimbos} />}
         </div>
 
         <div className="px-md lg:px-0">
@@ -226,6 +220,7 @@ export default function ProdutoPage() {
           <h1 className="mt-xs font-produto text-[28px] font-semibold leading-[1.15] tracking-[-0.01em] text-on-surface sm:text-[32px]">
             {produto.nome}
           </h1>
+          <SelosComNome etiquetas={etiquetasDe(produto)} className="mt-2.5" />
 
           {variantes.length > 0 && (
             <div className="mt-md">

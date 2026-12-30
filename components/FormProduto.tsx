@@ -30,6 +30,8 @@ import { acharPorCodigo, limparCodigo, mesmoCodigo, nomeDoAchado } from "@/lib/c
 import { LeitorCodigo } from "@/components/LeitorCodigo";
 import { MAX_SELO_NATAL, epocaDe, limparSeloNatal } from "@/lib/natal";
 import { SeloNatal } from "@/components/Natal";
+import { CarimbosFoto, SelosFoto, SelosTexto, SelosComNome } from "@/components/EtiquetasProduto";
+import { MAX_SELOS_CARD } from "@/lib/badges";
 import type { Variante } from "@/lib/produto-config-store";
 
 type Faixa = { min: string; kg: string };
@@ -526,31 +528,23 @@ export function FormProduto({
             </span>
           </div>
         )}
-        <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
-          {esgotado && (
-            <span className="rounded-full bg-error-container px-2 py-0.5 text-[10px] font-semibold text-on-error-container shadow-sm">
-              Esgotado
-            </span>
-          )}
-          {esgotando && !esgotado && (
-            <span className="rounded-full bg-warning-amber px-2 py-0.5 text-[10px] font-semibold text-on-secondary-fixed shadow-sm">
-              Esgotando
-            </span>
-          )}
-          {novidade && !esgotado && (
-            <span className="rounded-full bg-tertiary px-2 py-0.5 text-[10px] font-semibold text-on-tertiary shadow-sm">
-              Novidade
-            </span>
-          )}
-          {etiquetasNoCard.slice(0, 3).map((t) => (
-            <span
-              key={t}
-              className="rounded-full bg-surface-container-lowest px-2 py-0.5 text-[10px] font-semibold text-on-surface shadow-sm ring-1 ring-outline-variant/70"
-            >
-              {t}
-            </span>
-          ))}
-        </div>
+        {/* Como na loja: um carimbo de estado sobre a foto e, no card, os
+            selos do produto no canto de baixo. */}
+        <CarimbosFoto
+          tamanho={grande ? "card" : "mini"}
+          estados={
+            esgotado
+              ? [{ tipo: "esgotado", label: "Esgotado" }]
+              : esgotando
+                ? [{ tipo: "poucos", label: "Esgotando" }]
+                : novidade
+                  ? [{ tipo: "novidade", label: "Novidade" }]
+                  : []
+          }
+        />
+        {!grande && (
+          <SelosFoto tamanho="mini" etiquetas={etiquetasNoCard.slice(0, MAX_SELOS_CARD)} />
+        )}
         {temVideo && (
           <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white">
             <span className="material-symbols-outlined text-[16px]">
@@ -662,6 +656,7 @@ export function FormProduto({
                     <span className="block truncate text-[9px] text-on-surface-variant">
                       {produtor.trim() || categoria}
                     </span>
+                    <SelosTexto mini etiquetas={etiquetasNoCard.slice(0, MAX_SELOS_CARD)} className="mt-0.5" />
                     {tipo === "peso" && (
                       <span className="block text-[9px] text-on-surface-variant">
                         a partir de
@@ -698,6 +693,7 @@ export function FormProduto({
                   {categoria}
                   {produtor.trim() ? ` · ${produtor.trim()}` : ""}
                 </p>
+                <SelosComNome etiquetas={etiquetasNoCard} className="mt-1.5" />
 
                 <p className="mt-sm font-headline-md text-headline-md text-primary">
                   {tipo === "peso"

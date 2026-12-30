@@ -1,25 +1,30 @@
-// Badges do produto na loja — geram urgência/destaque.
-// "Esgotado" e "Últimas unidades" saem do ESTOQUE real (por isso são de verdade
-// quando o Supabase ligar); "Novidade" e "Promoção" são tags do produto.
+// Estado do produto na loja (Esgotado, Últimas N un, Promoção...): o carimbo
+// sobre a foto. "Esgotado" e "Últimas unidades" saem do ESTOQUE real;
+// "Novidade" e "Promoção" vêm do cadastro. As etiquetas do que o produto é
+// (Zero açúcar, Zero lactose...) NÃO entram aqui: ficam junto do nome
+// (etiquetasDe, em catalogo.ts), para não cobrir a foto.
 
-import { etiquetasDe, getProduto, type Produto } from "./catalogo";
+import { getProduto, type Produto } from "./catalogo";
 import { saldoDe, minimoDe, temControle, unidadeDe, estoqueLive } from "./estoque";
 
 export type Badge = {
   label: string;
-  tipo: "esgotado" | "poucos" | "novidade" | "promo" | "alta" | "etiqueta";
+  tipo: "esgotado" | "poucos" | "novidade" | "promo" | "alta";
 };
 
-export const BADGE_CLS: Record<Badge["tipo"], string> = {
-  esgotado: "bg-error-container text-on-error-container",
-  poucos: "bg-warning-amber text-on-secondary-fixed",
-  novidade: "bg-tertiary text-on-tertiary",
-  promo: "bg-primary-container text-on-primary",
-  alta: "bg-secondary-container text-on-secondary-container",
-  // Etiqueta do produto (Zero açúcar, Zero lactose...): clara, para não se
-  // confundir com os avisos de estoque.
-  etiqueta: "bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/70",
-};
+// No card cabe UM carimbo sobre a foto (o mais importante, na ordem em que
+// badgesDe devolve); a página do produto mostra até dois. As etiquetas do
+// produto (selos) têm limite próprio.
+export const MAX_ESTADOS_CARD = 1;
+export const MAX_ESTADOS_PAGINA = 2;
+export const MAX_SELOS_CARD = 3;
+
+// O que vai sobre a foto: "Esgotado" aparece sozinho (carimbo grande, no
+// meio); senão, os `max` estados mais importantes, no canto.
+export function estadosNaFoto(badges: Badge[], max: number): Badge[] {
+  const esgotado = badges.find((b) => b.tipo === "esgotado");
+  return esgotado ? [esgotado] : badges.slice(0, max);
+}
 
 function saldoTotal(produtoId: string): number | null {
   // Sem controle de estoque (nenhum lote/mínimo) → não trata como esgotado.
@@ -53,12 +58,12 @@ export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
       badges.push(
         un === "un"
           ? { label: `Últimas ${Math.floor(total)} un`, tipo: "poucos" }
-          : { label: "Quase esgotando", tipo: "poucos" }
+          : { label: "Esgotando", tipo: "poucos" }
       );
     } else if (min === 0 && un === "un" && total <= 3) {
       badges.push({ label: `Últimas ${total} un`, tipo: "poucos" });
     } else if (min === 0 && un === "kg" && total <= 1.5) {
-      badges.push({ label: "Acabando", tipo: "poucos" });
+      badges.push({ label: "Esgotando", tipo: "poucos" });
     }
   }
 
@@ -79,10 +84,6 @@ export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
   }
   if (p?.novidade) {
     badges.push({ label: "Novidade", tipo: "novidade" });
-  }
-  // Etiquetas do produto (cadastro e categorias "Zero ..."), até 3 no card.
-  if (p) {
-    for (const t of etiquetasDe(p).slice(0, 3)) badges.push({ label: t, tipo: "etiqueta" });
   }
   return badges;
 }
