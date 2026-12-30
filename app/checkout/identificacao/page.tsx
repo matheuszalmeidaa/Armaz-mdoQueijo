@@ -11,6 +11,7 @@ import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
 import { rastrear, reais } from "@/lib/pixel";
 import { mascararTelefone } from "@/lib/telefone";
+import { formatarTelefone, limparNome, padronizarNome, problemaNome, problemaTelefone } from "@/lib/padronizar";
 
 // Lembra o aniversário por telefone (neste aparelho) para não pedir de novo.
 const ANIV_KEY = "armazem-aniversarios";
@@ -51,6 +52,9 @@ export default function Identificacao() {
   const [telefone, setTelefone] = useState(dados.telefone ?? "");
   const [nome, setNome] = useState(dados.nome ?? "");
   const [aniversario, setAniversario] = useState(dados.aniversario ?? "");
+  // Só reclama de um campo depois que a pessoa passou por ele.
+  const [saiuDoTelefone, setSaiuDoTelefone] = useState(false);
+  const [saiuDoNome, setSaiuDoNome] = useState(false);
 
   const digitos = telefone.replace(/\D/g, "");
   // Número é o ID do cliente: se já existe (neste aparelho), reconhece.
@@ -59,7 +63,7 @@ export default function Identificacao() {
 
   // Reconhecido: preenche o nome cadastrado quando o campo ainda está vazio.
   useEffect(() => {
-    if (existente && !nome.trim()) setNome(existente.nome);
+    if (existente && !nome.trim()) setNome(padronizarNome(existente.nome));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existente?.chave]);
 
@@ -82,11 +86,18 @@ export default function Identificacao() {
     });
   }, [digitos, existente, aniversario, cfg.promoAuto]);
 
-  const valido = nome.trim().length > 2 && digitos.length >= 10;
+  // Telefone: DDD que existe, celular com 9 dígitos (ou fixo com 8). Nome: só
+  // letras, com iniciais maiúsculas.
+  const erroTelefone = problemaTelefone(telefone);
+  const erroNome = problemaNome(nome);
+  const valido = !erroTelefone && !erroNome;
+  // O aviso do telefone aparece com o número completo ou ao sair do campo.
+  const mostrarErroTelefone = !!erroTelefone && digitos.length > 0 && (digitos.length >= 10 || saiuDoTelefone);
+  const mostrarErroNome = !!erroNome && saiuDoNome && nome.trim().length > 0;
 
   function continuar() {
     // Sempre mantemos o primeiro nome cadastrado para este número (para nós).
-    const nomeCanonico = existente?.nome ?? nome.trim();
+    const nomeCanonico = padronizarNome(existente?.nome ?? nome);
     if (aniversario) salvarAniversario(digitos, aniversario);
 
     // Aplica o cupom automático — sem sobrescrever um cupom manual já digitado.
@@ -97,7 +108,7 @@ export default function Identificacao() {
         ? { cupom: promo.codigo, cupomAuto: promo }
         : {};
 
-    setDados({ nome: nomeCanonico, telefone, aniversario, ...extra });
+    setDados({ nome: nomeCanonico, telefone: formatarTelefone(telefone), aniversario, ...extra });
     // Retirada na loja não precisa de endereço.
     router.push(
       dados.modo === "retirada" ? "/checkout/revisao" : "/checkout/endereco"
@@ -154,6 +165,9 @@ export default function Identificacao() {
               autoComplete="tel-national"
               value={telefone}
               onChange={(e) => setTelefone(mascararTelefone(e.target.value, telefone))}
+              onBlur={() => setSaiuDoTelefone(true)}
+              aria-invalid={mostrarErroTelefone}
+              aria-describedby={mostrarErroTelefone ? "cli-telefone-erro" : undefined}
               inputMode="numeric"
               enterKeyHint="next"
               placeholder="(73) 99999-9999"
@@ -162,7 +176,13 @@ export default function Identificacao() {
           </div>
         </div>
 
-        {existente && (
+        {mostrarErroTelefone && (
+          <p id="cli-telefone-erro" role="alert" className="mt-sm text-label-md text-danger-red">
+            {erroTelefone}
+          </p>
+        )}
+
+        {existente && !erroTelefone && (
           <p className="mt-sm flex items-center gap-1 text-label-md text-tertiary">
             <span className="material-symbols-outlined text-[18px]">
               waving_hand
@@ -190,11 +210,22 @@ export default function Identificacao() {
             enterKeyHint="done"
             maxLength={80}
             value={nome}
-            onChange={(e) => setNome(e.target.value)}
+            onChange={(e) => setNome(limparNome(e.target.value))}
+            onBlur={() => {
+              setNome((n) => padronizarNome(n));
+              setSaiuDoNome(true);
+            }}
+            aria-invalid={mostrarErroNome}
+            aria-describedby={mostrarErroNome ? "cli-nome-erro" : undefined}
             placeholder="Ex: João da Silva"
             className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60"
           />
         </div>
+        {mostrarErroNome && (
+          <p id="cli-nome-erro" role="alert" className="mt-sm text-label-md text-danger-red">
+            {erroNome}
+          </p>
+        )}
 
         {/* Aniversário (opcional) — habilita o mimo de aniversário */}
         {cfg.promoAuto?.aniversario?.ativo && (

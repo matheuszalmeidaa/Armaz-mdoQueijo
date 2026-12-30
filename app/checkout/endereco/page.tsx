@@ -16,6 +16,13 @@ import {
   removerEndereco,
   type EnderecoSalvo,
 } from "@/lib/enderecos";
+import {
+  limparEndereco,
+  padronizarComplemento,
+  padronizarLogradouro,
+  padronizarNumero,
+  padronizarReferencia,
+} from "@/lib/padronizar";
 
 
 export default function Endereco() {
@@ -65,10 +72,13 @@ export default function Endereco() {
   const taxaRegiao = zonaAtual ? (zonaAtual.taxa ?? cfg.frete) : null;
   const bairroCadastrado = acharBairro(bairro, cfg.bairros, zonaId || undefined);
 
+  // Rua e bairro precisam ter letras de verdade (não só números ou pontuação).
+  const letras = (t: string) => t.replace(/[^\p{L}]/gu, "").length;
   const valido =
     rua.trim().length > 2 &&
-    numero.trim().length > 0 &&
-    bairro.trim().length > 1 &&
+    letras(rua) >= 2 &&
+    padronizarNumero(numero).length > 0 &&
+    letras(bairro) >= 2 &&
     ZONAS.some((z) => z.id === zonaId);
 
   function focarNumero() {
@@ -302,28 +312,33 @@ export default function Endereco() {
 
   function confirmar() {
     if (!valido) return;
+    // Tudo sai padronizado: "Rua das Flores", "123A", "Apto 2", "Centro".
+    const e = {
+      rua: padronizarLogradouro(rua),
+      numero: padronizarNumero(numero),
+      complemento: padronizarComplemento(complemento),
+      bairro: padronizarLogradouro(bairro),
+      referencia: padronizarReferencia(referencia),
+    };
     const enderecoStr =
-      `${rua.trim()}, ${numero.trim()}` +
-      (complemento.trim() ? ` — ${complemento.trim()}` : "") +
-      ` — ${bairro.trim()}` +
-      (referencia.trim() ? ` (ref: ${referencia.trim()})` : "");
+      `${e.rua}, ${e.numero}` +
+      (e.complemento ? ` — ${e.complemento}` : "") +
+      ` — ${e.bairro}` +
+      (e.referencia ? ` (ref: ${e.referencia})` : "");
     setDados({
-      rua: rua.trim(),
-      numero: numero.trim(),
-      complemento: complemento.trim(),
-      bairro: bairro.trim(),
-      referencia: referencia.trim(),
+      ...e,
       cep: soDigitosCep(cep).length === 8 ? soDigitosCep(cep) : undefined,
       endereco: enderecoStr,
       zonaId,
     });
-    // Guarda/atualiza no catálogo de endereços deste aparelho.
+    // Guarda/atualiza no catálogo de endereços deste aparelho (o mesmo endereço
+    // escrito de outro jeito atualiza o que já existe, não cria outro).
     salvarEndereco({
-      rua: rua.trim(),
-      numero: numero.trim(),
-      complemento: complemento.trim() || undefined,
-      bairro: bairro.trim(),
-      referencia: referencia.trim() || undefined,
+      rua: e.rua,
+      numero: e.numero,
+      complemento: e.complemento || undefined,
+      bairro: e.bairro,
+      referencia: e.referencia || undefined,
       cep: soDigitosCep(cep).length === 8 ? soDigitosCep(cep) : undefined,
       geoLink: dados.geoLink,
       zonaId,
@@ -607,10 +622,13 @@ export default function Endereco() {
               rotulo="Rua"
               valor={rua}
               onChange={(v) => {
-                setRua(v);
+                setRua(limparEndereco(v, 100));
                 setSelId(null);
                 setOpcoesBairro(null);
               }}
+              onBlur={() => setRua((r) => padronizarLogradouro(r))}
+              autoComplete="address-line1"
+              autoCapitalize="words"
               placeholder="Nome da rua"
             />
             <CampoEnd
@@ -619,13 +637,26 @@ export default function Endereco() {
               rotulo="Número"
               valor={numero}
               onChange={(v) => {
-                setNumero(v);
+                setNumero(v.replace(/[^\p{L}\p{N}\s/-]/gu, "").slice(0, 10));
                 setSelId(null);
                 setOpcoesBairro(null);
               }}
+              onBlur={() => setNumero((n) => padronizarNumero(n))}
               placeholder="123"
             />
           </div>
+          <button
+            type="button"
+            data-sem-numero
+            aria-pressed={padronizarNumero(numero) === "S/N"}
+            onClick={() => {
+              setNumero(padronizarNumero(numero) === "S/N" ? "" : "S/N");
+              setSelId(null);
+            }}
+            className="-mt-1 w-fit text-label-sm text-primary underline underline-offset-2"
+          >
+            {padronizarNumero(numero) === "S/N" ? "Informar o número" : "Minha casa não tem número"}
+          </button>
           {opcoesBairro && opcoesBairro.length > 1 && (
             <div role="group" aria-label="Escolha o bairro" className="rounded-lg bg-surface-container-low p-sm">
               <p className="text-label-sm text-on-surface">
@@ -654,9 +685,11 @@ export default function Endereco() {
             rotulo="Complemento (opcional)"
             valor={complemento}
             onChange={(v) => {
-              setComplemento(v);
+              setComplemento(limparEndereco(v, 80));
               setSelId(null);
             }}
+            onBlur={() => setComplemento((c) => padronizarComplemento(c))}
+            autoCapitalize="words"
             placeholder="Apto, bloco, casa..."
           />
           <CampoEnd
@@ -664,11 +697,13 @@ export default function Endereco() {
             lista="bairros-entrega"
             valor={bairro}
             onChange={(v) => {
-              setBairro(v);
+              setBairro(limparEndereco(v, 60));
               setSelId(null);
               setOpcoesBairro(null);
               bairroAuto.current = false;
             }}
+            onBlur={() => setBairro((b) => padronizarLogradouro(b))}
+            autoCapitalize="words"
             placeholder="Seu bairro"
           />
           <datalist id="bairros-entrega">
@@ -721,9 +756,11 @@ export default function Endereco() {
             rotulo="Ponto de referência (opcional)"
             valor={referencia}
             onChange={(v) => {
-              setReferencia(v);
+              setReferencia(limparEndereco(v, 140));
               setSelId(null);
             }}
+            onBlur={() => setReferencia((r) => padronizarReferencia(r))}
+            autoCapitalize="sentences"
             placeholder="Perto de..., portão azul..."
           />
         </div>
@@ -803,9 +840,15 @@ function CampoEnd({
   lista,
   id,
   inputMode,
+  onBlur,
+  autoComplete,
+  autoCapitalize,
 }: {
   id?: string;
   inputMode?: "numeric" | "text";
+  onBlur?: () => void; // ao sair do campo: deixa o texto no padrão
+  autoComplete?: string;
+  autoCapitalize?: "words" | "sentences";
   rotulo: string;
   valor: string;
   onChange: (v: string) => void;
@@ -821,9 +864,13 @@ function CampoEnd({
         inputMode={inputMode}
         value={valor}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
         placeholder={placeholder}
         list={lista}
-        autoComplete={lista ? "off" : undefined}
+        autoComplete={lista ? "off" : autoComplete}
+        autoCapitalize={autoCapitalize}
+        autoCorrect="off"
+        spellCheck={false}
         className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none placeholder:text-on-surface-variant/50 focus:border-primary"
       />
     </div>

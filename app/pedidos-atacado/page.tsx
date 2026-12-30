@@ -19,6 +19,7 @@ import { registrarPedidoAtacado } from "@/lib/pedidos-store";
 import { linkWhatsApp } from "@/lib/pedido-msg";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { mascararTelefone } from "@/lib/telefone";
+import { padronizarNomeLivre, problemaTelefone } from "@/lib/padronizar";
 
 const un = (a: Atacado) => (a.unidade === "kg" ? "kg" : "pç");
 const precoEntrada = (a: Atacado) => precoAtacadoBase(a);
@@ -99,7 +100,7 @@ export default function Atacado() {
   }
 
   function enviar() {
-    if (!nome.trim() || telefone.replace(/\D/g, "").length < 10 || !zap) return;
+    if (!nome.trim() || problemaTelefone(telefone) || !zap) return;
     if (faltaPedido > 0) return;
     const itensLive = itens.map((i) => ({
       nome: i.produto.nome,
@@ -108,7 +109,7 @@ export default function Atacado() {
     }));
     // Cria a comanda na gestão (canal Atacado) e pega o número.
     const pedido = registrarPedidoAtacado({
-      cliente: nome.trim(),
+      cliente: padronizarNomeLivre(nome),
       telefone: telefone.trim(),
       itens: itensLive,
       total,
@@ -122,7 +123,7 @@ export default function Atacado() {
     );
     const texto =
       `*PEDIDO DE ATACADO Nº ${pedido.numero} — Armazém do Queijo*\n` +
-      `*Cliente:* ${nome.trim()} — ${telefone.trim()}\n\n` +
+      `*Cliente:* ${padronizarNomeLivre(nome)} — ${telefone.trim()}\n\n` +
       `*Itens:*\n${linhas.join("\n")}\n\n` +
       `*Total: ${brl(total)}*\n\n` +
       `_Valores a confirmar com a loja._`;
@@ -131,7 +132,8 @@ export default function Atacado() {
     setEnviado({ numero: pedido.numero });
   }
 
-  const telValido = telefone.replace(/\D/g, "").length >= 10;
+  const erroTelefone = problemaTelefone(telefone);
+  const telValido = !erroTelefone;
   // Regra de mínimo do pedido (soma das quantidades).
   const somaQtd = itens.reduce((s, i) => s + i.qtd, 0);
   const faltaPedido =
@@ -365,6 +367,7 @@ export default function Atacado() {
                   maxLength={80}
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
+                  onBlur={() => setNome((n) => padronizarNomeLivre(n))}
                   placeholder="Seu nome ou da empresa"
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
                 />
@@ -383,6 +386,11 @@ export default function Atacado() {
                   placeholder="(00) 00000-0000"
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
                 />
+                {erroTelefone && telefone.replace(/\D/g, "").length >= 10 && (
+                  <p role="alert" className="mt-1 text-label-sm text-danger-red">
+                    {erroTelefone}
+                  </p>
+                )}
               </div>
             </div>
           </div>

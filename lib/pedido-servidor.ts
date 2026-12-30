@@ -3,6 +3,7 @@
 // NUNCA importar em componente de cliente.
 
 import { texto, UUID_RE } from "./guarda";
+import { formatarTelefone, padronizarNome, padronizarNomeLivre } from "./padronizar";
 
 export const STATUS_VALIDOS = ["Novo", "Preparando", "Em rota", "Entregue", "Cancelado"] as const;
 const CANAIS = ["Delivery", "PDV", "Atacado"] as const;
@@ -106,15 +107,21 @@ export function montarPedido(
     numero: /^[0-9A-Za-z-]{1,12}$/.test(numeroPedido)
       ? numeroPedido
       : String(8400 + Math.floor(Math.random() * 600)),
-    cliente: texto(b.cliente, 120) || "Cliente",
-    telefone: texto(b.telefone, 30) || null,
+    // Nome e telefone sempre no mesmo padrão, mesmo que o navegador mande de
+    // outro jeito: pedido do cliente só com letras e iniciais maiúsculas; do
+    // painel/atacado pode ter número e "&" (nome de empresa).
+    cliente:
+      (!admin && canalPedido !== "Atacado"
+        ? padronizarNome(texto(b.cliente, 120))
+        : padronizarNomeLivre(texto(b.cliente, 120))) || "Cliente",
+    telefone: formatarTelefone(texto(b.telefone, 30)) || null,
     canal: admin
       ? canalPedido ?? "Delivery"
       : canalPedido === "Atacado"
         ? "Atacado"
         : "Delivery",
     modo: b.modo === "retirada" ? "retirada" : "entrega",
-    entrega: texto(b.entrega, 600) || null,
+    entrega: texto(b.entrega, 600).replace(/\s+/g, " ").trim() || null,
     pagamento: texto(b.pagamento, 120) || null,
     itens,
     total: numero(b.total),
