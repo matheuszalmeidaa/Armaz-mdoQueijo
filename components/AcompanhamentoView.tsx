@@ -31,7 +31,7 @@ const HERO_ENTREGA: Record<StatusLive, Etapa> = {
   Novo: { titulo: "Pedido recebido!", sub: "O Armazém já vai confirmar seu pedido.", icone: "receipt_long" },
   Preparando: { titulo: "Preparando seu pedido...", sub: "Estamos selecionando e embalando com cuidado.", icone: "inventory_2" },
   "Em rota": { titulo: "Saiu para entrega!", sub: "Seu pedido está a caminho.", icone: "local_shipping" },
-  Entregue: { titulo: "Pedido entregue 🎉", sub: "Bom apetite! Obrigado por comprar no Armazém.", icone: "home" },
+  Entregue: { titulo: "Pedido entregue!", sub: "Bom apetite! Obrigado por comprar no Armazém.", icone: "home" },
   Cancelado: { titulo: "Pedido cancelado", sub: "Este pedido foi cancelado pela loja.", icone: "cancel" },
 };
 
@@ -50,8 +50,8 @@ const PASSO_RETIRADA: Record<StatusLive, number> = {
 const HERO_RETIRADA: Record<StatusLive, Etapa> = {
   Novo: { titulo: "Pedido recebido!", sub: "O Armazém já vai confirmar seu pedido.", icone: "receipt_long" },
   Preparando: { titulo: "Preparando seu pedido...", sub: "Avisamos assim que estiver pronto.", icone: "inventory_2" },
-  "Em rota": { titulo: "Pronto para retirar! 🎉", sub: "Pode vir buscar no balcão.", icone: "storefront" },
-  Entregue: { titulo: "Pedido retirado 🎉", sub: "Obrigado pela preferência!", icone: "storefront" },
+  "Em rota": { titulo: "Pronto para retirar!", sub: "Pode vir buscar no balcão.", icone: "storefront" },
+  Entregue: { titulo: "Pedido retirado!", sub: "Obrigado pela preferência!", icone: "storefront" },
   Cancelado: { titulo: "Pedido cancelado", sub: "Este pedido foi cancelado pela loja.", icone: "cancel" },
 };
 

@@ -77,38 +77,38 @@ export function mensagemPedido(a: Args): string {
   });
   const L: string[] = [];
 
-  L.push("🧀 *ARMAZÉM DO QUEIJO*");
+  L.push("*ARMAZÉM DO QUEIJO*");
   L.push(`Pedido *#${a.numero}* · ${agora}`);
   if (a.agendado)
     L.push(
-      `⏰ *PEDIDO FORA DO HORÁRIO — combinar a ${d.modo === "retirada" ? "retirada" : "entrega"}*`
+      `*PEDIDO FORA DO HORÁRIO — combinar a ${d.modo === "retirada" ? "retirada" : "entrega"}*`
     );
   L.push("");
 
   // Cliente
-  L.push(`👤 *${d.nome ?? "Cliente"}*`);
-  if (d.telefone) L.push(`📱 ${telFmt(d.telefone)}`);
+  L.push(`*Cliente:* ${d.nome ?? "Cliente"}`);
+  if (d.telefone) L.push(`*Telefone:* ${telFmt(d.telefone)}`);
   L.push("");
 
   // Itens
-  L.push("🛍️ *Itens*");
+  L.push("*Itens*");
   a.itens.forEach((it) => L.push(...linhasItem(it)));
   L.push("");
 
   // Entrega ou retirada
   if (d.modo === "retirada") {
-    L.push("🏬 *Retirada na loja*");
+    L.push("*Retirada na loja*");
   } else {
-    L.push("🛵 *Entrega*");
+    L.push("*Entrega*");
     L.push(formatarEndereco(d));
-    if (d.geoLink) L.push(`🗺️ ${d.geoLink}`);
+    if (d.geoLink) L.push(`Localização: ${d.geoLink}`);
     const avisoZona = getZona(d.zonaId)?.aviso;
-    if (avisoZona) L.push(`📅 ${avisoZona}`);
+    if (avisoZona) L.push(`*Atenção:* ${avisoZona}`);
   }
   L.push("");
 
   // Pagamento
-  L.push(`💳 *Pagamento:* ${PAG_LABEL[d.pagamento ?? "pix"]}`);
+  L.push(`*Pagamento:* ${PAG_LABEL[d.pagamento ?? "pix"]}`);
   if (d.pagamento === "dinheiro" && d.trocoPara && d.trocoPara > 0) {
     L.push(`Troco para ${brl(d.trocoPara)} (levar ${brl(Math.max(0, d.trocoPara - R.total))})`);
   }
@@ -120,7 +120,7 @@ export function mensagemPedido(a: Args): string {
   if (d.modo !== "retirada")
     L.push(
       `Entrega: ${R.frete > 0 ? brl(R.frete) : "Grátis"}` +
-        (a.taxaAConferir ? " ⚠️ bairro fora da tabela — conferir taxa" : "")
+        (a.taxaAConferir ? " (bairro fora da tabela — conferir taxa)" : "")
     );
   if (R.descontoPix > 0) L.push(`Desconto Pix: -${brl(R.descontoPix)}`);
   if (R.descontoCupom > 0)
@@ -157,19 +157,19 @@ type PedidoComanda = {
 
 export function comandaPedidoLive(p: PedidoComanda): string {
   const L: string[] = [];
-  L.push("🧀 *ARMAZÉM DO QUEIJO*");
+  L.push("*ARMAZÉM DO QUEIJO*");
   L.push(`Comanda *#${p.numero}*`);
-  if (p.agendado) L.push("⏰ *PEDIDO FORA DO HORÁRIO — combinar*");
+  if (p.agendado) L.push("*PEDIDO FORA DO HORÁRIO — combinar*");
   L.push("");
-  L.push(`👤 *${p.cliente}*`);
-  if (p.telefone) L.push(`📱 ${telFmt(p.telefone)}`);
+  L.push(`*Cliente:* ${p.cliente}`);
+  if (p.telefone) L.push(`*Telefone:* ${telFmt(p.telefone)}`);
   L.push(
     p.modo === "retirada"
-      ? "🏬 *Retirada na loja*"
-      : `🛵 *Entrega:* ${p.entrega}`
+      ? "*Retirada na loja*"
+      : `*Entrega:* ${p.entrega}`
   );
   L.push("");
-  L.push("🛍️ *Itens*");
+  L.push("*Itens*");
   p.itens.forEach((it) => L.push(...linhasItem(it)));
   L.push("");
   // Entrega e descontos: a diferença entre o total e a soma dos produtos.
@@ -183,7 +183,7 @@ export function comandaPedidoLive(p: PedidoComanda): string {
       }${brl(Math.abs(ajuste))}`
     );
   }
-  L.push(`💳 ${p.pagamento}`);
+  L.push(`*Pagamento:* ${p.pagamento}`);
   L.push(`*Total: ${brl(p.total)}*`);
   return L.join("\n");
 }

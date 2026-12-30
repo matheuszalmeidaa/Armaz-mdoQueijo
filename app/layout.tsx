@@ -22,6 +22,13 @@ export const metadata: Metadata = {
   icons: { icon: "/marca/icone.svg" },
 };
 
+// Fonte dos ícones: com a lista do build pede só os ícones usados; sem ela
+// (varredura falhou), pede a fonte inteira, como era antes.
+const ICONES = process.env.NEXT_PUBLIC_ICONES ?? "";
+const FONTE_ICONES = ICONES
+  ? `https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=${ICONES}&display=block`
+  : "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=block";
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className="h-full antialiased">
@@ -39,10 +46,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
         />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,0&display=swap"
-        />
+        {/* Ícones: só os que o site usa (lista do next.config.ts) e num peso só —
+            ~20 KB em vez de 3 MB. display=block: enquanto carrega, o ícone fica
+            em branco em vez de aparecer como palavra. */}
+        <link rel="stylesheet" href={FONTE_ICONES} />
+        {/* O navegador não oferece "traduzir esta página" (a tradução trocaria os ícones por palavras). */}
+        <meta name="google" content="notranslate" />
       </head>
       <body className="min-h-full bg-background text-on-surface selection:bg-primary-fixed selection:text-on-primary-fixed">
         <OrigemAnuncio />

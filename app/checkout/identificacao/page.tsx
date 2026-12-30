@@ -30,8 +30,14 @@ function salvarAniversario(telDigitos: string, data: string) {
 }
 
 // Máscara de telefone BR, limitada a 11 dígitos (DDD + número).
-function mascararTelefone(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 11);
+// `anterior` é o que estava no campo: se entraram vários dígitos de uma vez
+// (colado ou preenchido pelo aparelho), o número pode vir com o +55 do país —
+// aí o 55 sai, senão o DDD viraria "55" e o resto ficaria cortado.
+function mascararTelefone(v: string, anterior = "") {
+  let d = v.replace(/\D/g, "").replace(/^0+/, ""); // sem o 0 da operadora (073...)
+  const deUmaVez = d.length - anterior.replace(/\D/g, "").length > 1;
+  if (deUmaVez && d.length >= 12 && d.startsWith("55")) d = d.slice(2);
+  d = d.slice(0, 11);
   if (d.length <= 2) return d;
   if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
   if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
@@ -144,23 +150,26 @@ export default function Identificacao() {
         </p>
 
         {/* Telefone (é o identificador do cliente) */}
-        <label className="mt-lg block text-label-md text-on-surface">
+        <label htmlFor="cli-telefone" className="mt-lg block text-label-md text-on-surface">
           Telefone / WhatsApp
         </label>
         <div className="mt-sm flex items-center gap-sm">
-          <div className="flex items-center gap-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3">
-            <span>🇧🇷</span>
-            <span className="text-body-lg">+55</span>
+          <div className="flex items-center rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3" aria-hidden="true">
+            <span className="text-body-lg text-on-surface-variant">+55</span>
           </div>
           <div className="flex flex-grow items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3 focus-within:border-primary">
             <span className="material-symbols-outlined text-on-surface-variant">
               call
             </span>
             <input
+              id="cli-telefone"
+              name="telefone"
+              type="tel"
+              autoComplete="tel-national"
               value={telefone}
-              onChange={(e) => setTelefone(mascararTelefone(e.target.value))}
+              onChange={(e) => setTelefone(mascararTelefone(e.target.value, telefone))}
               inputMode="numeric"
-              maxLength={16}
+              enterKeyHint="next"
               placeholder="(73) 99999-9999"
               className="w-full bg-transparent text-body-lg outline-none placeholder:text-on-surface-variant/60"
             />
@@ -177,7 +186,7 @@ export default function Identificacao() {
         )}
 
         {/* Nome */}
-        <label className="mt-lg block text-label-md text-on-surface">
+        <label htmlFor="cli-nome" className="mt-lg block text-label-md text-on-surface">
           Nome
         </label>
         <div className="mt-sm flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-3 focus-within:border-primary">
@@ -185,6 +194,15 @@ export default function Identificacao() {
             person
           </span>
           <input
+            id="cli-nome"
+            name="nome"
+            type="text"
+            autoComplete="name"
+            autoCapitalize="words"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            maxLength={80}
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             placeholder="Ex: João da Silva"
@@ -211,7 +229,7 @@ export default function Identificacao() {
               />
             </div>
             <p className="mt-1 text-caption text-on-surface-variant">
-              Ganhe um mimo no mês do seu aniversário. 🎂
+              Ganhe um mimo no mês do seu aniversário.
             </p>
           </>
         )}

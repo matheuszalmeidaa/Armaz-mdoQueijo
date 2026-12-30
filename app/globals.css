@@ -3,6 +3,15 @@
 /* Dark mode por classe (.dark), para reaproveitar as classes dark: das telas do Stitch */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Reserva dos ícones: uma fonte do próprio aparelho reduzida a 1% do tamanho.
+   Só serve para o texto do ícone não aparecer enquanto a fonte de ícones carrega. */
+@font-face {
+  font-family: "Icone Reserva";
+  src: local("Roboto"), local("Arial"), local("Helvetica Neue"), local("Helvetica"), local("Noto Sans"),
+    local("Segoe UI"), local("DejaVu Sans"), local("Liberation Sans");
+  size-adjust: 1%;
+}
+
 /*
   ============================================================
   ARMAZÉM DO QUEIJO — Design System "Armazém Moderno"
@@ -243,7 +252,14 @@
      .material-symbols-outlined (usada em todo o app); só a fonte mudou. Fica na
      camada base para os tamanhos das telas (text-[18px] etc.) valerem. */
   .material-symbols-outlined {
-    font-family: "Material Symbols Rounded";
+    /* "Icone Reserva" (abaixo) é uma letra minúscula de propósito: se a fonte dos
+       ícones demorar a chegar, ou um nome não existir nela, o texto do ícone
+       ("person", "call"...) fica invisível em vez de aparecer como palavra. */
+    font-family: "Material Symbols Rounded", "Icone Reserva";
+    /* Guarda o lugar do ícone desde o início: a tela não pula quando ele chega. */
+    min-width: 1em;
+    /* A fonte vem num peso só: o navegador não deve "engrossar" o traço sozinho. */
+    font-synthesis: none;
     font-weight: normal;
     font-style: normal;
     font-size: 24px;

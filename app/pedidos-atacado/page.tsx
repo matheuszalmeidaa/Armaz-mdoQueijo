@@ -128,8 +128,8 @@ export default function Atacado() {
     );
     const texto =
       `*PEDIDO DE ATACADO Nº ${pedido.numero} — Armazém do Queijo*\n` +
-      `👤 ${nome.trim()} — ${telefone.trim()}\n\n` +
-      `🛒 *Itens:*\n${linhas.join("\n")}\n\n` +
+      `*Cliente:* ${nome.trim()} — ${telefone.trim()}\n\n` +
+      `*Itens:*\n${linhas.join("\n")}\n\n` +
       `*Total: ${brl(total)}*\n\n` +
       `_Valores a confirmar com a loja._`;
     const link = linkWhatsApp(cfg.whatsapp, texto);

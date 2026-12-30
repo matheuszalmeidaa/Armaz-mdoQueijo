@@ -133,7 +133,7 @@ export function ComandaTermica({ pedido }: { pedido: PedidoLive | null }) {
 
           <Hr />
           <div style={{ textAlign: "center", marginTop: "2px" }}>
-            Obrigado pela preferência! 🧀
+            Obrigado pela preferência!
           </div>
         </div>
       )}

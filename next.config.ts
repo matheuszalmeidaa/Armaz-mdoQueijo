@@ -1,7 +1,50 @@
 import type { NextConfig } from "next";
+import fs from "fs";
 import path from "path";
 
+// Ícones (Material Symbols) que o site usa, para pedir ao Google só eles.
+// A fonte inteira pesa 3 MB; enquanto ela baixava no celular, cada ícone
+// aparecia como palavra ("person", "call"...). Só com os usados fica em ~20 KB.
+// Como acha: todo texto entre aspas ou solto no JSX que seja um nome oficial de
+// ícone (scripts/icones-validos.txt), mais os ícones gravados na cópia de
+// reserva do catálogo. Sobrar nome não faz mal; faltar faria o ícone sumir —
+// por isso a varredura é larga. Se algo der errado, devolve "" e o site volta a
+// pedir a fonte inteira (app/layout.tsx).
+function iconesUsados(raiz: string): string {
+  try {
+    const validos = new Set(
+      fs.readFileSync(path.join(raiz, "scripts", "icones-validos.txt"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean),
+    );
+    const achados = new Set<string>();
+    const soma = (nome: string) => {
+      if (validos.has(nome)) achados.add(nome);
+    };
+    const varrer = (dir: string) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        if (e.isDirectory()) varrer(p);
+        else if (/\.(tsx?|css)$/.test(e.name)) {
+          const t = fs.readFileSync(p, "utf8");
+          for (const m of t.matchAll(/["'`]([a-z0-9_]{2,40})["'`]/g)) soma(m[1]);
+          for (const m of t.matchAll(/>\s*([a-z0-9_]{2,40})\s*</g)) soma(m[1]);
+        }
+      }
+    };
+    for (const pasta of ["app", "components", "lib"]) varrer(path.join(raiz, pasta));
+    const dados = path.join(raiz, "public", "dados");
+    if (fs.existsSync(dados))
+      for (const f of fs.readdirSync(dados).filter((n) => n.endsWith(".json")))
+        for (const m of fs.readFileSync(path.join(dados, f), "utf8").matchAll(/"icone?"\s*:\s*"([a-z0-9_]{2,40})"/g)) soma(m[1]);
+    // Lista curta demais é sinal de varredura quebrada: melhor a fonte inteira.
+    return achados.size >= 100 ? [...achados].sort().join(",") : "";
+  } catch {
+    return "";
+  }
+}
+
 const nextConfig: NextConfig = {
+  // Lista dos ícones em uso, calculada a cada build (ver iconesUsados acima).
+  env: { NEXT_PUBLIC_ICONES: iconesUsados(__dirname) },
   // Fixa a raiz do Turbopack neste projeto. Sem isso, o OneDrive faz o Next
   // detectar o package-lock.json em C:\Users\mathe como raiz e bagunçar os
   // caminhos dos assets no dev (CSS/JS chegando quebrados no navegador).

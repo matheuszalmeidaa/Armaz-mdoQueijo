@@ -61,7 +61,7 @@ export function cupomAutomatico(
     if (mes && mes === hoje.getMonth() + 1) {
       return monta(
         "ANIVERSARIO",
-        `🎂 Feliz aniversário! ${rotuloDesconto(promo.aniversario)}`,
+        `Feliz aniversário! ${rotuloDesconto(promo.aniversario)}`,
         promo.aniversario
       );
     }
@@ -71,7 +71,7 @@ export function cupomAutomatico(
   if (promo.primeiraCompra.ativo && ctx.qtdPedidos === 0) {
     return monta(
       "BEMVINDO",
-      `🎁 Boas-vindas: ${rotuloDesconto(promo.primeiraCompra)}`,
+      `Boas-vindas: ${rotuloDesconto(promo.primeiraCompra)}`,
       promo.primeiraCompra
     );
   }
@@ -84,7 +84,7 @@ export function cupomAutomatico(
   ) {
     return monta(
       "VOLTEI",
-      `💛 Sentimos sua falta: ${rotuloDesconto(promo.inativo)}`,
+      `Sentimos sua falta: ${rotuloDesconto(promo.inativo)}`,
       promo.inativo
     );
   }
