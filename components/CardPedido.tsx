@@ -13,6 +13,7 @@ import {
   LABEL_STATUS,
   STATUS_CHIP,
   anuncioDe,
+  combinaDoPedido,
 } from "@/lib/pedido-ui";
 import { BolinhaIcone } from "@/components/Natal";
 
@@ -42,6 +43,8 @@ export function CardPedido({
   const anuncio = anuncioDe(pedido);
   const pg = pagamentoDe(pedido);
   const { linhas, extra } = resumoItens(pedido.itens, maxItens);
+  // Itens que o cliente aceitou da sugestão "Combina com" (o sistema vendeu a mais).
+  const combina = combinaDoPedido(pedido.itens);
 
   return (
     <button
@@ -67,7 +70,7 @@ export function CardPedido({
       <p className="mt-0.5 line-clamp-1 text-body-md font-medium text-on-surface">
         {pedido.cliente}
       </p>
-      {(detalhe || natal || anuncio || estoque) && (
+      {(detalhe || natal || anuncio || estoque || combina.itens > 0) && (
         <div className="mt-1 flex flex-wrap items-center gap-1">
           {detalhe && (
             <>
@@ -89,6 +92,16 @@ export function CardPedido({
             >
               <span className="material-symbols-outlined text-[12px]">{estoque === "falta" ? "error" : "inventory"}</span>
               {estoque === "falta" ? "Falta estoque" : "Separar já"}
+            </span>
+          )}
+          {combina.itens > 0 && (
+            <span
+              data-combina
+              className="flex items-center gap-1 rounded-lg bg-primary px-1.5 py-0.5 text-left text-[10px] font-semibold leading-tight text-on-primary"
+              title={`${combina.itens} ${combina.itens === 1 ? "item veio" : "itens vieram"} da sugestão "Combina com"`}
+            >
+              <span className="material-symbols-outlined text-[12px]">auto_awesome</span>
+              Combina com +{brl(combina.valor)}
             </span>
           )}
           {natal && (

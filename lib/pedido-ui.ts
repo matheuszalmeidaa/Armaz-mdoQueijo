@@ -180,3 +180,28 @@ export function rotuloAjuste(p: { modo: "entrega" | "retirada" }, ajuste: number
   if (p.modo === "entrega") return "Entrega e descontos";
   return ajuste < 0 ? "Descontos" : "Acréscimos";
 }
+
+// --- "Combina com": itens que o cliente não tinha escolhido e aceitou da sugestão ---
+
+/** O item entrou no pedido pela sugestão do sistema ("Combina com")? */
+export const veioDoCombina = (it: { origem?: string }): boolean => !!it.origem && it.origem.startsWith("combina");
+
+/** Em que momento a sugestão foi aceita. */
+export const ONDE_COMBINA: Record<string, string> = {
+  "combina-produto": "na página do produto",
+  "combina-carrinho": "no carrinho",
+  "combina-oferta": "na oferta ao adicionar",
+};
+
+/** Quanto do pedido veio do "Combina com": nº de itens e valor somado. */
+export function combinaDoPedido(itens: { origem?: string; preco: number }[]): { itens: number; valor: number } {
+  let n = 0;
+  let valor = 0;
+  for (const it of itens) {
+    if (veioDoCombina(it)) {
+      n += 1;
+      valor += it.preco;
+    }
+  }
+  return { itens: n, valor: Math.round(valor * 100) / 100 };
+}

@@ -11,6 +11,7 @@ import {
   noPeriodo,
   anuncioDe,
   LABEL_STATUS,
+  combinaDoPedido,
 } from "@/lib/pedido-ui";
 import { idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { CardPedido } from "@/components/CardPedido";
@@ -21,7 +22,7 @@ const TIPOS = ["Todos", "Delivery", "Retirada", "Balcão", "Atacado"] as const;
 const STATUS = ["Todos", ...FLUXO, "Cancelado"] as const;
 const PAGTOS = ["Todos", "pago", "parcial", "pendente"] as const;
 const PERIODOS = ["Tudo", "Hoje", "Ontem", "7 dias"] as const;
-const SEGMENTOS = ["Todos", "Natal", "Fora do horário", "De anúncio"] as const;
+const SEGMENTOS = ["Todos", "Natal", "Combina com", "Fora do horário", "De anúncio"] as const;
 
 export default function AdminPedidos() {
   const pedidos = usePedidosLive();
@@ -50,6 +51,7 @@ export default function AdminPedidos() {
         if (pagto !== "Todos" && pagamentoDe(p) !== pagto) return false;
         if (!noPeriodo(p.criadoEm, periodo)) return false;
         if (segmento === "Natal" && natalDoPedido(p.itens, idsNatal).itens === 0) return false;
+        if (segmento === "Combina com" && combinaDoPedido(p.itens).itens === 0) return false;
         if (segmento === "Fora do horário" && !p.agendado) return false;
         if (segmento === "De anúncio" && !anuncioDe(p)) return false;
         if (q) {

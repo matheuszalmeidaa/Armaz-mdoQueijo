@@ -26,6 +26,9 @@ import {
   dataHoraCompleta,
   tipoDe,
   proximoPasso,
+  combinaDoPedido,
+  veioDoCombina,
+  ONDE_COMBINA,
 } from "@/lib/pedido-ui";
 
 const num = (v: string) => Number(String(v).replace(",", ".")) || 0;
@@ -116,6 +119,9 @@ function editParaItem(e: ItemEdit): ItemLive {
     preco: subtotalEdit(e),
   };
   if (e.adicionais?.length) item.adicionais = e.adicionais;
+  // Mexer na quantidade ou no preço não apaga de onde o item veio ("Combina com").
+  if (e.original?.origem) item.origem = e.original.origem;
+  if (e.original?.combinaDe) item.combinaDe = e.original.combinaDe;
   // Quantidade da baixa de estoque acompanha a edição (kg para peso, un para unidade).
   if (e.produtoId) item.baixaQtd = qtdNum;
   return item;
@@ -139,6 +145,11 @@ export function PainelPedido({
 }) {
   const catalogo = useCatalogo();
   const [itens, setItens] = useState<ItemEdit[]>(pedido.itens.map(itemParaEdit));
+  // "Combina com": o que o cliente aceitou da sugestão do sistema neste pedido.
+  const combina = combinaDoPedido(itens.flatMap((e) => (e.original ? [{ origem: e.original.origem, preco: subtotalEdit(e) }] : [])));
+  // Nome do produto que puxou a sugestão (o que o cliente tinha escolhido antes).
+  const nomeDoCombina = (id?: string) =>
+    id ? (pedido.itens.find((x) => x.produtoId === id)?.nome ?? catalogo.find((p) => p.id === id)?.nome ?? "") : "";
   const [obs, setObs] = useState(pedido.observacao ?? "");
   const [pagamento, setPagamento] = useState(pedido.pagamento || "Pix");
   const [pagoStatus, setPagoStatus] = useState<PagoStatus>(
@@ -308,8 +319,33 @@ export function PainelPedido({
 
           <Secao titulo="Produtos">
             <div className="space-y-sm">
+              {combina.itens > 0 && (
+                <div data-combina-resumo className="flex items-start gap-2 rounded-lg bg-primary px-3 py-2.5 text-on-primary">
+                  <span className="material-symbols-outlined text-[20px]">auto_awesome</span>
+                  <p className="text-label-md leading-snug">
+                    <strong>
+                      {combina.itens} {combina.itens === 1 ? "item veio" : "itens vieram"} do “Combina com” (+{brl(combina.valor)})
+                    </strong>
+                    <br />
+                    <span className="font-normal opacity-90">
+                      O cliente não tinha escolhido: o sistema sugeriu e ele aceitou.
+                    </span>
+                  </p>
+                </div>
+              )}
               {itens.map((e, i) => (
-                <div key={i} className="rounded-lg border border-outline-variant/40 p-sm">
+                <div
+                  key={i}
+                  className={`rounded-lg border p-sm ${e.original && veioDoCombina(e.original) ? "border-primary/60 bg-primary/5" : "border-outline-variant/40"}`}
+                >
+                  {e.original && veioDoCombina(e.original) && (
+                    <p data-combina-item className="mb-1.5 flex w-fit items-start gap-1 rounded-lg bg-primary px-2 py-1 text-[11px] font-semibold leading-snug text-on-primary">
+                      <span className="material-symbols-outlined text-[13px]">auto_awesome</span>
+                      Sugestão do sistema
+                      {nomeDoCombina(e.original.combinaDe) ? ` · combina com ${nomeDoCombina(e.original.combinaDe)}` : ""}
+                      {ONDE_COMBINA[e.original.origem ?? ""] ? ` · aceita ${ONDE_COMBINA[e.original.origem ?? ""]}` : ""}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-on-surface">{e.nome}</span>
                     <button
