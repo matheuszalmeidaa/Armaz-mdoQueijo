@@ -26,7 +26,34 @@ type Diferencas = {
   auto?: Auto;
   // Ordem do cardápio: produtos fora do lugar e se a ordem das categorias difere.
   ordem?: { produtos: number; categorias: boolean };
+  // "Esgotado" diferente daqui para lá que a conferência não mexe (marcado no painel).
+  divergem?: { soAqui: LinhaLado[]; soLa: LinhaLado[] };
 } & Record<Grupo, Linha[]>;
+type LinhaLado = { id: string; nome: string; categoria: string; detalhe?: string; link?: string };
+
+// O pedido pronto para colar no Claude que controla o navegador (já logado no
+// painel do ola.click): marca como esgotado lá o que está esgotado só aqui.
+const pedidoParaOla = (linhas: LinhaLado[]) =>
+  [
+    'Você está no meu navegador, com o painel de administração do ola.click da loja "Armazém do Queijo" aberto e já logado. Se não estiver logado, pare e me avise. Não tente entrar e não peça a minha senha.',
+    "",
+    'Tarefa: marcar como ESGOTADO, no cardápio do ola.click, cada produto da lista no fim desta mensagem. É só mudar a disponibilidade do produto para "Esgotado": ele continua aparecendo no cardápio, mas não pode ser pedido.',
+    "",
+    "Regras:",
+    "- Não exclua, não oculte e não arquive nenhum produto.",
+    "- Não mude nome, preço, foto, descrição, categoria nem ordem.",
+    "- Ache cada produto pelo nome e confira a categoria e o preço antes de mexer. Se houver mais de um com nome parecido, ou se o preço não bater, não mexa nele e anote.",
+    "- Se o produto tiver variações (tamanhos), marque todas como esgotadas.",
+    '- Se o produto já estiver esgotado, deixe como está e anote "já estava".',
+    '- Depois de cada produto, confira na tela que ele ficou como "Esgotado" antes de ir para o próximo.',
+    "- Não mexa em nenhum produto fora da lista.",
+    "- Se o painel pedir alguma confirmação que não seja a de marcar como esgotado, pare e me pergunte.",
+    "",
+    "No fim, me mostre uma tabela com: produto e o que foi feito (marcado, já estava, não encontrado, ou não mexi e por quê).",
+    "",
+    "Lista (categoria | nome | preço | página pública, para conferir):",
+    ...linhas.map((l, i) => `${i + 1}. ${[l.categoria, l.nome, l.detalhe, l.link].filter(Boolean).join(" | ")}`),
+  ].join("\n");
 
 const quando = (iso: string) => {
   const d = new Date(iso);
@@ -60,6 +87,17 @@ export default function ConferirOla() {
   const [erro, setErro] = useState("");
   const [feito, setFeito] = useState("");
   const [trocandoAuto, setTrocandoAuto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  async function copiarPedido(linhas: LinhaLado[]) {
+    try {
+      await navigator.clipboard.writeText(pedidoParaOla(linhas));
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      setErro("Não consegui copiar. Selecione a lista e copie à mão.");
+    }
+  }
 
   const conferir = useCallback(async () => {
     setCarregando(true);
@@ -89,6 +127,8 @@ export default function ConferirOla() {
   const ordemVai = ordemDif && ordemMarcada;
   const total = GRUPOS.reduce((n, g) => n + marcados[g].size, 0) + (ordemVai ? 1 : 0);
   const diferencas = (dif ? GRUPOS.reduce((n, g) => n + dif[g].length, 0) : 0) + (ordemDif ? 1 : 0);
+  const soAqui = dif?.divergem?.soAqui ?? [];
+  const soLa = dif?.divergem?.soLa ?? [];
 
   function alternar(g: Grupo, id: string) {
     setMarcados((m) => {
@@ -255,10 +295,60 @@ export default function ConferirOla() {
             </p>
           )}
 
+          {/* O que foi marcado à mão no painel e o ola.click não acompanha: a
+              conferência não mexe (a marcação daqui vale). Só informa. */}
+          {soAqui.length > 0 && (
+            <div data-ola-so-aqui className="mb-md rounded-2xl border border-warning-amber/50 bg-secondary-container/40 p-4">
+              <div className="flex flex-wrap items-start gap-3">
+                <span className="material-symbols-outlined mt-0.5 text-on-secondary-container">inventory</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-title-md font-semibold text-on-surface">
+                    Esgotado só aqui ({soAqui.length})
+                  </p>
+                  <p className="text-body-md text-on-surface-variant">
+                    Você marcou como esgotado no painel, mas o ola.click continua vendendo. Aqui{" "}
+                    {soAqui.length === 1 ? "ele fica esgotado" : "eles ficam esgotados"} até você desmarcar; falta marcar lá.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copiarPedido(soAqui)}
+                  data-ola-copiar
+                  className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-label-md text-on-primary active:scale-95"
+                >
+                  <span className="material-symbols-outlined text-[18px]">{copiado ? "check" : "content_copy"}</span>
+                  {copiado ? "Copiado" : "Copiar pedido para o Claude"}
+                </button>
+              </div>
+              <ul className="mt-3 space-y-1 text-body-md text-on-surface">
+                {soAqui.map((l) => (
+                  <li key={l.id} data-ola-so-aqui-item className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-medium">{l.nome}</span>
+                    <span className="text-on-surface-variant">
+                      {l.categoria}
+                      {l.detalhe ? ` · ${l.detalhe}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {soLa.length > 0 && (
+            <div data-ola-so-la className="mb-md rounded-2xl border border-outline-variant/60 bg-surface p-4">
+              <p className="text-title-md font-semibold text-on-surface">À venda só aqui ({soLa.length})</p>
+              <p className="text-body-md text-on-surface-variant">
+                No ola.click {soLa.length === 1 ? "está esgotado" : "estão esgotados"}, mas aqui você deixou à venda. A conferência
+                não mexe: {soLa.map((l) => l.nome).join(", ")}.
+              </p>
+            </div>
+          )}
+
           {diferencas === 0 ? (
             <p data-ola-igual className="flex items-center gap-2 rounded-xl bg-surface px-4 py-5 text-body-lg text-tertiary">
               <span className="material-symbols-outlined">check_circle</span>
-              Tudo igual: o catálogo daqui está de acordo com o ola.click.
+              {soAqui.length + soLa.length > 0
+                ? "Nada para aplicar: fora o que você marcou à mão, o catálogo daqui está de acordo com o ola.click."
+                : "Tudo igual: o catálogo daqui está de acordo com o ola.click."}
             </p>
           ) : (
             <div className="space-y-3">

@@ -8,6 +8,9 @@
 // O que cada grupo faz no nosso catálogo:
 //   esgotaram   → marca "esgotado"
 //   voltaram    → tira o "esgotado"
+//                 (os dois só quando o estado MUDOU lá desde a última
+//                 conferência: o que o dono marca à mão no painel fica como ele
+//                 deixou — ver "divergem")
 //   saíram      → oculta na loja (o produto continua no painel)
 //   reaparecem  → volta a mostrar o que esta conferência tinha ocultado
 //   pesos       → mesmo produto com outro peso no nome: atualiza nome e preço
@@ -255,6 +258,7 @@ export type ItemOla = {
   produto: Obj; // pronto para virar um produto novo no nosso catálogo
   cfg: Obj;
   ordem: number; // posição no cardápio inteiro (0 = o primeiro produto da primeira categoria)
+  link: string; // a página pública do produto lá
   extras: string[]; // as outras categorias em que aparece lá
   ordemCat: Record<string, number>; // posição dentro de cada categoria
 };
@@ -358,6 +362,7 @@ export function montar(brutos: BrutoOla[]): ItemOla[] {
       variantes: lista,
       produto,
       cfg,
+      link: `${LOJA_OLA}/${p.catSlug}/${p.slug}`,
       extras,
       ordemCat,
       _cat: p.catPos,
@@ -387,7 +392,7 @@ export function ordemDasCategorias(ola: string[], nossas: string[]): string[] {
 // 3) Comparar com o nosso catálogo
 // ---------------------------------------------------------------------------
 
-export type Linha = { id: string; nome: string; categoria: string; detalhe?: string; marcar: boolean };
+export type Linha = { id: string; nome: string; categoria: string; detalhe?: string; marcar: boolean; link?: string };
 export const GRUPOS = ["esgotaram", "voltaram", "sairam", "reaparecem", "pesos", "precos", "novos"] as const;
 export type Grupo = (typeof GRUPOS)[number];
 /** Ordem do cardápio: quantos produtos estão fora do lugar e se a ordem das categorias difere. */
@@ -399,7 +404,17 @@ export type Diferencas = {
   criadosNoPainel: number; // produtos que não vieram do ola.click: ficam fora da conferência
   alerta?: string;
   ordem: OrdemDif;
+  divergem: Divergem;
 } & Record<Grupo, Linha[]>;
+/**
+ * Onde o "esgotado" daqui e o de lá não batem e a conferência NÃO mexe: lá nada
+ * mudou desde a última vez, então a diferença foi feita no painel e vale.
+ *   soAqui → esgotado aqui, à venda no ola.click (falta marcar lá)
+ *   soLa   → esgotado no ola.click, à venda aqui
+ */
+export type Divergem = { soAqui: Linha[]; soLa: Linha[] };
+/** O estado de cada produto no ola.click na última conferência aplicada (app_id → esgotado). */
+export type Vistos = Record<string, boolean>;
 
 type Mudanca = { appId: string; novo?: boolean; aplicar: (dados: Obj, cfg: Obj) => void };
 /** Onde um produto fica no cardápio de lá. */
@@ -409,7 +424,7 @@ type PlanoOrdem = {
   noOla: number; // quem não está lá vem depois desta posição
   catsOla: string[]; // categorias de lá, na ordem (vazio = ordem das categorias não conferida)
 };
-export type Plano = { dif: Diferencas; mudancas: Map<string, Mudanca>; ordem: PlanoOrdem };
+export type Plano = { dif: Diferencas; mudancas: Map<string, Mudanca>; ordem: PlanoOrdem; vistos: Vistos };
 /** As categorias de lá (na ordem) e as nossas de hoje, para comparar a ordem delas. */
 export type Categorias = { ola: string[]; nossas: string[] };
 
@@ -497,13 +512,14 @@ function ajusteDeLugar(dados: Obj, alvo: Alvo, deLa: Set<string>): ((x: Obj) => 
   };
 }
 
-export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?: Categorias): Plano {
+export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?: Categorias, vistos?: Vistos): Plano {
   const dif: Diferencas = {
     conferidoEm: new Date().toISOString(),
     noOla: itens.length,
     noNosso: linhas.length,
     criadosNoPainel: 0,
     ordem: { produtos: 0, categorias: false },
+    divergem: { soAqui: [], soLa: [] },
     esgotaram: [], voltaram: [], sairam: [], reaparecem: [], pesos: [], precos: [], novos: [],
   };
   const mudancas = new Map<string, Mudanca>();
@@ -558,10 +574,23 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?:
     const ocultoPorNos = cfg.oculto === true && cfg.foraDoOla === true;
 
     if (it) {
-      if (it.esgotado && !dados.esgotado)
-        por("esgotaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => { x.esgotado = true; delete x.esgotando; } });
-      if (!it.esgotado && dados.esgotado)
-        por("voltaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => void delete x.esgotado });
+      // O "esgotado" de lá só entra aqui quando MUDOU lá desde a última
+      // conferência (ou quando o produto volta ao cardápio de lá). Se lá nada
+      // mudou e aqui está diferente, foi o dono que marcou no painel: fica como
+      // ele deixou. Sem anotação anterior, só entra o "esgotado" (na dúvida, não
+      // se vende o que pode ter acabado).
+      const visto = vistos?.[l.app_id];
+      const mudouLa = ocultoPorNos || (visto !== undefined && visto !== it.esgotado);
+      const lado = { ...base, detalhe: reais(it.preco), link: it.link, marcar: false };
+      if (it.esgotado && !dados.esgotado) {
+        if (mudouLa || visto === undefined)
+          por("esgotaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => { x.esgotado = true; delete x.esgotando; } });
+        else dif.divergem.soLa.push(lado);
+      }
+      if (!it.esgotado && dados.esgotado) {
+        if (mudouLa) por("voltaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => void delete x.esgotado });
+        else dif.divergem.soAqui.push(lado);
+      }
       if (ocultoPorNos)
         por("reaparecem", { ...base, marcar: true }, {
           appId: l.app_id,
@@ -656,7 +685,11 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?:
   const base = linhas.filter(veioDoOla).length;
   if (itens.length < 20 || (base >= 40 && dif.sairam.length > base * 0.5))
     dif.alerta = `O ola.click devolveu só ${itens.length} produtos, bem menos que os ${base} do nosso catálogo. Pode ser uma falha na leitura: confira de novo antes de aplicar.`;
-  return { dif, mudancas, ordem };
+  // O que lá está esgotado agora, para a próxima conferência saber o que mudou.
+  const agora: Vistos = {};
+  for (const [appId, it] of par) agora[appId] = it.esgotado;
+  for (const it of novos) if (!trocados.has(it.id) && !(it.id in agora)) agora[it.id] = it.esgotado;
+  return { dif, mudancas, ordem, vistos: agora };
 }
 
 /**
@@ -712,8 +745,8 @@ async function gravarCategorias(db: Db, ola: string[]): Promise<boolean> {
 
 /** Lê o cardápio de lá, o nosso catálogo e as nossas categorias, e compara. */
 async function lerEComparar(db: Db): Promise<{ linhas: LinhaCatalogo[]; plano: Plano }> {
-  const [brutos, linhas, nossas] = await Promise.all([baixarCardapio(), lerLinhas(db), lerCategorias(db)]);
-  return { linhas, plano: planejar(linhas, montar(brutos), { ola: categoriasDoCardapio(brutos), nossas }) };
+  const [brutos, linhas, nossas, estado] = await Promise.all([baixarCardapio(), lerLinhas(db), lerCategorias(db), lerEstadoOla(db)]);
+  return { linhas, plano: planejar(linhas, montar(brutos), { ola: categoriasDoCardapio(brutos), nossas }, estado.vistos) };
 }
 
 export async function conferirComOla(db: Db): Promise<Plano> {
@@ -790,7 +823,10 @@ export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<Grav
   const { linhas, plano } = await lerEComparar(db);
   if (plano.dif.alerta)
     return { feitos: Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos, produtos: 0, reposicionados: 0, categorias: false, alerta: plano.dif.alerta };
-  return gravarPlano(db, linhas, plano, selecao);
+  const r = await gravarPlano(db, linhas, plano, selecao);
+  // O que o dono viu e decidiu (aplicar ou deixar) passa a ser o ponto de partida.
+  await gravarEstadoOla(db, { ...(await lerEstadoOla(db)), vistos: plano.vistos });
+  return r;
 }
 
 // ---------------------------------------------------------------------------
@@ -811,6 +847,7 @@ export type EstadoOla = {
   ultima?: string; // quando a conferência automática rodou pela última vez
   resultado?: { quando: string; produtos: number; feitos: Feitos; reposicionados?: number; categorias?: boolean };
   erro?: string;
+  vistos?: Vistos; // o "esgotado" de cada produto no ola.click na última conferência aplicada
 };
 
 export async function lerEstadoOla(db: Db): Promise<EstadoOla> {
@@ -844,7 +881,7 @@ export async function atualizarAgora(db: Db): Promise<EstadoOla> {
       selecao.ordem = true; // a ordem do cardápio acompanha sempre
       const r = await gravarPlano(db, linhas, plano, selecao);
       // Só troca o "último resultado" quando algo mudou: assim a tela mostra a última mudança de verdade.
-      novo = { auto: estado.auto, ultima: quando, resultado: r.produtos || r.categorias ? { quando, ...r } : estado.resultado };
+      novo = { auto: estado.auto, ultima: quando, resultado: r.produtos || r.categorias ? { quando, ...r } : estado.resultado, vistos: plano.vistos };
     }
   } catch (e) {
     novo = { ...estado, ultima: quando, erro: e instanceof Error ? e.message : "falha na conferência automática" };
