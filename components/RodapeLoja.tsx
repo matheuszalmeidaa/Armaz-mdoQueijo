@@ -41,7 +41,7 @@ export function RodapeLoja() {
 
         <div className="relative grid gap-lg p-lg sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr] lg:p-xl">
           <div>
-            <p className="font-marca text-[26px] font-bold leading-tight text-cream-surface">
+            <p className="font-titulo text-[26px] font-bold leading-tight text-cream-surface">
               Armazém do Queijo
             </p>
             <p className="mt-2 max-w-[28ch] text-body-md text-on-primary/70">
@@ -146,7 +146,7 @@ export function RodapeLoja() {
         {/* Marca gigante, cortada na base (assinatura do rodapé) */}
         <p
           aria-hidden
-          className="pointer-events-none relative -mb-[0.28em] select-none whitespace-nowrap px-lg font-marca text-[19vw] font-bold leading-none tracking-tight text-on-primary/[0.07] lg:px-xl lg:text-[112px]"
+          className="pointer-events-none relative -mb-[0.28em] select-none whitespace-nowrap px-lg font-titulo text-[19vw] font-bold leading-none tracking-tight text-on-primary/[0.07] lg:px-xl lg:text-[112px]"
         >
           Armazém do Queijo
         </p>

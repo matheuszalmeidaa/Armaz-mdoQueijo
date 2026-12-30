@@ -92,6 +92,7 @@ export type ConfigLoja = {
   // Catálogo de Natal na loja (seção, selos e cards enfeitados). Desligado fora
   // da época: os produtos marcados ficam guardados para o ano seguinte.
   natalAtivo?: boolean;
+  temaEpoca?: "ano-novo" | "natal"; // tema da lista de destaque (padrão: Ano Novo)
   metaPixelId?: string; // ID do Pixel da Meta (Facebook/Instagram Ads); "" = desligado
   pixelPedirConsentimento?: boolean; // pede permissão antes de medir (LGPD); padrão: sim
 };
@@ -140,6 +141,7 @@ export const CONFIG_PADRAO: ConfigLoja = {
   categorias: ["Queijos", "Doces", "Mel", "Charcutaria"],
   categoriasOcultas: [],
   natalAtivo: false,
+  temaEpoca: "ano-novo",
   metaPixelId: "",
   pixelPedirConsentimento: true,
 };

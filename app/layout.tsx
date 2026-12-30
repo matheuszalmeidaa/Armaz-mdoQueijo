@@ -34,8 +34,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className="h-full antialiased">
       <head>
         {/* Tipografia e ícones do design system "Armazém Moderno":
-            DM Sans (interface), Fraunces (nomes dos produtos), Playfair Display
-            (marca) e Material Symbols Rounded. */}
+            DM Sans (interface), Plus Jakarta Sans (títulos da loja e nomes dos
+            produtos) e Material Symbols Rounded. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"
@@ -44,7 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Fraunces:opsz,wght@9..144,500..700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
+          href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Plus+Jakarta+Sans:wght@500..800&display=swap"
         />
         {/* Ícones: só os que o site usa (lista do next.config.ts) e num peso só —
             ~20 KB em vez de 3 MB. display=block: enquanto carrega, o ícone fica

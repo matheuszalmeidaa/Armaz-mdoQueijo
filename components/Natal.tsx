@@ -1,6 +1,13 @@
-// Enfeites do Catálogo de Natal: bolinhas penduradas, brilhos e o selo dourado.
+"use client";
+
+// Enfeites da lista de destaque da época. Dois temas, escolhidos em
+// Organizar catálogo: Ano Novo (fogos e brilhos dourados) e Natal (bolinhas
+// penduradas). O selo dourado e os brilhos valem para os dois.
 // Tudo desenhado em SVG/CSS (leve, sem imagem). As animações param sozinhas
 // para quem pediu "reduzir movimento" no aparelho (regra em globals.css).
+
+import { useConfig } from "@/lib/config-store";
+import { epocaDe } from "@/lib/natal";
 
 const ESTRELA =
   "M0,-6 C0.8,-1.5 1.5,-0.8 6,0 C1.5,0.8 0.8,1.5 0,6 C-0.8,1.5 -1.5,0.8 -6,0 C-1.5,-0.8 -0.8,-1.5 0,-6 Z";
@@ -38,8 +45,44 @@ function Bola({
   );
 }
 
-/** Três bolinhas de Natal penduradas (vermelha, dourada e verde). */
+// Um estouro de fogos: raios finos saindo do centro, com pontinhas.
+function Estouro({ x, y, r, cor, classe, raios = 10 }: { x: number; y: number; r: number; cor: string; classe: string; raios?: number }) {
+  return (
+    // O lugar fica no grupo de fora: a animação mexe no "transform" do de dentro.
+    <g transform={`translate(${x} ${y})`}>
+    <g className={`natal-brilho ${classe}`}>
+      {Array.from({ length: raios }, (_, i) => {
+        const a = (i / raios) * Math.PI * 2;
+        const cos = Math.cos(a);
+        const sen = Math.sin(a);
+        return (
+          <g key={i}>
+            <line x1={cos * r * 0.28} y1={sen * r * 0.28} x2={cos * r * 0.82} y2={sen * r * 0.82} stroke={cor} strokeWidth={1.5} strokeLinecap="round" />
+            <circle cx={cos * r} cy={sen * r} r={1.25} fill={cor} />
+          </g>
+        );
+      })}
+      <circle r={1.6} fill="#fffbe8" />
+    </g>
+    </g>
+  );
+}
+
+/** Fogos de Ano Novo: três estouros (dourado, claro e champanhe). */
+export function FogosAnoNovo({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 92 66" className={className} aria-hidden="true" focusable="false">
+      <Estouro x={22} y={26} r={15} cor="#f3c94f" classe="" raios={12} />
+      <Estouro x={58} y={38} r={19} cor="#fff1c2" classe="natal-brilho-2" raios={14} />
+      <Estouro x={78} y={14} r={10} cor="#e9a93a" classe="natal-brilho-3" raios={9} />
+    </svg>
+  );
+}
+
+/** Enfeite do canto: bolinhas penduradas no Natal, fogos no Ano Novo. */
 export function BolinhasNatal({ className = "" }: { className?: string }) {
+  const tema = epocaDe(useConfig()).id;
+  if (tema === "ano-novo") return <FogosAnoNovo className={className} />;
   return (
     <svg viewBox="0 0 92 66" className={className} aria-hidden="true" focusable="false">
       <defs>
@@ -73,9 +116,9 @@ export function BrilhosNatal({ className = "", cor }: { className?: string; cor?
   );
 }
 
-/** Indicador do painel com cara de Natal (bolinhas, brilho, dourado). */
+/** Indicador do painel com cara de festa (enfeite da época, brilho, dourado). */
 export function KpiNatal({
-  rotulo = "Catálogo de Natal",
+  rotulo,
   valor,
   detalhe,
   children,
@@ -85,6 +128,7 @@ export function KpiNatal({
   detalhe: string;
   children?: React.ReactNode;
 }) {
+  const epoca = epocaDe(useConfig());
   return (
     <div
       data-kpi="natal"
@@ -96,7 +140,7 @@ export function KpiNatal({
         <svg viewBox="-7 -7 14 14" className="natal-brilho h-3.5 w-3.5" aria-hidden="true">
           <path d={ESTRELA} fill="#c98b1b" />
         </svg>
-        {rotulo}
+        {rotulo ?? epoca.titulo}
       </span>
       <p className="num relative mt-3 font-display text-headline-lg text-[#3d2204]">{valor}</p>
       <span className="relative mt-2 inline-flex items-center rounded-full bg-white/75 px-2 py-0.5 text-label-sm text-[#7a3d06]">
@@ -107,7 +151,16 @@ export function KpiNatal({
   );
 }
 
-/** Selo dourado com o texto do lojista (ou "Natal"). */
+// Selo escrito para o Natal ("A Rainha do Natal") não aparece no tema de Ano
+// Novo (e vice-versa): nesse caso vale o selo padrão do tema.
+function seloDaEpoca(texto: string | undefined, tema: string): string {
+  const t = texto?.trim() ?? "";
+  if (tema === "ano-novo" && /natal/i.test(t)) return "";
+  if (tema === "natal" && /ano novo|r[eé]veillon|virada/i.test(t)) return "";
+  return t;
+}
+
+/** Selo dourado com o texto do lojista (ou o nome do tema: "Ano Novo" / "Natal"). */
 export function SeloNatal({
   texto,
   grande = false,
@@ -117,6 +170,7 @@ export function SeloNatal({
   grande?: boolean;
   className?: string;
 }) {
+  const epoca = epocaDe(useConfig());
   return (
     <span
       className={`natal-selo inline-flex max-w-full items-center gap-1 rounded-full font-bold text-[#4a2c0a] shadow-[0_2px_8px_-2px_rgba(120,70,0,0.55)] ring-1 ring-[#fff3c4]/70 ${
@@ -127,13 +181,23 @@ export function SeloNatal({
       <svg viewBox="-7 -7 14 14" className={grande ? "h-3.5 w-3.5" : "h-3 w-3"} aria-hidden="true">
         <path d={ESTRELA} fill="#7a4a06" />
       </svg>
-      <span className="truncate">{texto?.trim() || "Natal"}</span>
+      <span className="truncate">{seloDaEpoca(texto, epoca.id) || epoca.nome}</span>
     </span>
   );
 }
 
-/** Bolinha pequena para botões e títulos. */
-export function BolinhaIcone({ cor = "#c8322b", className = "h-4 w-4" }: { cor?: string; className?: string }) {
+/** Enfeite pequeno para botões e títulos: bolinha no Natal, estrela de fogos no Ano Novo. */
+export function BolinhaIcone({ cor, className = "h-4 w-4" }: { cor?: string; className?: string }) {
+  const epoca = epocaDe(useConfig());
+  if (epoca.id === "ano-novo")
+    return (
+      <svg viewBox="-9 -9 18 18" className={className} aria-hidden="true" focusable="false">
+        <path d={ESTRELA} fill={cor ?? epoca.cor.icone} transform="scale(1.35)" />
+        <circle cx={5.6} cy={-5.4} r={1.2} fill={cor ?? epoca.cor.icone} />
+        <circle cx={-6} cy={5.6} r={0.9} fill={cor ?? epoca.cor.icone} />
+      </svg>
+    );
+  cor = cor ?? "#c8322b";
   return (
     <svg viewBox="0 0 16 18" className={className} aria-hidden="true" focusable="false">
       <rect x={6} y={0.5} width={4} height={3} rx={1} fill="#c99a2e" />

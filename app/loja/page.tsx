@@ -15,7 +15,7 @@ import { useConfig, proximaAbertura, avisoLojaFechada, useStatusLoja } from "@/l
 import { linksRedes } from "@/lib/redes";
 import { RodapeLoja } from "@/components/RodapeLoja";
 import { useProdutoCfg } from "@/lib/produto-config-store";
-import { CAT_NATAL, TITULO_NATAL } from "@/lib/natal";
+import { epocaDe } from "@/lib/natal";
 import { BolinhasNatal, BrilhosNatal, SeloNatal, BolinhaIcone } from "@/components/Natal";
 import { useEstoque } from "@/lib/estoque-store";
 import { registrar } from "@/lib/jornada";
@@ -104,17 +104,19 @@ export default function LojaHome() {
   );
   // Catálogo de Natal: os produtos que o lojista marcou. Vira uma seção no
   // topo da loja e um filtro próprio (link /loja?categoria=Natal).
+  // Tema em vigor: Ano Novo (padrão) ou Natal. Só muda nome, cores e enfeites.
+  const epoca = epocaDe(cfg);
   const natalinos = visiveis
     .filter((p) => cfg.natalAtivo === true && p.natal)
     .sort((a, b) => Number(Boolean(b.seloNatal)) - Number(Boolean(a.seloNatal)));
-  const verNatal = natalinos.length > 0 && semAcento(catAtual) === semAcento(CAT_NATAL);
+  const verNatal = natalinos.length > 0 && semAcento(catAtual) === semAcento(epoca.nome);
   const lista = verNatal
     ? natalinos
     : catAtual === "Todos"
       ? visiveis
       : visiveis.filter((p) => naCategoria(p, catAtual));
   const grupos: { titulo: string; itens: Produto[] }[] = verNatal
-    ? [{ titulo: TITULO_NATAL, itens: natalinos }]
+    ? [{ titulo: epoca.titulo, itens: natalinos }]
     : (catAtual === "Todos" ? CATS : [catAtual])
         .filter((c) => lista.some((p) => naCategoria(p, c)))
         .map((c) => ({ titulo: c, itens: lista.filter((p) => naCategoria(p, c)) }));
@@ -170,7 +172,7 @@ export default function LojaHome() {
           >
             <span className="material-symbols-outlined text-[20px]">menu</span>
           </button>
-          <span className="truncate font-marca text-[22px] font-bold leading-none tracking-tight text-on-surface lg:text-[26px]">
+          <span className="truncate font-titulo text-[22px] font-bold leading-none tracking-tight text-on-surface lg:text-[26px]">
             Armazém do Queijo
           </span>
           <Link
@@ -227,7 +229,7 @@ export default function LojaHome() {
                 {cfg.heroTag}
               </span>
             )}
-            <h2 className="relative mt-2 max-w-[18ch] font-marca text-[28px] font-bold leading-[1.05] text-cream-surface sm:text-[36px] lg:text-[52px]">
+            <h2 className="relative mt-2 max-w-[18ch] font-titulo text-[28px] font-bold leading-[1.05] text-cream-surface sm:text-[36px] lg:text-[52px]">
               {tituloHero}
             </h2>
           </div>
@@ -263,7 +265,7 @@ export default function LojaHome() {
         {buscando && (
           <section className="mt-lg px-md" aria-live="polite">
             <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h3 className="font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+              <h3 className="font-titulo text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
                 Resultado da busca
               </h3>
               <span className="num text-label-sm text-on-surface-variant">
@@ -303,19 +305,21 @@ export default function LojaHome() {
         {/* Categorias */}
         <section className={`mt-md lg:mt-lg ${buscando ? "hidden" : ""}`}>
           <div className="no-scrollbar flex gap-2 overflow-x-auto px-md lg:flex-wrap">
-            {["Todos", ...(natalinos.length > 0 ? [CAT_NATAL] : []), ...CATS].map((c) =>
-              c === CAT_NATAL && natalinos.length > 0 ? (
+            {["Todos", ...(natalinos.length > 0 ? [epoca.nome] : []), ...CATS].map((c, i) =>
+              i === 1 && c === epoca.nome && natalinos.length > 0 ? (
                 <button
                   key="__natal"
-                  onClick={() => escolherCat(CAT_NATAL)}
-                  className={`flex flex-shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-label-md font-semibold ${
+                  data-epoca-filtro={epoca.id}
+                  onClick={() => escolherCat(epoca.nome)}
+                  className={`flex flex-shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-label-md font-semibold ${verNatal ? "shadow-sm" : ""}`}
+                  style={
                     verNatal
-                      ? "border-[#b3261e] bg-[#b3261e] text-white shadow-sm"
-                      : "border-[#e2b74e] bg-[#fff6dc] text-[#7a3d06] hover:border-[#cf9320]"
-                  }`}
+                      ? { background: epoca.cor.botao, borderColor: epoca.cor.botao, color: epoca.cor.botaoTexto }
+                      : { background: epoca.cor.chipFundo, borderColor: epoca.cor.chipBorda, color: epoca.cor.chipTexto }
+                  }
                 >
-                  <BolinhaIcone cor={verNatal ? "#f3c94f" : "#c8322b"} />
-                  Natal
+                  <BolinhaIcone cor={verNatal ? epoca.cor.iconeLigado : epoca.cor.icone} />
+                  {epoca.nome}
                 </button>
               ) : (
                 <button
@@ -336,19 +340,19 @@ export default function LojaHome() {
 
         {/* Catálogo de Natal: seção de destaque no topo da loja */}
         {!buscando && catAtual === "Todos" && natalinos.length > 0 && (
-          <section className="mt-lg px-md" aria-label={TITULO_NATAL}>
+          <section className="mt-lg px-md" aria-label={epoca.titulo} data-epoca-secao={epoca.id}>
             <div
-              className="relative overflow-hidden rounded-3xl border border-[#e6c36a]/80 p-md shadow-[0_10px_30px_-18px_rgba(160,100,0,0.7)] lg:p-lg"
-              style={{ background: "linear-gradient(160deg,#fffaf0 0%,#fdf0cf 55%,#f8e2b4 100%)" }}
+              className="relative overflow-hidden rounded-3xl border p-md shadow-[0_10px_30px_-18px_rgba(160,100,0,0.7)] lg:p-lg"
+              style={{ background: epoca.cor.secaoFundo, borderColor: epoca.cor.secaoBorda }}
             >
               <BolinhasNatal className="pointer-events-none absolute -top-0.5 right-4 h-16 w-24 lg:right-8 lg:h-20 lg:w-28" />
               <div className="flex items-end justify-between gap-3 pr-24 lg:pr-32">
                 <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#9a5a0c]">
-                    Seleção da casa
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: epoca.cor.chamada }}>
+                    {epoca.chamada}
                   </span>
-                  <h3 className="font-marca text-[26px] font-bold leading-tight text-[#3d2204] lg:text-[32px]">
-                    {TITULO_NATAL}
+                  <h3 className="font-titulo text-[26px] font-bold leading-tight lg:text-[32px]" style={{ color: epoca.cor.titulo }}>
+                    {epoca.titulo}
                   </h3>
                 </div>
               </div>
@@ -361,10 +365,11 @@ export default function LojaHome() {
               </div>
               <button
                 type="button"
-                onClick={() => escolherCat(CAT_NATAL)}
-                className="mt-3 inline-flex items-center gap-1 rounded-full bg-[#b3261e] px-4 py-2 text-label-md font-semibold text-white shadow-sm active:scale-95"
+                onClick={() => escolherCat(epoca.nome)}
+                className="relative mt-3 inline-flex items-center gap-1 rounded-full px-4 py-2 text-label-md font-semibold shadow-sm active:scale-95"
+                style={{ background: epoca.cor.botao, color: epoca.cor.botaoTexto }}
               >
-                Ver o catálogo de Natal
+                {epoca.verTudo}
                 <span className="num font-normal opacity-80">({natalinos.length})</span>
                 <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
               </button>
@@ -376,7 +381,7 @@ export default function LojaHome() {
         {!buscando && catAtual === "Todos" && compradosAntes.length > 0 && (
           <section className="mt-lg">
             <div className="mb-3 flex items-baseline justify-between gap-3 px-md">
-              <h3 className="font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+              <h3 className="font-titulo text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
                 Comprados anteriormente
               </h3>
               <span className="text-label-sm text-on-surface-variant">neste aparelho</span>
@@ -450,7 +455,7 @@ export default function LojaHome() {
           {grupos.map(({ titulo, itens }) => (
             <div key={titulo} className="mb-xl">
               <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h3 className="flex items-center gap-2 font-marca text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
+                <h3 className="flex items-center gap-2 font-titulo text-[24px] font-bold leading-tight text-on-surface lg:text-[28px]">
                   {verNatal && <BolinhaIcone className="h-5 w-5" />}
                   {titulo}
                 </h3>
@@ -528,7 +533,7 @@ export default function LojaHome() {
                 <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
-            <h2 className="mt-md font-marca text-[24px] font-bold leading-tight text-on-surface">
+            <h2 className="mt-md font-titulo text-[24px] font-bold leading-tight text-on-surface">
               Estamos fechados no momento
             </h2>
             <p className="mt-1.5 text-body-md text-on-surface-variant">

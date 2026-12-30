@@ -1,11 +1,11 @@
 "use client";
 
 import { useCatalogo } from "@/lib/catalogo-store";
-import { epocaDeNatal, idsDoNatal, natalDoPedido } from "@/lib/natal";
+import { epocaDe, idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { KpiNatal } from "@/components/Natal";
 import { AlertasEstoque } from "@/components/AlertasEstoque";
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { brl } from "@/lib/catalogo";
 import { usePedidosLive, type StatusLive } from "@/lib/pedidos-store";
 import { useConfig } from "@/lib/config-store";
@@ -52,8 +52,6 @@ function iniciais(nome: string) {
     .join("");
 }
 
-const semAssinatura = () => () => {};
-
 export default function AdminDashboard() {
   const pedidos = usePedidosLive();
   const cfg = useConfig();
@@ -82,7 +80,7 @@ export default function AdminDashboard() {
   const catalogo = useCatalogo();
   const idsNatal = cfg.natalAtivo === true ? idsDoNatal(catalogo) : new Set<string>();
   // Só no navegador (a página pode ter sido montada em outro mês).
-  const epocaNatal = useSyncExternalStore(semAssinatura, epocaDeNatal, () => false);
+  const epoca = epocaDe(cfg);
   const natalHoje = pedidosHoje.reduce(
       (acc, p) => {
         const n = natalDoPedido(p.itens, idsNatal);
@@ -144,20 +142,20 @@ export default function AdminDashboard() {
       </div>
 
       {/* Catálogo de Natal */}
-      {cfg.natalAtivo === true && (idsNatal.size > 0 || epocaNatal) && (
+      {cfg.natalAtivo === true && (
       <KpiNatal
         valor={idsNatal.size > 0 ? brl(natalHoje.valor) : "Monte a sua lista"}
         detalhe={
           idsNatal.size > 0
-            ? `hoje: ${natalHoje.pedidos} ${natalHoje.pedidos === 1 ? "pedido" : "pedidos"} com item de Natal · ${idsNatal.size} ${idsNatal.size === 1 ? "produto" : "produtos"} no catálogo`
-            : "nenhum produto marcado para o Natal ainda"
+            ? `hoje: ${natalHoje.pedidos} ${natalHoje.pedidos === 1 ? "pedido" : "pedidos"} com item de ${epoca.nome} · ${idsNatal.size} ${idsNatal.size === 1 ? "produto" : "produtos"} na lista`
+            : `nenhum produto marcado para o ${epoca.nome} ainda`
         }
       >
         <Link
           href="/admin/catalogo"
           className="inline-flex items-center gap-1 rounded-full bg-[#b3261e] px-3 py-1.5 text-label-md font-semibold text-white"
         >
-          {idsNatal.size > 0 ? "Organizar o Catálogo de Natal" : "Marcar os produtos de Natal"}
+          {idsNatal.size > 0 ? `Organizar o ${epoca.titulo}` : `Marcar os produtos de ${epoca.nome}`}
           <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
         </Link>
       </KpiNatal>

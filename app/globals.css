@@ -90,8 +90,8 @@
   --color-danger-red: #c9463c;
   --color-warning-amber: #d98a2b;
 
-  /* ---------- Tipografia: DM Sans na interface, Fraunces nos nomes dos
-     produtos, Playfair na marca ---------- */
+  /* ---------- Tipografia: DM Sans na interface, Plus Jakarta Sans nos
+     títulos da loja e nos nomes dos produtos ---------- */
   --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-headline-lg: "DM Sans", ui-sans-serif, system-ui, sans-serif;
@@ -101,10 +101,12 @@
   --font-label-md: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-label-sm: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-caption: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  /* font-marca: títulos de marca na loja do cliente (mesma da /bio e /reino) */
-  --font-marca: "Playfair Display", Georgia, "Times New Roman", serif;
-  /* font-produto: nome dos produtos na loja (serifa suave de empório) */
-  --font-produto: "Fraunces", Georgia, "Times New Roman", serif;
+  /* font-titulo: títulos da loja do cliente (marca no topo, destaque, seções e
+     categorias) e a marca no painel. font-produto: nome dos produtos.
+     Para trocar a letra do catálogo, mude só estas duas linhas (e o link das
+     fontes em app/layout.tsx). */
+  --font-titulo: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-produto: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
 
   /* ---------- Escala tipográfica (títulos mais firmes e apertados) ---------- */
   --text-display: 40px;
@@ -251,6 +253,10 @@
   /* Ícones: Material Symbols no traço arredondado. A classe continua sendo
      .material-symbols-outlined (usada em todo o app); só a fonte mudou. Fica na
      camada base para os tamanhos das telas (text-[18px] etc.) valerem. */
+  /* Títulos e nomes de produto: letras um pouco mais juntas, como pede a fonte. */
+  .font-titulo { letter-spacing: -0.02em; }
+  .font-produto { letter-spacing: -0.012em; }
+
   .material-symbols-outlined {
     /* "Icone Reserva" (abaixo) é uma letra minúscula de propósito: se a fonte dos
        ícones demorar a chegar, ou um nome não existir nela, o texto do ícone

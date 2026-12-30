@@ -140,11 +140,11 @@ export default function AdminLayout({
       {/* Sidebar (desktop) */}
       <aside className="hidden w-[17rem] flex-shrink-0 flex-col border-r border-outline-variant/70 bg-surface lg:flex">
         <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-          <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-primary-container font-marca text-[22px] font-bold leading-none text-on-primary shadow-sm">
+          <div className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-primary-container font-titulo text-[22px] font-bold leading-none text-on-primary shadow-sm">
             A
           </div>
           <div className="min-w-0 leading-tight">
-            <p className="truncate font-marca text-[17px] font-bold text-on-surface">
+            <p className="truncate font-titulo text-[17px] font-bold text-on-surface">
               Armazém do Queijo
             </p>
             <p className="text-caption text-on-surface-variant">

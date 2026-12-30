@@ -16,6 +16,8 @@ import {
   combinaDoPedido,
 } from "@/lib/pedido-ui";
 import { BolinhaIcone } from "@/components/Natal";
+import { useConfig } from "@/lib/config-store";
+import { epocaDe } from "@/lib/natal";
 
 // Card com prévia inteligente do pedido. `maxItens` controla quantos itens
 // mostrar antes do "+ X outros" (menor em telas apertadas).
@@ -34,12 +36,13 @@ export function CardPedido({
   novo?: boolean;
   /** Mostra status e tipo (lista geral de pedidos, onde tudo vem misturado). */
   detalhe?: boolean;
-  /** O pedido tem item do Catálogo de Natal. */
+  /** O pedido tem item da lista de destaque da época (Ano Novo ou Natal). */
   natal?: boolean;
   /** Aviso de estoque dos itens: falta ou estoque baixo (separar já). */
   estoque?: "falta" | "baixo";
 }) {
   const tipo = tipoLista(pedido);
+  const epoca = epocaDe(useConfig());
   const anuncio = anuncioDe(pedido);
   const pg = pagamentoDe(pedido);
   const { linhas, extra } = resumoItens(pedido.itens, maxItens);
@@ -107,7 +110,7 @@ export function CardPedido({
           {natal && (
             <span className="flex items-center gap-0.5 rounded-full bg-[#fff6dc] px-1.5 py-0.5 text-[10px] font-semibold text-[#7a3d06] ring-1 ring-inset ring-[#e2b74e]">
               <BolinhaIcone className="h-3 w-3" />
-              Natal
+              {epoca.nome}
             </span>
           )}
           {anuncio && (

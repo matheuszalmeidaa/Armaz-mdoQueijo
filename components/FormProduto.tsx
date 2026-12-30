@@ -23,7 +23,7 @@ import {
 } from "@/lib/catalogo-store";
 import { acharPorCodigo, limparCodigo, mesmoCodigo, nomeDoAchado } from "@/lib/codigo-barras";
 import { LeitorCodigo } from "@/components/LeitorCodigo";
-import { MAX_SELO_NATAL, SELOS_NATAL, limparSeloNatal } from "@/lib/natal";
+import { MAX_SELO_NATAL, epocaDe, limparSeloNatal } from "@/lib/natal";
 import { SeloNatal } from "@/components/Natal";
 import type { Variante } from "@/lib/produto-config-store";
 
@@ -1086,31 +1086,31 @@ export function FormProduto({
               type="checkbox"
               checked={natal}
               onChange={(e) => setNatal(e.target.checked)}
-              aria-label="Colocar no Catálogo de Natal"
-              className="h-5 w-5 accent-[#b3261e]"
+              aria-label={`Colocar no ${epocaDe(cfg).titulo}`}
+              className="h-5 w-5 accent-[#5c2f05]"
             />
             <span className="text-body-md text-on-surface">
-              Colocar no <strong>Catálogo de Natal</strong> (entra na seção de Natal
+              Colocar no <strong>{epocaDe(cfg).titulo}</strong> (entra na seção de {epocaDe(cfg).nome}{" "}
               da loja, com o card enfeitado)
             </span>
           </label>
           {natal && (
             <div className="mt-2 pl-8">
               <label className="block text-label-sm text-on-surface-variant" htmlFor="selo-natal">
-                Selo do card (opcional — sem selo, aparece só &quot;Natal&quot;)
+                Selo do card (opcional — sem selo, aparece só &quot;{epocaDe(cfg).nome}&quot;)
               </label>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <input
                   id="selo-natal"
                   value={seloNatal}
                   onChange={(e) => setSeloNatal(e.target.value.slice(0, MAX_SELO_NATAL))}
-                  placeholder="Ex.: A Rainha do Natal"
+                  placeholder={epocaDe(cfg).exemploSelo}
                   className="min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-body-md outline-none focus:border-primary"
                 />
                 <SeloNatal texto={seloNatal} />
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {SELOS_NATAL.map((t) => (
+                {epocaDe(cfg).selos.map((t) => (
                   <button
                     key={t}
                     type="button"

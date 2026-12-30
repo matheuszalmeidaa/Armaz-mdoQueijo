@@ -13,7 +13,7 @@ import {
   LABEL_STATUS,
   combinaDoPedido,
 } from "@/lib/pedido-ui";
-import { idsDoNatal, natalDoPedido } from "@/lib/natal";
+import { epocaDe, idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
 import { KpiNatal } from "@/components/Natal";
@@ -37,7 +37,25 @@ export default function AdminPedidos() {
   const [msg, setMsg] = useState("");
 
   // Catálogo de Natal: quais pedidos têm item marcado para o Natal.
-  const natalLigado = useConfig().natalAtivo === true;
+  const cfgLoja = useConfig();
+  const natalLigado = cfgLoja.natalAtivo === true;
+  // "Natal" é o nome interno do segmento; na tela aparece o tema em vigor (Ano Novo ou Natal).
+  const epoca = epocaDe(cfgLoja);
+  const nomeSegmento = (s: string) => (s === "Natal" ? epoca.nome : s);
+  // Os filtros ficam recolhidos: à vista só a busca, o período e o botão "Filtros".
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const ativos = [
+    tipo !== "Todos" && { rotulo: `Tipo: ${tipo}`, limpar: () => setTipo("Todos") },
+    status !== "Todos" && { rotulo: `Status: ${status in LABEL_STATUS ? LABEL_STATUS[status as never] : status}`, limpar: () => setStatus("Todos") },
+    pagto !== "Todos" && { rotulo: `Pagamento: ${pagto}`, limpar: () => setPagto("Todos") },
+    segmento !== "Todos" && { rotulo: nomeSegmento(segmento), limpar: () => setSegmento("Todos") },
+  ].filter(Boolean) as { rotulo: string; limpar: () => void }[];
+  const limparFiltros = () => {
+    setTipo("Todos");
+    setStatus("Todos");
+    setPagto("Todos");
+    setSegmento("Todos");
+  };
   const idsNatal = useMemo(() => (natalLigado ? idsDoNatal(catalogo) : new Set<string>()), [catalogo, natalLigado]);
   const temNatal = (p: (typeof pedidos)[number]) => natalDoPedido(p.itens, idsNatal).itens > 0;
 
@@ -117,50 +135,110 @@ export default function AdminPedidos() {
         {idsNatal.size > 0 && (
           <div className="col-span-2 lg:col-span-1">
             <KpiNatal
-              rotulo="Natal"
+              rotulo={epoca.nome}
               valor={brl(natal.valor)}
-              detalhe={`${natal.pedidos} ${natal.pedidos === 1 ? "pedido" : "pedidos"} com item de Natal`}
+              detalhe={`${natal.pedidos} ${natal.pedidos === 1 ? "pedido" : "pedidos"} com item de ${epoca.nome}`}
             />
           </div>
         )}
       </div>
 
-      {/* Busca */}
-      <div className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
-        <span className="material-symbols-outlined text-on-surface-variant">search</span>
-        <input
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          placeholder="Buscar por nº, cliente, telefone, produto ou endereço..."
-          aria-label="Buscar pedidos"
-          className="w-full bg-transparent text-body-md outline-none placeholder:text-on-surface-variant/60"
-        />
-        {busca && (
+      {/* Busca, período e o botão que abre os demais filtros */}
+      <div className="flex flex-col gap-sm lg:flex-row lg:items-center">
+        <div className="flex flex-1 items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
+          <span className="material-symbols-outlined text-on-surface-variant">search</span>
+          <input
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por nº, cliente, telefone, produto ou endereço..."
+            aria-label="Buscar pedidos"
+            className="w-full bg-transparent text-body-md outline-none placeholder:text-on-surface-variant/60"
+          />
+          {busca && (
+            <button onClick={() => setBusca("")} aria-label="Limpar busca" className="material-symbols-outlined text-on-surface-variant">
+              close
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-sm">
+          <div role="group" aria-label="Período" className="flex rounded-lg border border-outline-variant bg-surface-container-lowest p-0.5">
+            {PERIODOS.map((o) => (
+              <button
+                key={o}
+                onClick={() => setPeriodo(o)}
+                aria-pressed={periodo === o}
+                className={`whitespace-nowrap rounded-md px-2.5 py-1.5 text-label-md transition-colors ${
+                  periodo === o ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                {o}
+              </button>
+            ))}
+          </div>
           <button
-            onClick={() => setBusca("")}
-            className="material-symbols-outlined text-on-surface-variant"
+            data-filtros-botao
+            onClick={() => setFiltrosAbertos((v) => !v)}
+            aria-expanded={filtrosAbertos}
+            aria-controls="filtros-pedidos"
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-md py-2 text-label-md transition-colors ${
+              filtrosAbertos || ativos.length > 0
+                ? "border-primary bg-primary/5 text-primary"
+                : "border-outline-variant bg-surface-container-lowest text-on-surface"
+            }`}
           >
-            close
+            <span className="material-symbols-outlined text-[18px]">filter_list</span>
+            Filtros
+            {ativos.length > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-on-primary">
+                {ativos.length}
+              </span>
+            )}
+            <span className="material-symbols-outlined text-[18px]">{filtrosAbertos ? "expand_less" : "expand_more"}</span>
           </button>
-        )}
-      </div>
-
-      {/* Filtros */}
-      <div className="space-y-sm">
-        <Filtro rotulo="Tipo" opcoes={TIPOS} valor={tipo} onSel={setTipo} />
-        <Filtro
-          rotulo="Status"
-          opcoes={STATUS}
-          valor={status}
-          onSel={setStatus}
-          label={(s) => (s in LABEL_STATUS ? LABEL_STATUS[s as never] : s)}
-        />
-        <div className="flex flex-wrap gap-md">
-          <Filtro rotulo="Pagamento" opcoes={PAGTOS} valor={pagto} onSel={setPagto} />
-          <Filtro rotulo="Período" opcoes={PERIODOS} valor={periodo} onSel={setPeriodo} />
-          <Filtro rotulo="Segmento" opcoes={natalLigado ? SEGMENTOS : SEGMENTOS.filter((s) => s !== "Natal")} valor={segmento} onSel={setSegmento} />
         </div>
       </div>
+
+      {/* Filtros ligados, à vista mesmo com o painel fechado */}
+      {!filtrosAbertos && ativos.length > 0 && (
+        <div data-filtros-ativos className="flex flex-wrap items-center gap-1.5">
+          {ativos.map((a) => (
+            <button
+              key={a.rotulo}
+              onClick={a.limpar}
+              className="flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-label-sm font-medium text-on-primary"
+              title="Tirar este filtro"
+            >
+              {a.rotulo}
+              <span className="material-symbols-outlined text-[14px]">close</span>
+            </button>
+          ))}
+          <button onClick={limparFiltros} className="px-1 text-label-sm text-on-surface-variant underline underline-offset-2">
+            Limpar filtros
+          </button>
+        </div>
+      )}
+
+      {filtrosAbertos && (
+        <div id="filtros-pedidos" data-filtros-painel className="space-y-sm rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-md">
+          <Filtro rotulo="Tipo" opcoes={TIPOS} valor={tipo} onSel={setTipo} />
+          <Filtro
+            rotulo="Status"
+            opcoes={STATUS}
+            valor={status}
+            onSel={setStatus}
+            label={(s) => (s in LABEL_STATUS ? LABEL_STATUS[s as never] : s)}
+          />
+          <div className="flex flex-wrap gap-md">
+            <Filtro rotulo="Pagamento" opcoes={PAGTOS} valor={pagto} onSel={setPagto} />
+            <Filtro rotulo="Segmento" opcoes={natalLigado ? SEGMENTOS : SEGMENTOS.filter((s) => s !== "Natal")} valor={segmento} onSel={setSegmento} label={nomeSegmento} />
+          </div>
+          {ativos.length > 0 && (
+            <button onClick={limparFiltros} className="text-label-sm text-on-surface-variant underline underline-offset-2">
+              Limpar filtros
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Lista (grade de cards) */}
       {lista.length === 0 ? (

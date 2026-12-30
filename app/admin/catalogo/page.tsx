@@ -13,7 +13,7 @@ import { importarProdutos, useCatalogo, useCfgMapa } from "@/lib/catalogo-store"
 import { atualizarConfig, useConfig } from "@/lib/config-store";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { BolinhaIcone, SeloNatal } from "@/components/Natal";
-import { MAX_SELO_NATAL, SELOS_NATAL, limparSeloNatal } from "@/lib/natal";
+import { EPOCAS, MAX_SELO_NATAL, epocaDe, limparSeloNatal, type TemaEpoca } from "@/lib/natal";
 import { confirmar } from "@/components/Dialogo";
 
 type Rascunho = {
@@ -61,7 +61,9 @@ export default function OrganizarCatalogo() {
   const [busca, setBusca] = useState("");
   const [categoria, setCategoria] = useState("");
   const [segmento, setSegmento] = useState<Segmento>("todos");
-  // Com o Natal desligado, a coluna e as ações de Natal só aparecem na aba "Catálogo de Natal".
+  // Tema da lista de destaque: Ano Novo (padrão) ou Natal. Os produtos marcados são os mesmos.
+  const epoca = epocaDe(cfgLoja);
+  // Com a lista desligada, a coluna e as ações dela só aparecem na aba da época.
   const verNatal = cfgLoja.natalAtivo === true || segmento === "natal";
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
   // Linha mexida continua na tela mesmo que a edição a tire do filtro (ex.: apagar o
@@ -233,7 +235,7 @@ export default function OrganizarCatalogo() {
 
   const SEGMENTOS: { id: Segmento; rotulo: string }[] = [
     { id: "todos", rotulo: "Todos" },
-    { id: "natal", rotulo: "Catálogo de Natal" },
+    { id: "natal", rotulo: epoca.titulo },
     { id: "novidade", rotulo: "Novidades" },
     { id: "esgotado", rotulo: "Esgotados" },
     { id: "oculto", rotulo: "Ocultos" },
@@ -275,38 +277,53 @@ export default function OrganizarCatalogo() {
             className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-label-md ${
               segmento === sg.id
                 ? sg.id === "natal"
-                  ? "border-[#b3261e] bg-[#b3261e] text-white"
+                  ? epoca.id === "natal"
+                    ? "border-[#b3261e] bg-[#b3261e] text-white"
+                    : "border-[#14203f] bg-[#14203f] text-[#f7dc92]"
                   : "border-primary bg-primary text-on-primary"
                 : sg.id === "natal"
                   ? "border-[#e2b74e] bg-[#fff6dc] text-[#7a3d06]"
                   : "border-outline-variant bg-surface-container-lowest text-on-surface"
             }`}
           >
-            {sg.id === "natal" && <BolinhaIcone cor={segmento === "natal" ? "#f3c94f" : "#c8322b"} />}
+            {sg.id === "natal" && <BolinhaIcone cor={segmento === "natal" ? "#f3c94f" : epoca.id === "natal" ? "#c8322b" : "#b8860b"} />}
             {sg.rotulo}
             <span className="num opacity-70">{contagem[sg.id]}</span>
           </button>
         ))}
       </div>
 
-      {/* Catálogo de Natal: ligado ou desligado na loja */}
+      {/* Lista de destaque da época: tema (Ano Novo ou Natal) e ligada/desligada na loja */}
       {segmento === "natal" && (
-        <div data-natal-chave={cfgLoja.natalAtivo ? "ligado" : "desligado"} className="flex items-start gap-3 rounded-2xl border border-[#e2b74e] bg-[#fff6dc] p-4 text-[#5c2f05]">
-          <BolinhaIcone cor="#c8322b" />
-          <div className="min-w-0 flex-1">
-            <p className="text-title-md font-semibold">Catálogo de Natal {cfgLoja.natalAtivo ? "ligado" : "desligado"} na loja</p>
+        <div data-natal-chave={cfgLoja.natalAtivo ? "ligado" : "desligado"} data-epoca={epoca.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-[#e2b74e] bg-[#fff6dc] p-4 text-[#5c2f05]">
+          <BolinhaIcone cor={epoca.id === "natal" ? "#c8322b" : "#b8860b"} />
+          <div className="min-w-[14rem] flex-1">
+            <p className="text-title-md font-semibold">{epoca.titulo} {cfgLoja.natalAtivo ? "ligado" : "desligado"} na loja</p>
             <p className="text-body-md">
               {cfgLoja.natalAtivo
-                ? "Os produtos marcados aparecem na seção de Natal, com selo e card enfeitado."
-                : "A loja não mostra nada de Natal. Os produtos marcados ficam guardados aqui para o ano que vem."}
+                ? `Os produtos marcados aparecem na seção de ${epoca.nome}, com selo e card enfeitado.`
+                : `A loja não mostra nada de ${epoca.nome}. Os produtos marcados ficam guardados aqui.`}
             </p>
+            <div role="group" aria-label="Tema da lista" className="mt-2 flex w-fit rounded-lg border border-[#e2b74e] bg-white/60 p-0.5">
+              {(Object.keys(EPOCAS) as TemaEpoca[]).map((t) => (
+                <button
+                  key={t}
+                  data-epoca-tema={t}
+                  aria-pressed={epoca.id === t}
+                  onClick={() => atualizarConfig(() => ({ temaEpoca: t }))}
+                  className={`rounded-md px-3 py-1 text-label-md ${epoca.id === t ? "bg-[#5c2f05] font-semibold text-white" : "text-[#5c2f05]"}`}
+                >
+                  {EPOCAS[t].nome}
+                </button>
+              ))}
+            </div>
           </div>
           <button
             onClick={() => atualizarConfig((c) => ({ natalAtivo: !c.natalAtivo }))}
             role="switch"
             aria-checked={cfgLoja.natalAtivo === true}
-            aria-label="Catálogo de Natal na loja"
-            className={`relative mt-1 h-7 w-12 flex-shrink-0 rounded-full transition-colors ${cfgLoja.natalAtivo ? "bg-[#b3261e]" : "bg-[#d9c9a3]"}`}
+            aria-label={`${epoca.titulo} na loja`}
+            className={`relative mt-1 h-7 w-12 flex-shrink-0 rounded-full transition-colors ${cfgLoja.natalAtivo ? "bg-[#1f7a4d]" : "bg-[#d9c9a3]"}`}
           >
             <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${cfgLoja.natalAtivo ? "left-[1.375rem]" : "left-0.5"}`} />
           </button>
@@ -355,10 +372,10 @@ export default function OrganizarCatalogo() {
           {verNatal && (
             <>
               <button onClick={() => emLote({ natal: true })} className="rounded-full border border-[#e2b74e] bg-[#fff6dc] px-3 py-1 text-[#7a3d06]">
-                Colocar no Natal
+                Colocar no {epoca.nome}
               </button>
               <button onClick={() => emLote({ natal: false })} className="rounded-full border border-outline-variant bg-surface-container-lowest px-3 py-1">
-                Tirar do Natal
+                Tirar do {epoca.nome}
               </button>
             </>
           )}
@@ -425,7 +442,7 @@ export default function OrganizarCatalogo() {
               <th className="px-2 py-2.5 font-medium">Produto</th>
               <th className="px-2 py-2.5 font-medium">Categoria</th>
               <th className="px-2 py-2.5 font-medium">Preço</th>
-              {verNatal && <th className="px-2 py-2.5 font-medium">Catálogo de Natal</th>}
+              {verNatal && <th className="px-2 py-2.5 font-medium">{epoca.titulo}</th>}
               <th className="px-2 py-2.5 text-center font-medium">Novidade</th>
               <th className="px-2 py-2.5 text-center font-medium">Esgotado</th>
               <th className="px-2 py-2.5 text-center font-medium">Oculto</th>
@@ -523,16 +540,16 @@ export default function OrganizarCatalogo() {
                       type="button"
                       role="switch"
                       aria-checked={l.natal}
-                      aria-label="No Catálogo de Natal"
+                      aria-label={`No ${epoca.titulo}`}
                       onClick={() => alterar(l.p.id, { natal: !l.natal })}
                       className={`flex w-fit items-center gap-1.5 rounded-full border px-2.5 py-1 text-label-sm ${
                         l.natal
-                          ? "border-[#b3261e] bg-[#b3261e] font-semibold text-white"
+                          ? "border-[#5c2f05] bg-[#5c2f05] font-semibold text-white"
                           : "border-outline-variant text-on-surface-variant hover:border-[#e2b74e]"
                       }`}
                     >
                       <BolinhaIcone cor={l.natal ? "#f3c94f" : "#c9c1b6"} className="h-3.5 w-3.5" />
-                      {l.natal ? "No Natal" : "Fora"}
+                      {l.natal ? `No ${epoca.nome}` : "Fora"}
                     </button>
                     {l.natal && (
                       <>
@@ -541,7 +558,7 @@ export default function OrganizarCatalogo() {
                           onChange={(e) => alterar(l.p.id, { seloNatal: e.target.value.slice(0, MAX_SELO_NATAL) })}
                           list="selos-natal"
                           placeholder="Selo (opcional)"
-                          aria-label="Selo de Natal"
+                          aria-label={`Selo de ${epoca.nome}`}
                           className="w-full rounded-md border border-outline-variant bg-transparent px-2 py-1 text-label-sm outline-none focus:border-primary"
                         />
                         <SeloNatal texto={l.seloNatal} className="w-fit max-w-full" />
@@ -584,7 +601,7 @@ export default function OrganizarCatalogo() {
           </tbody>
         </table>
         <datalist id="selos-natal">
-          {SELOS_NATAL.map((t) => (
+          {epoca.selos.map((t) => (
             <option key={t} value={t} />
           ))}
         </datalist>
