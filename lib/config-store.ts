@@ -64,6 +64,9 @@ export type ConfigLoja = {
   cashbackAtivo: boolean;
   cashbackPercent: number; // fração 0..1
   cupons: CupomCfg[];
+  // Só na parte pública: a loja tem algum cupom ativo? (os códigos não vão para
+  // o cliente; isto decide se o campo "Cupom de desconto" aparece no pedido)
+  temCupom?: boolean;
   promoAuto: PromoAuto; // cupons automáticos por perfil do cliente
   aceitaPedidos: boolean; // false = fechada na mão (formato antigo, ainda lido)
   modoLoja?: ModoLoja; // abre/fecha manual (ausente = "auto")

@@ -652,6 +652,7 @@ function CardProduto({
             {badges.map((b) => (
               <span
                 key={b.label}
+                data-badge={b.tipo}
                 className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm ${BADGE_CLS[b.tipo]}`}
               >
                 {b.label}

@@ -13,7 +13,11 @@ function parteParaCliente(dados: Record<string, unknown>) {
   const { metaDiaria: _meta, ticketAntes: _ticket, ...resto } = dados;
   void _meta;
   void _ticket;
-  return { ...resto, cupons: [] };
+  // O cliente só fica sabendo SE há cupom ativo (para o campo aparecer ou não).
+  const temCupom =
+    Array.isArray(dados.cupons) &&
+    dados.cupons.some((c) => c && typeof c === "object" && (c as { ativo?: unknown }).ativo === true);
+  return { ...resto, cupons: [], temCupom };
 }
 
 // GET /api/config — regras da loja.

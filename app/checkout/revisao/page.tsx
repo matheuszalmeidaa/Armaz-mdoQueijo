@@ -101,6 +101,9 @@ export default function Revisao() {
   const lojaOk = status.aberta || podeAgendar;
   const podeFinalizar = lojaOk && carrinhoOk.fora.length === 0;
   const r = calcularResumo(total, dados, cfg);
+  // A loja tem cupom para o cliente digitar? (a lista fica só no servidor; a
+  // parte pública da configuração diz apenas se existe algum ativo)
+  const temCupom = cfg.temCupom === true || (cfg.cupons ?? []).some((c) => c.ativo);
   // Bairro fora da tabela de entrega: vale a taxa da região, a loja confere.
   const bairroFora = modo === "entrega" && !entregaDe(dados, cfg).cadastrado;
   const lojaRetirada = LOJAS_RETIRADA.find((l) => l.id === dados.lojaRetiradaId);
@@ -495,8 +498,10 @@ export default function Revisao() {
           </div>
         )}
 
-        {/* Cupom */}
-        <h3 className="mt-lg text-label-sm uppercase tracking-wide text-on-surface-variant">
+        {/* Cupom — só quando a loja tem cupom ativo (Configurações → Cupons) */}
+        {(temCupom || r.cupom) && (
+        <>
+        <h3 data-cupom className="mt-lg text-label-sm uppercase tracking-wide text-on-surface-variant">
           Cupom de desconto
         </h3>
         {r.cupom ? (
@@ -549,6 +554,8 @@ export default function Revisao() {
               </p>
             )}
           </div>
+        )}
+        </>
         )}
 
         {/* Resumo */}

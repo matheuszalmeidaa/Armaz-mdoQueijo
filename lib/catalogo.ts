@@ -28,6 +28,12 @@ type Base = {
   intensidade?: string;
   novidade?: boolean; // tag manual "Novidade"
   esgotado?: boolean; // tag manual "Esgotado" (sem precisar de controle de estoque)
+  // Tag manual "Esgotando": o lojista avisa que está acabando. Com estoque
+  // lançado no painel a loja já mostra "Últimas N un" sozinha.
+  esgotando?: boolean;
+  // Etiquetas do produto no card da loja (ex.: "Zero açúcar", "Zero lactose").
+  // As das categorias "Zero ..." entram sozinhas (ver etiquetasDe).
+  etiquetas?: string[];
   // Catálogo de Natal: o produto entra na seleção de Natal da loja (card com
   // enfeites) e pode levar um selo próprio, ex.: "A Rainha do Natal".
   natal?: boolean;
@@ -46,6 +52,45 @@ type Base = {
   // Prêmio ou medalha citados na descrição (ex.: "Medalha de ouro no Prêmio do Fromage").
   premio?: string;
 };
+
+// --- Etiquetas do produto (aparecem no card e na página do produto) ---
+export const MAX_ETIQUETAS = 4; // quantas o lojista cadastra por produto
+export const MAX_LETRAS_ETIQUETA = 24;
+export const limparEtiqueta = (t: string) =>
+  String(t ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_LETRAS_ETIQUETA);
+const chaveEtiqueta = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Etiquetas que vêm das categorias do produto: "Zero açúcar e zero lactose" → as duas. */
+export function etiquetasDaCategoria(p: { categoria: string; categoriasExtras?: string[] }): string[] {
+  const saida: string[] = [];
+  for (const c of [p.categoria, ...(p.categoriasExtras ?? [])]) {
+    if (!/^zero\s/i.test(c ?? "")) continue;
+    for (const parte of c.split(/\s+e\s+/i)) {
+      const t = limparEtiqueta(parte);
+      if (t) saida.push(t.charAt(0).toUpperCase() + t.slice(1));
+    }
+  }
+  return saida;
+}
+
+/** Todas as etiquetas do produto, sem repetir: as do cadastro e as da categoria. */
+export function etiquetasDe(p: {
+  categoria: string;
+  categoriasExtras?: string[];
+  etiquetas?: string[];
+}): string[] {
+  const vistas = new Set<string>();
+  const saida: string[] = [];
+  for (const bruta of [...(p.etiquetas ?? []), ...etiquetasDaCategoria(p)]) {
+    const t = limparEtiqueta(bruta);
+    const k = chaveEtiqueta(t);
+    if (!t || vistas.has(k)) continue;
+    vistas.add(k);
+    saida.push(t);
+  }
+  return saida;
+}
 
 export const MAX_ACOMPANHAMENTOS = 5; // quantos o produto guarda
 export const ACOMPANHAMENTOS_VISIVEIS = 3; // quantos aparecem de cada vez

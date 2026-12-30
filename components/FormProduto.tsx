@@ -6,8 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   CATEGORIAS,
   MAX_ACOMPANHAMENTOS,
+  MAX_ETIQUETAS,
+  MAX_LETRAS_ETIQUETA,
   brl,
+  etiquetasDaCategoria,
+  etiquetasDe,
   idsAcompanhamentos,
+  limparEtiqueta,
   precoBase,
   type Produto,
   type FaixaAtacado,
@@ -110,6 +115,10 @@ export function FormProduto({
   const [oculto, setOculto] = useState(false);
   const [esgotado, setEsgotado] = useState(inicial?.esgotado ?? false);
   const [novidade, setNovidade] = useState(inicial?.novidade ?? false);
+  // "Esgotando" marcado na mão e as etiquetas do card (Zero açúcar, Zero lactose...).
+  const [esgotando, setEsgotando] = useState(inicial?.esgotando ?? false);
+  const [etiquetas, setEtiquetas] = useState<string[]>(inicial?.etiquetas ?? []);
+  const [novaEtiqueta, setNovaEtiqueta] = useState("");
   const [natal, setNatal] = useState(inicial?.natal ?? false);
   const [seloNatal, setSeloNatal] = useState(inicial?.seloNatal ?? "");
   const [previewModo, setPreviewModo] = useState<"vitrine" | "pagina">(
@@ -340,6 +349,9 @@ export function FormProduto({
       intensidade: inicial?.intensidade,
       novidade: novidade || undefined,
       esgotado: esgotado || undefined,
+      // Esgotado vence: com ele marcado, o "Esgotando" não tem o que dizer.
+      esgotando: esgotando && !esgotado ? true : undefined,
+      etiquetas: etiquetas.length > 0 ? etiquetas : undefined,
       acompanhamentos,
       codigoBarras: limparCodigo(codigoBarras) || undefined,
       natal: natal || undefined,
@@ -471,6 +483,30 @@ export function FormProduto({
     });
 
   // Foto/badges/vídeo — compartilhado pela vitrine e pela página.
+  // Etiquetas: as que a categoria já dá ("Zero ...") e as deste cadastro.
+  const daCategoria = etiquetasDaCategoria({ categoria, categoriasExtras: inicial?.categoriasExtras });
+  const etiquetasNoCard = etiquetasDe({ categoria, categoriasExtras: inicial?.categoriasExtras, etiquetas });
+  const sugestoesEtiqueta = etiquetasDe({
+    categoria: "",
+    etiquetas: [
+      "Zero açúcar",
+      "Zero lactose",
+      "Sem glúten",
+      "Premiado",
+      "Artesanal",
+      "Defumado",
+      "Picante",
+      ...catalogo.flatMap((x) => x.etiquetas ?? []),
+    ],
+  }).filter((t) => !etiquetasNoCard.includes(t));
+  function porEtiqueta(texto: string) {
+    const t = limparEtiqueta(texto);
+    if (!t || etiquetas.length >= MAX_ETIQUETAS) return;
+    // etiquetasDe tira as repetidas (sem ligar para acento ou maiúscula).
+    setEtiquetas(etiquetasDe({ categoria: "", etiquetas: [...etiquetas, t] }).slice(0, MAX_ETIQUETAS));
+    setNovaEtiqueta("");
+  }
+
   function Imagem({ grande }: { grande?: boolean }) {
     return (
       <div className="relative">
@@ -496,11 +532,24 @@ export function FormProduto({
               Esgotado
             </span>
           )}
+          {esgotando && !esgotado && (
+            <span className="rounded-full bg-warning-amber px-2 py-0.5 text-[10px] font-semibold text-on-secondary-fixed shadow-sm">
+              Esgotando
+            </span>
+          )}
           {novidade && !esgotado && (
             <span className="rounded-full bg-tertiary px-2 py-0.5 text-[10px] font-semibold text-on-tertiary shadow-sm">
               Novidade
             </span>
           )}
+          {etiquetasNoCard.slice(0, 3).map((t) => (
+            <span
+              key={t}
+              className="rounded-full bg-surface-container-lowest px-2 py-0.5 text-[10px] font-semibold text-on-surface shadow-sm ring-1 ring-outline-variant/70"
+            >
+              {t}
+            </span>
+          ))}
         </div>
         {temVideo && (
           <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/50 text-white">
@@ -1079,6 +1128,108 @@ export function FormProduto({
             Marcar como <strong>Novidade</strong> (destaca com a tag na loja)
           </span>
         </label>
+        <label className="flex items-center gap-sm rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
+          <input
+            type="checkbox"
+            checked={esgotando}
+            onChange={(e) => setEsgotando(e.target.checked)}
+            className="h-5 w-5 accent-warning-amber"
+          />
+          <span className="text-body-md text-on-surface">
+            Marcar como <strong>Esgotando</strong> (avisa na loja que está acabando; a
+            compra continua liberada. Com estoque lançado, a loja já mostra
+            “Últimas unidades” sozinha)
+          </span>
+        </label>
+        <div data-etiquetas className="rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5">
+          <p className="text-body-md text-on-surface">
+            <strong>Etiquetas</strong> no card da loja
+            <span className="text-on-surface-variant"> (ex.: Zero açúcar, Zero lactose)</span>
+          </p>
+          {(daCategoria.length > 0 || etiquetas.length > 0) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {daCategoria.map((t) => (
+                <span
+                  key={`cat-${t}`}
+                  data-etiqueta="categoria"
+                  title="Vem da categoria do produto"
+                  className="flex items-center gap-1 rounded-full bg-surface-container px-2.5 py-1 text-label-sm text-on-surface-variant"
+                >
+                  {t}
+                  <span className="material-symbols-outlined text-[13px]">category</span>
+                </span>
+              ))}
+              {etiquetas.map((t) => (
+                <span
+                  key={t}
+                  data-etiqueta="cadastro"
+                  className="flex items-center gap-1 rounded-full bg-primary/10 py-1 pl-2.5 pr-1 text-label-sm font-semibold text-primary"
+                >
+                  {t}
+                  <button
+                    type="button"
+                    onClick={() => setEtiquetas(etiquetas.filter((x) => x !== t))}
+                    aria-label={`Tirar a etiqueta ${t}`}
+                    className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-primary/10"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {daCategoria.length > 0 && (
+            <p className="mt-1 text-label-sm text-on-surface-variant">
+              As marcadas com o símbolo de categoria entram sozinhas, porque o produto está numa categoria “Zero…”.
+            </p>
+          )}
+          {etiquetas.length < MAX_ETIQUETAS ? (
+            <>
+              <div className="mt-2 flex gap-sm">
+                <input
+                  value={novaEtiqueta}
+                  onChange={(e) => setNovaEtiqueta(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      porEtiqueta(novaEtiqueta);
+                    }
+                  }}
+                  maxLength={MAX_LETRAS_ETIQUETA}
+                  aria-label="Nova etiqueta"
+                  placeholder="Escreva uma etiqueta"
+                  className="min-w-0 flex-grow rounded-lg border border-outline-variant bg-surface px-md py-2 text-body-md outline-none focus:border-primary"
+                />
+                <button
+                  type="button"
+                  onClick={() => porEtiqueta(novaEtiqueta)}
+                  disabled={!limparEtiqueta(novaEtiqueta)}
+                  className="flex-shrink-0 rounded-lg border border-outline-variant px-md py-2 text-label-md text-primary disabled:opacity-40"
+                >
+                  Adicionar
+                </button>
+              </div>
+              {sugestoesEtiqueta.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {sugestoesEtiqueta.slice(0, 8).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => porEtiqueta(t)}
+                      className="rounded-full border border-dashed border-outline-variant px-2.5 py-1 text-label-sm text-on-surface-variant active:bg-surface-container"
+                    >
+                      + {t}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="mt-2 text-label-sm text-on-surface-variant">
+              Até {MAX_ETIQUETAS} etiquetas por produto. No card aparecem as 3 primeiras.
+            </p>
+          )}
+        </div>
         {/* Catálogo de Natal: só com o Natal ligado na loja (ou se o produto já está marcado) */}
         {(cfg.natalAtivo === true || natal) && (
         <div className="rounded-lg border border-[#e2b74e] bg-[#fff8e3] px-md py-2.5">

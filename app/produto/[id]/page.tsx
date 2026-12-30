@@ -207,6 +207,7 @@ export default function ProdutoPage() {
               {badgesDe(produto.id, produto).map((b) => (
                 <span
                   key={b.label}
+                  data-badge={b.tipo}
                   className={`rounded-full px-2.5 py-1 text-label-sm font-semibold shadow-sm ${BADGE_CLS[b.tipo]}`}
                 >
                   {b.label}

@@ -559,7 +559,7 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?:
 
     if (it) {
       if (it.esgotado && !dados.esgotado)
-        por("esgotaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => void (x.esgotado = true) });
+        por("esgotaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => { x.esgotado = true; delete x.esgotando; } });
       if (!it.esgotado && dados.esgotado)
         por("voltaram", { ...base, marcar: true }, { appId: l.app_id, aplicar: (x) => void delete x.esgotado });
       if (ocultoPorNos)
@@ -592,8 +592,10 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?:
           x.nome = troca.nome;
           x.ola = troca.id;
           if (troca.produto.descricao) x.descricao = troca.produto.descricao;
-          if (troca.esgotado) x.esgotado = true;
-          else delete x.esgotado;
+          if (troca.esgotado) {
+            x.esgotado = true;
+            delete x.esgotando;
+          } else delete x.esgotado;
           if (y.foraDoOla) { delete y.oculto; delete y.foraDoOla; }
           aplicarPreco(troca, l.app_id)(x, y);
         },

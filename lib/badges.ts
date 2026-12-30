@@ -2,12 +2,12 @@
 // "Esgotado" e "Últimas unidades" saem do ESTOQUE real (por isso são de verdade
 // quando o Supabase ligar); "Novidade" e "Promoção" são tags do produto.
 
-import { getProduto, type Produto } from "./catalogo";
+import { etiquetasDe, getProduto, type Produto } from "./catalogo";
 import { saldoDe, minimoDe, temControle, unidadeDe, estoqueLive } from "./estoque";
 
 export type Badge = {
   label: string;
-  tipo: "esgotado" | "poucos" | "novidade" | "promo" | "alta";
+  tipo: "esgotado" | "poucos" | "novidade" | "promo" | "alta" | "etiqueta";
 };
 
 export const BADGE_CLS: Record<Badge["tipo"], string> = {
@@ -16,6 +16,9 @@ export const BADGE_CLS: Record<Badge["tipo"], string> = {
   novidade: "bg-tertiary text-on-tertiary",
   promo: "bg-primary-container text-on-primary",
   alta: "bg-secondary-container text-on-secondary-container",
+  // Etiqueta do produto (Zero açúcar, Zero lactose...): clara, para não se
+  // confundir com os avisos de estoque.
+  etiqueta: "bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant/70",
 };
 
 function saldoTotal(produtoId: string): number | null {
@@ -59,6 +62,12 @@ export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
     }
   }
 
+  // "Esgotando" marcado no cadastro: vale quando o estoque lançado não disse
+  // nada mais preciso (esgotado ou "Últimas N un").
+  if (p?.esgotando && badges.length === 0) {
+    badges.push({ label: "Esgotando", tipo: "poucos" });
+  }
+
   // Mais pedido: entre os mais presentes em pedidos reais dos últimos 30 dias.
   const esgotou = badges.some((b) => b.tipo === "esgotado");
   if (!esgotou && (estoqueLive().maisPedidos ?? []).includes(produtoId)) {
@@ -70,6 +79,10 @@ export function badgesDe(produtoId: string, produto?: Produto): Badge[] {
   }
   if (p?.novidade) {
     badges.push({ label: "Novidade", tipo: "novidade" });
+  }
+  // Etiquetas do produto (cadastro e categorias "Zero ..."), até 3 no card.
+  if (p) {
+    for (const t of etiquetasDe(p).slice(0, 3)) badges.push({ label: t, tipo: "etiqueta" });
   }
   return badges;
 }
