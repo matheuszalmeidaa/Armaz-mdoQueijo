@@ -547,7 +547,8 @@ export default function LojaHome() {
               </button>
             </div>
             <h2 className="mt-md font-titulo text-[24px] font-bold leading-tight text-on-surface">
-              Estamos fechados no momento
+              {/* Dia sem pedidos pelo site: quem está fechado é o delivery, não a loja. */}
+              {semPedidos ? "Delivery fechado hoje" : "Estamos fechados no momento"}
             </h2>
             <p className="mt-1.5 text-body-md text-on-surface-variant">
               {pedeFechada

@@ -623,7 +623,8 @@ export default function Revisao() {
         {!lojaOk && (
           <p className="mb-sm flex items-center justify-center gap-1 text-label-sm text-danger-red">
             <span className="material-symbols-outlined text-[16px]">schedule</span>
-            Loja fechada — {status.motivo}
+            {status.semPedidos ? "" : "Loja fechada — "}
+            {status.motivo}
           </p>
         )}
         {ajustado && (
@@ -677,7 +678,7 @@ export default function Revisao() {
               Conferindo seu pedido...
             </>
           ) : !lojaOk ? (
-            "Loja fechada no momento"
+            status.semPedidos ? "Delivery fechado hoje" : "Loja fechada no momento"
           ) : !podeFinalizar ? (
             "Reveja o carrinho para continuar"
           ) : !pagamento ? (

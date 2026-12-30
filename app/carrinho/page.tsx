@@ -68,7 +68,9 @@ export default function Carrinho() {
         {soVisualiza && (
           <p className="mb-sm flex items-center justify-center gap-1 text-label-sm text-danger-red">
             <span className="material-symbols-outlined text-[16px]">schedule</span>
-            Loja fechada — {status.motivo} Só visualização agora.
+            {/* Dia sem pedidos pelo site: só o delivery está fechado (a loja física pode estar aberta). */}
+            {status.semPedidos ? "" : "Loja fechada — "}
+            {status.motivo} Só visualização agora.
           </p>
         )}
         {podeAgendar && (
@@ -97,7 +99,9 @@ export default function Carrinho() {
         >
           <span className="flex items-center gap-2 text-body-lg font-semibold">
             {soVisualiza
-              ? "Loja fechada"
+              ? status.semPedidos
+                ? "Delivery fechado"
+                : "Loja fechada"
               : "Continuar"}
             {!soVisualiza && (
               <span className="material-symbols-outlined">arrow_forward</span>

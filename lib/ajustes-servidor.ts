@@ -119,6 +119,20 @@ const AJUSTES: Ajuste[] = [
       return true;
     },
   },
+  // 30/12/2026 — o dono corrigiu o recado: fechado está só o DELIVERY; as duas
+  // lojas (Centro e São Caetano) atendem hoje até as 18h. Só troca o texto do
+  // dia que o ajuste acima criou; se o dono já apagou o dia, não faz nada.
+  {
+    id: "2026-12-30-recado-delivery-fechado",
+    config: (dados) => {
+      const dia = (Array.isArray(dados.excecoes) ? dados.excecoes : []).find(
+        (e) => typeof e === "object" && e !== null && (e as { data?: unknown }).data === "2026-12-30" && (e as { semPedidos?: unknown }).semPedidos === true,
+      ) as { motivo?: string } | undefined;
+      if (!dia) return false;
+      dia.motivo = "Hoje estamos fechados para delivery, porém nossas lojas físicas (Centro e São Caetano) estão abertas até as 18h.";
+      return true;
+    },
+  },
 ];
 
 const LINHA_AJUSTES = "ajustes";
