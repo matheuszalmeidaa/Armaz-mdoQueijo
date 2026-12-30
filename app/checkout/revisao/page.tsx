@@ -39,7 +39,7 @@ const PAG_LABEL: Record<string, string> = {
 
 export default function Revisao() {
   const router = useRouter();
-  const { itens, total, dados, setDados, limpar, remover, alterarQtd } = useCart();
+  const { itens, total, dados, setDados, concluirPedido, remover, alterarQtd } = useCart();
   // A forma de pagamento não vem marcada: o cliente escolhe a cada pedido.
   const pagamento = dados.pagamento;
   const modo = dados.modo ?? "entrega";
@@ -273,12 +273,11 @@ export default function Revisao() {
     // 3) Pronto: mostra o "recebido" e vai para o acompanhamento.
     setEtapa("pronto");
     await espera(1000);
+    // O carrinho é esvaziado ANTES de sair daqui (e gravado na hora): não fica
+    // dependendo de um temporizador numa tela que está sendo trocada. A tela
+    // "Pedido recebido!" continua cobrindo a revisão até o acompanhamento abrir.
+    concluirPedido();
     router.push(`/pedido/${pedido.id}`);
-    setTimeout(() => {
-      limpar();
-      // O próximo pedido escolhe a forma de pagamento de novo.
-      setDados({ pagamento: undefined, trocoPara: undefined });
-    }, 600);
   }
 
   // (com a tela "conferindo" aberta o carrinho é esvaziado no fim: não é "nada para revisar")

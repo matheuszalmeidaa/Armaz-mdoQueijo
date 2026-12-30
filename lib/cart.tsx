@@ -61,6 +61,8 @@ type CartCtx = {
   /** Acerta o preço das linhas cujo produto mudou de preço no catálogo. */
   acertarPrecos: (precos: Record<string, number>) => void;
   limpar: () => void;
+  /** Pedido feito: esvazia o carrinho e esquece a forma de pagamento, gravando na hora. */
+  concluirPedido: () => void;
   total: number;
   qtdItens: number;
   dados: DadosCheckout;
@@ -203,6 +205,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
   const limpar = () => setItens([]);
+  // Pedido feito: esvazia o carrinho e esquece a forma de pagamento (o próximo
+  // pedido escolhe de novo). Grava no aparelho NA HORA, sem esperar a tela
+  // redesenhar: se a aba for fechada, recarregada ou for para segundo plano
+  // logo depois do pedido, o carrinho não volta com os itens já pedidos.
+  const concluirPedido = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, "[]");
+      const guardados = JSON.parse(localStorage.getItem(DADOS_KEY) || "{}") as DadosCheckout;
+      delete guardados.pagamento;
+      delete guardados.trocoPara;
+      localStorage.setItem(DADOS_KEY, JSON.stringify(guardados));
+    } catch {}
+    setItens([]);
+    setDadosState((prev) => ({ ...prev, pagamento: undefined, trocoPara: undefined }));
+  };
 
   const total = itens.reduce((s, x) => s + x.precoLinha, 0);
   const qtdItens = itens.reduce((s, x) => s + x.qtd, 0);
@@ -215,6 +232,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         alterarQtd,
         remover,
         acertarPrecos,
+        concluirPedido,
         limpar,
         total,
         qtdItens,
