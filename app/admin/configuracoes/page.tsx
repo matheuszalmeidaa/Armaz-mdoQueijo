@@ -660,9 +660,9 @@ export default function Configuracoes() {
           ))}
         </div>
         <p className="text-label-sm text-on-surface-variant">
-          O cliente escolhe a região no checkout e a taxa é aplicada. São as
-          mesmas áreas do cardápio do ola.click. Retirada na loja é sempre
-          grátis.
+          A região sai do CEP (ou da rua e do número) que o cliente informa, e
+          a taxa entra sozinha. São os mesmos valores do cardápio do ola.click.
+          Retirada na loja é sempre grátis.
         </p>
 
         <div>

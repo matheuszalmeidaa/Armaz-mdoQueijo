@@ -9,7 +9,7 @@ import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
 import { estaEsgotado } from "@/lib/badges";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { useAcompanhamentos, ItemAcompanhamento } from "@/components/Acompanhamentos";
-import { calcularResumo, LOJAS_RETIRADA } from "@/lib/regras";
+import { calcularResumo, entregaDe, getZona, LOJAS_RETIRADA, ZONAS } from "@/lib/regras";
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
 import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
@@ -31,6 +31,14 @@ export default function Carrinho() {
   const temIndisponivel = conferido.fora.length > 0;
   const faltaMinimo =
     modo === "entrega" && cfg.pedidoMinimo > 0 && total < cfg.pedidoMinimo;
+
+  // Entrega: quem já pediu tem o endereço guardado neste aparelho — a taxa dele
+  // já aparece aqui. Para os outros, as taxas de cada região.
+  const temEndereco = modo === "entrega" && Boolean(dados.rua && dados.numero && dados.bairro);
+  const entregaAtual = temEndereco ? entregaDe(dados, cfg) : null;
+  const zonaEndereco = temEndereco ? getZona(dados.zonaId) ?? ZONAS[0] : null;
+  const taxasPorRegiao = ZONAS.map((z) => `${z.nome} ${brl(z.taxa ?? cfg.frete)}`).join(" · ");
+  const menorTaxa = Math.min(...ZONAS.map((z) => z.taxa ?? cfg.frete), ...(cfg.bairros ?? []).map((b) => b.taxa));
 
   const status = lojaAbertaAgora(cfg);
   const podeAgendar = !status.aberta && cfg.agendamentoAtivo;
@@ -111,6 +119,15 @@ export default function Carrinho() {
             Tire do carrinho o que não está mais disponível para continuar.
           </p>
         )}
+        {modo === "entrega" && (
+          <p data-total-carrinho className="num mb-sm flex items-center justify-between gap-sm text-label-md text-on-surface-variant">
+            {entregaAtual ? (
+              <span>Produtos {brl(total)} + entrega {entregaAtual.taxa > 0 ? brl(entregaAtual.taxa) : "grátis"}</span>
+            ) : (
+              <span>+ taxa de entrega (a partir de {brl(menorTaxa)}), conforme o endereço</span>
+            )}
+          </p>
+        )}
         <button
           onClick={() => router.push("/checkout/identificacao")}
           disabled={faltaMinimo || soVisualiza || temIndisponivel}
@@ -124,7 +141,9 @@ export default function Carrinho() {
               <span className="material-symbols-outlined">arrow_forward</span>
             )}
           </span>
-          <span className="font-headline-md text-headline-md">{brl(total)}</span>
+          <span data-valor-continuar className="font-headline-md text-headline-md">
+            {brl(total + (entregaAtual?.taxa ?? 0))}
+          </span>
         </button>
       </>
     );
@@ -328,12 +347,38 @@ export default function Carrinho() {
               )}
             </div>
 
-            {modo === "entrega" ? (
-              <p className="mt-sm flex items-center gap-sm rounded-lg bg-surface-container-low px-md py-2.5 text-body-md text-on-surface-variant">
-                <span className="material-symbols-outlined text-secondary">
-                  location_on
+            {modo === "entrega" && entregaAtual ? (
+              <div data-entrega-carrinho="endereco" className="mt-sm rounded-lg bg-surface-container-low px-md py-2.5">
+                <p className="flex items-start gap-sm text-body-md text-on-surface">
+                  <span className="material-symbols-outlined text-secondary">location_on</span>
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {dados.rua}, {dados.numero} — {dados.bairro}
+                    </span>
+                    <span className="block text-label-md text-on-surface-variant">
+                      Taxa de entrega:{" "}
+                      <strong className="num text-on-surface">
+                        {entregaAtual.taxa > 0 ? brl(entregaAtual.taxa) : "grátis"}
+                      </strong>
+                      {zonaEndereco ? ` (${zonaEndereco.nome})` : ""}. Dá para trocar o endereço no próximo passo.
+                    </span>
+                  </span>
+                </p>
+                {zonaEndereco?.aviso && (
+                  <p className="mt-1 flex items-start gap-1 text-label-sm text-on-surface-variant">
+                    <span className="material-symbols-outlined text-[16px]">event</span>
+                    {zonaEndereco.aviso}
+                  </p>
+                )}
+              </div>
+            ) : modo === "entrega" ? (
+              <p data-entrega-carrinho="taxas" className="mt-sm flex items-start gap-sm rounded-lg bg-surface-container-low px-md py-2.5 text-body-md text-on-surface-variant">
+                <span className="material-symbols-outlined text-secondary">local_shipping</span>
+                <span>
+                  Taxa de entrega: <span className="num text-on-surface">{taxasPorRegiao}</span>
+                  {(cfg.bairros ?? []).length > 0 ? " (alguns bairros têm taxa própria)" : ""}. Você informa o endereço no
+                  próximo passo.
                 </span>
-                Você informa o endereço no próximo passo.
               </p>
             ) : (
               <p className="mt-sm flex items-center gap-sm rounded-lg bg-surface-container-low px-md py-2.5 text-body-md text-on-surface-variant">
