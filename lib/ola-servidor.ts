@@ -657,9 +657,13 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?:
   return { dif, mudancas, ordem };
 }
 
-/** Os nomes das categorias que existem lá (para saber quais só existem aqui). */
+/**
+ * Os nomes das categorias que são de lá (para saber quais só existem aqui).
+ * Entram também as que conhecemos de lá e hoje estão vazias (ex.: "Promoção"
+ * depois que a promoção acabou): o produto sai dela aqui também.
+ */
 function categoriasDeLa(ordem: PlanoOrdem, itens?: ItemOla[]): Set<string> {
-  const s = new Set(ordem.catsOla);
+  const s = new Set([...Object.values(NOME_CAT), ...ordem.catsOla]);
   for (const a of itens ?? ordem.alvos.values()) {
     s.add(a.categoria);
     for (const c of a.extras) s.add(c);
