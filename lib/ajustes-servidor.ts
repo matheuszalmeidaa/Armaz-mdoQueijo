@@ -1,30 +1,93 @@
-// Ajustes na CONFIGURAÇÃO da loja pedidos pelo dono e aplicados pelo servidor.
-// Cada um roda UMA vez (fica anotado no banco); depois disso vale o que o dono
-// escolher em Configurações — o ajuste não volta a mexer.
+// Ajustes pedidos pelo dono e aplicados pelo servidor, na CONFIGURAÇÃO da loja
+// ou no catálogo. Cada um roda UMA vez (fica anotado no banco); depois disso
+// vale o que o dono fizer no painel — o ajuste não volta a mexer.
 //
 // NUNCA importar em componente de cliente.
 
-import type { Db } from "./catalogo-servidor";
+import { espelhar, lerLinhas, linhaDe, type Db, type ProdutoBanco } from "./catalogo-servidor";
 
 type Obj = Record<string, unknown>;
-type Ajuste = { id: string; aplicar: (dados: Obj) => boolean };
+type Ajuste = {
+  id: string;
+  /** Muda a configuração da loja; devolve true se mudou algo. */
+  config?: (dados: Obj) => boolean;
+  /** Mexe no catálogo; devolve quantos produtos gravou. */
+  catalogo?: (db: Db) => Promise<number>;
+};
+
+// Tranças ao vinho: existem no ola.click, mas estão OCULTAS lá — não aparecem
+// no cardápio, então a conferência automática não as traz. Dados e fotos lidos
+// das fichas de lá em 30/12/2026. Sem a marca do ola.click: enquanto estiverem
+// ocultas lá, a conferência as trata como produto criado aqui e não as esconde;
+// se voltarem ao cardápio de lá, casam pelo endereço e passam a acompanhar.
+const TRANCAS_AO_VINHO: (ProdutoBanco & Obj)[] = [
+  {
+    id: "tranca-ao-vinho",
+    nome: "Trança ao Vinho",
+    categoria: "Tábua de frios",
+    icone: "tapas",
+    img: "/produtos/tranca-ao-vinho.webp",
+    tipo: "unidade",
+    preco: 45,
+    descricao:
+      "Queijo Trança de Mussarela de vaca\ntrançadas manualmente uma a uma sendo um trabalho artesanal\nsendo banhados por um período no barril de vinho mineiro e assim trazendo uma excelente harmonização e sabor a mais além de uma cor maravilhosa por fora\n\nPeso em torno de 500 a 550 gramas",
+    esgotado: true, // no ola.click está como esgotada
+    // Logo depois da "Trança Defumada", como na ordem de lá.
+    ordemCat: { "Tábua de frios": 10.5 },
+  },
+  {
+    id: "tranca-vinho-sagrado-queijo",
+    nome: "Trança vinho Sagrado Queijo",
+    categoria: "Tábua de frios",
+    icone: "tapas",
+    img: "/produtos/tranca-vinho-sagrado-queijo.webp",
+    tipo: "unidade",
+    preco: 55,
+    // Entre o "Grana Padano" e o "Provolone defumado Sagrado Queijo", como lá.
+    ordemCat: { "Tábua de frios": 11.5 },
+  },
+];
+
+const semAcento = (t: unknown) =>
+  String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Cadastra os produtos que ainda não existem (nem pelo endereço, nem pelo nome). */
+async function trazerProdutos(db: Db, produtos: (ProdutoBanco & Obj)[]): Promise<number> {
+  const linhas = await lerLinhas(db);
+  // Catálogo ainda não carregado neste banco: não há onde encaixar.
+  if (!linhas.length) return 0;
+  const ids = new Set(linhas.map((l) => l.app_id));
+  const nomes = new Set(linhas.map((l) => semAcento(l.dados?.nome)));
+  let ordem = linhas.reduce((m, l) => Math.max(m, Number(l.ordem) || 0), -1);
+  const novos = produtos
+    .filter((p) => !ids.has(p.id) && !nomes.has(semAcento(p.nome)))
+    .map((p) => ({ ...linhaDe(p, ++ordem), cfg: {} }));
+  if (!novos.length) return 0;
+  const { error } = await db.from("produtos").upsert(novos, { onConflict: "app_id" });
+  if (error) throw new Error(error.message);
+  await espelhar(db);
+  return novos.length;
+}
 
 const AJUSTES: Ajuste[] = [
   // 30/12/2026 — o dono pediu a retirada na loja desligada no site novo, como
   // está no ola.click. Para religar: Configurações → "Retirada na loja".
   {
     id: "2026-12-30-retirada-desligada",
-    aplicar: (dados) => {
+    config: (dados) => {
       if (dados.retiradaAtiva === false) return false;
       dados.retiradaAtiva = false;
       return true;
     },
   },
+  // 30/12/2026 — o dono pediu no catálogo daqui as tranças que estão ocultas
+  // no ola.click. Para tirar ou esgotar: Produtos.
+  { id: "2026-12-30-trancas-ao-vinho", catalogo: (db) => trazerProdutos(db, TRANCAS_AO_VINHO) },
 ];
 
 const LINHA_AJUSTES = "ajustes";
 const LINHA_CONFIG = "principal";
-let conferido = false; // por instância do servidor: depois de aplicado, não consulta mais
+let conferido = false; // por instância do servidor: depois de tudo aplicado, não consulta mais
 
 export async function aplicarAjustesPendentes(db: Db): Promise<number> {
   if (conferido) return 0;
@@ -38,23 +101,46 @@ export async function aplicarAjustesPendentes(db: Db): Promise<number> {
     return 0;
   }
 
-  const cfg = await db.from("config_app").select("dados").eq("id", LINHA_CONFIG).maybeSingle();
-  if (cfg.error) return 0;
   let mudou = 0;
-  // Loja que ainda não salvou a configuração: não há o que ajustar (e nada de
-  // criar uma configuração pela metade).
-  if (cfg.data?.dados && typeof cfg.data.dados === "object") {
-    const dados = { ...(cfg.data.dados as Obj) };
-    for (const a of pendentes) if (a.aplicar(dados)) mudou += 1;
-    if (mudou) {
-      const { error } = await db.from("config_app").upsert({ id: LINHA_CONFIG, dados, atualizado_em: new Date().toISOString() });
-      if (error) return 0;
+  const concluidos: string[] = [];
+
+  // --- configuração da loja (uma gravação só para todos os ajustes dela) ---
+  const deConfig = pendentes.filter((a) => a.config);
+  if (deConfig.length) {
+    const cfg = await db.from("config_app").select("dados").eq("id", LINHA_CONFIG).maybeSingle();
+    if (!cfg.error) {
+      let gravou = true;
+      // Loja que ainda não salvou a configuração: não há o que ajustar (e nada
+      // de criar uma configuração pela metade).
+      if (cfg.data?.dados && typeof cfg.data.dados === "object") {
+        const dados = { ...(cfg.data.dados as Obj) };
+        const n = deConfig.filter((a) => a.config!(dados)).length;
+        if (n) {
+          const { error } = await db.from("config_app").upsert({ id: LINHA_CONFIG, dados, atualizado_em: new Date().toISOString() });
+          gravou = !error;
+          if (gravou) mudou += n;
+        }
+      }
+      if (gravou) concluidos.push(...deConfig.map((a) => a.id));
     }
   }
-  const { error } = await db
-    .from("config_app")
-    .upsert({ id: LINHA_AJUSTES, dados: { feitos: [...feitos, ...pendentes.map((a) => a.id)] }, atualizado_em: new Date().toISOString() });
-  if (!error) conferido = true;
-  if (mudou) console.info(`configuração: ${mudou} ajuste(s) pedido(s) pelo dono aplicado(s)`);
+
+  // --- catálogo ---
+  for (const a of pendentes.filter((x) => x.catalogo)) {
+    try {
+      mudou += await a.catalogo!(db);
+      concluidos.push(a.id);
+    } catch {
+      // falhou agora: fica pendente e tenta de novo na próxima visita
+    }
+  }
+
+  if (concluidos.length) {
+    const { error } = await db
+      .from("config_app")
+      .upsert({ id: LINHA_AJUSTES, dados: { feitos: [...feitos, ...concluidos] }, atualizado_em: new Date().toISOString() });
+    if (!error && concluidos.length === pendentes.length) conferido = true;
+  }
+  if (mudou) console.info(`ajustes pedidos pelo dono: ${mudou} aplicado(s)`);
   return mudou;
 }
