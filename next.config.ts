@@ -109,15 +109,15 @@ const nextConfig: NextConfig = {
       { source: "/painel.webmanifest", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
-  // Enquanto o catálogo novo não é lançado, a bio e o Queijo do Reino levam ao
-  // cardápio do ola.click. O que vier na URL (?a=código do anúncio) segue junto.
+  // A bio e o link antigo do Queijo do Reino levam ao catálogo daqui (a loja
+  // nova). O que vier na URL (?a=código do anúncio) segue junto.
   async redirects() {
-    const reinoOla = "https://armazem-do-queijo.ola.click/tabua-de-frios/queijo-reino-cuia";
+    const reino = "/produto/queijo-reino-cuia";
     return [
       // armazemdoqueijo.com abre a página da bio (mantém ?a=... dos anúncios).
       { source: "/", destination: "/bio", permanent: false },
-      { source: "/reino", destination: reinoOla, permanent: false },
-      { source: "/reino.html", destination: reinoOla, permanent: false },
+      { source: "/reino", destination: reino, permanent: false },
+      { source: "/reino.html", destination: reino, permanent: false },
     ];
   },
   // URL limpa /bio para a página da bio (arquivo em public/bio.html).

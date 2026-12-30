@@ -87,7 +87,7 @@ footer a{color:var(--terra2);font-weight:600}
 <nav class="banners" aria-label="Seções do Armazém">
 
   <!-- Catálogo -->
-  <a class="banner dir" data-medir="catalogo" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="https://armazem-do-queijo.ola.click/">
+  <a class="banner dir" id="catbtn" data-medir="catalogo" style="--c1:#b55f30;--c2:#7a3815;--acc:#ffe6bd" href="/loja">
     <div class="media"><img src="/produtos/tetra.webp" alt="" loading="lazy"></div>
     <div class="txt"><h2>Catálogo <b>completo</b></h2><p>Queijos, doces, mel e charcutaria</p><span class="cta">Ver a loja <i>›</i></span></div>
   </a>
@@ -135,6 +135,8 @@ const ZAPMSG = 'Oi! Vim pela bio do Instagram e quero fazer um pedido.';
 const $ = s => document.querySelector(s);
 const anuncio = (new URLSearchParams(location.search).get('a') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
 const cod = anuncio ? ` (cód. ${anuncio})` : '';
+// O catálogo é a loja daqui; o código do anúncio segue junto no link.
+if (anuncio) $('#catbtn').href = '/loja?a=' + anuncio;
 const linkZap = () => 'https://wa.me/' + ZAP + '?text=' + encodeURIComponent(ZAPMSG + cod);
 
 const bz = $('#zapbtn');
@@ -199,7 +201,7 @@ document.querySelectorAll('[data-medir]').forEach(a => a.addEventListener('click
   const botao = a.dataset.medir;
   if (!ligado) return;
   medir(botao);
-  // Link na mesma aba (ola.click): espera um instante para a medição sair antes de trocar de página.
+  // Link na mesma aba (o catálogo): espera um instante para a medição sair antes de trocar de página.
   const mesmaAba = !a.target && /^https?:/.test(a.href) && e.button === 0 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
   if (mesmaAba) { e.preventDefault(); setTimeout(() => { location.href = a.href; }, 300); }
 }));
