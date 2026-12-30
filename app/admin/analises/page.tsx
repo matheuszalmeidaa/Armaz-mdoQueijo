@@ -460,13 +460,25 @@ function Painel({
       </Bloco>
 
       {/* Combina com */}
-      <Bloco titulo="O que o “Combina com” vendeu" sub="As sugestões que aparecem ao adicionar um produto, na página dele e no carrinho.">
-        <div className="grid grid-cols-2 gap-sm lg:grid-cols-4">
-          <Numero rotulo="Ofertas mostradas" valor={String(c.ofertas)} />
+      <Bloco titulo="O que o “Combina com” vendeu" sub="As sugestões que aparecem na página do produto e no carrinho.">
+        <div className={`grid grid-cols-2 gap-sm ${c.ofertas > 0 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+          {/* A janela que abria ao adicionar saiu da loja; os números dela só
+              aparecem em períodos em que ela ainda existia. */}
+          {c.ofertas > 0 && <Numero rotulo="Janelas de sugestão mostradas" valor={String(c.ofertas)} />}
           <Numero
             rotulo="Itens postos no carrinho por sugestão"
             valor={String(c.adicoes)}
-            nota={c.adicoes ? `${c.adicoes_oferta} na oferta · ${c.adicoes_produto} na página · ${c.adicoes_carrinho} no carrinho` : undefined}
+            nota={
+              c.adicoes
+                ? [
+                    `${c.adicoes_produto} na página do produto`,
+                    `${c.adicoes_carrinho} no carrinho`,
+                    c.adicoes_oferta ? `${c.adicoes_oferta} na janela antiga` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : undefined
+            }
           />
           <Numero rotulo="Vendido por sugestão" valor={brl(c.valor_vendido)} nota={`${c.itens_vendidos} ite${c.itens_vendidos === 1 ? "m" : "ns"} em pedidos`} />
           <Numero
@@ -477,7 +489,7 @@ function Painel({
         </div>
         {c.ofertas > 0 && (
           <p className="mt-sm text-label-md text-on-surface-variant">
-            De cada 100 ofertas mostradas, {pct(c.adicoes_oferta, c.ofertas)} viraram um item a mais no carrinho.
+            De cada 100 janelas de sugestão mostradas, {pct(c.adicoes_oferta, c.ofertas)} viraram um item a mais no carrinho.
           </p>
         )}
         {c.pares.length > 0 && (

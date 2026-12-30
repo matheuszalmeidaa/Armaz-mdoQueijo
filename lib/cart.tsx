@@ -30,9 +30,6 @@ export type ItemCarrinho = {
   combinaDe?: string; // produto que puxou a sugestão (quando veio do combina)
 };
 
-// Última adição ao carrinho (a oferta do "Combina com" reage a ela).
-export type UltimaAdicao = { produtoId: string; nome: string; origem?: string; em: number };
-
 export type DadosCheckout = {
   nome?: string;
   telefone?: string;
@@ -58,7 +55,6 @@ export type DadosCheckout = {
 
 type CartCtx = {
   itens: ItemCarrinho[];
-  ultimaAdicao: UltimaAdicao | null;
   add: (item: ItemCarrinho) => void;
   alterarQtd: (key: string, delta: number) => void;
   remover: (key: string) => void;
@@ -82,7 +78,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     modo: "entrega",
   });
   const [hidratado, setHidratado] = useState(false);
-  const [ultimaAdicao, setUltimaAdicao] = useState<UltimaAdicao | null>(null);
 
   // Carrega do localStorage no cliente
   useEffect(() => {
@@ -150,12 +145,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       qtd: item.qtd,
       dados: item.combinaDe ? { de: item.combinaDe } : undefined,
     });
-    setUltimaAdicao({
-      produtoId: item.produtoId,
-      nome: item.nome,
-      origem: item.origem,
-      em: Date.now(),
-    });
     setItens((prev) => {
       const i = prev.findIndex((x) => x.key === item.key);
       if (i === -1) return [...prev, item];
@@ -209,7 +198,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider
       value={{
         itens,
-        ultimaAdicao,
         add,
         alterarQtd,
         remover,

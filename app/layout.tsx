@@ -4,7 +4,6 @@ import { CartProvider } from "@/lib/cart";
 import { OrigemAnuncio } from "@/components/OrigemAnuncio";
 import { MetaPixel } from "@/components/MetaPixel";
 import { Jornada } from "@/components/Jornada";
-import { OfertaCombina } from "@/components/OfertaCombina";
 
 // É o que aparece quando alguém compartilha um link da loja (WhatsApp,
 // Instagram): nome, descrição e foto.
@@ -59,7 +58,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Jornada />
         <CartProvider>
           {children}
-          <OfertaCombina />
         </CartProvider>
       </body>
     </html>
