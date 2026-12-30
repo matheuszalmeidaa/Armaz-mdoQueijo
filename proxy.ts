@@ -43,6 +43,7 @@ function apiPublica(metodo: string, caminho: string): boolean {
       caminho === "/api/entrar" ||
       caminho === "/api/sair" ||
       caminho === "/api/pedidos" || // checkout cria o pedido
+      caminho === "/api/pedidos/conferir" || // estoque na hora do "Fazer pedido" (só ids e quantidades)
       caminho === "/api/cupom" || // conferir um cupom digitado
       caminho === "/api/eventos" // jornada anônima da loja (a rota confere tudo)
     );

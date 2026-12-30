@@ -69,12 +69,14 @@ type CartCtx = {
 
 const Ctx = createContext<CartCtx | null>(null);
 const STORAGE_KEY = "armazem-carrinho";
+const PAGAMENTO_V2 = "armazem-pagamento-escolha"; // marca: este aparelho já passou a escolher o pagamento a cada pedido
 const DADOS_KEY = "armazem-checkout";
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [itens, setItens] = useState<ItemCarrinho[]>([]);
+  // A forma de pagamento não vem marcada: o cliente escolhe na revisão, a
+  // cada pedido.
   const [dados, setDadosState] = useState<DadosCheckout>({
-    pagamento: "pix",
     modo: "entrega",
   });
   const [hidratado, setHidratado] = useState(false);
@@ -85,7 +87,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) setItens(JSON.parse(raw));
       const rawDados = localStorage.getItem(DADOS_KEY);
-      if (rawDados) setDadosState(JSON.parse(rawDados));
+      if (rawDados) {
+        const guardados = JSON.parse(rawDados) as DadosCheckout;
+        // Aparelho que guardava a forma de pagamento de um pedido antigo (ou o
+        // "Pix" que vinha marcado): esquece uma vez; daqui em diante ela é
+        // limpa a cada pedido feito.
+        if (!localStorage.getItem(PAGAMENTO_V2)) {
+          delete guardados.pagamento;
+          delete guardados.trocoPara;
+        }
+        setDadosState(guardados);
+      }
+      localStorage.setItem(PAGAMENTO_V2, "1");
     } catch {}
     setHidratado(true);
   }, []);

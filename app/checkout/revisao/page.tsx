@@ -16,12 +16,20 @@ import {
   confirmacaoDoPedido,
   descartarPedidoLocal,
   guardarLinkWhatsApp,
+  marcarEnvioWhatsApp,
 } from "@/lib/pedidos-store";
 import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { rastrear, reais } from "@/lib/pixel";
 import { enviarJornadaAgora, registrar } from "@/lib/jornada";
 import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
+import { conferirAgora, type Falta } from "@/lib/disponibilidade";
+import { AvisoFaltas, ConferindoPedido, type EtapaFechamento } from "@/components/FechamentoPedido";
+
+// Quantos itens aparecem antes do "ver todos".
+const LIMITE_ITENS = 3;
+// Tempo mínimo de cada passo da tela "conferindo" (para dar tempo de ler).
+const PASSO_MS = 1200;
 
 const PAG_LABEL: Record<string, string> = {
   pix: "Pix",
@@ -31,14 +39,24 @@ const PAG_LABEL: Record<string, string> = {
 
 export default function Revisao() {
   const router = useRouter();
-  const { itens, total, dados, setDados, limpar } = useCart();
-  const pagamento = dados.pagamento ?? "pix";
+  const { itens, total, dados, setDados, limpar, remover, alterarQtd } = useCart();
+  // A forma de pagamento não vem marcada: o cliente escolhe a cada pedido.
+  const pagamento = dados.pagamento;
   const modo = dados.modo ?? "entrega";
   const cfg = useConfig();
   const [cupomInput, setCupomInput] = useState(dados.cupom ?? "");
   const [cupomErro, setCupomErro] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState(false);
+  // Lista de itens recolhida: o cliente vê os primeiros e abre o resto se quiser.
+  const [verTodos, setVerTodos] = useState(false);
+  // Tocou em "Fazer pedido" sem escolher como pagar: a seção ganha destaque.
+  const [faltaPagamento, setFaltaPagamento] = useState(false);
+  // Tela "conferindo" (itens e estoque → registro na loja → pronto).
+  const [etapa, setEtapa] = useState<EtapaFechamento | null>(null);
+  // O que acabou enquanto o carrinho estava parado (visto na hora do pedido).
+  const [faltas, setFaltas] = useState<Falta[]>([]);
+  const [ajustado, setAjustado] = useState(false);
 
   // Último código já conferido com a loja nesta tela (evita conferir em dobro).
   const conferido = useRef("");
@@ -78,17 +96,90 @@ export default function Revisao() {
   // Última conferência antes de enviar: produto que esgotou ou saiu do cardápio
   // segura o pedido; preço que mudou é acertado (e avisado) antes do envio.
   const carrinhoOk = useCarrinhoConferido();
-  const podeFinalizar = (status.aberta || podeAgendar) && carrinhoOk.fora.length === 0;
+  const lojaOk = status.aberta || podeAgendar;
+  const podeFinalizar = lojaOk && carrinhoOk.fora.length === 0;
   const r = calcularResumo(total, dados, cfg);
   // Bairro fora da tabela de entrega: vale a taxa da região, a loja confere.
   const bairroFora = modo === "entrega" && !entregaDe(dados, cfg).cadastrado;
   const lojaRetirada = LOJAS_RETIRADA.find((l) => l.id === dados.lojaRetiradaId);
 
+  function escolherPagamento(forma: "pix" | "cartao" | "dinheiro") {
+    setDados({ pagamento: forma });
+    setFaltaPagamento(false);
+  }
+  function irParaPagamento() {
+    setFaltaPagamento(true);
+    document.getElementById("pagamento")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  // Tira do carrinho o que acabou (e reduz o que tem menos do que o pedido).
+  // Devolve quantas linhas sobram.
+  function ajustarFaltas(): number {
+    let sobram = itens.length;
+    for (const f of faltas) {
+      const linhas = itens.filter((i) => i.produtoId === f.produtoId);
+      let resta = f.motivo === "faltam" ? (f.disponivel ?? 0) : 0;
+      for (const l of linhas) {
+        const porLinha = l.pesoG ? l.pesoG / 1000 : 1;
+        const fica = Math.min(l.qtd, Math.floor(resta / porLinha + 1e-9));
+        if (fica <= 0) {
+          remover(l.key);
+          sobram -= 1;
+        } else if (fica < l.qtd) alterarQtd(l.key, fica - l.qtd);
+        resta -= Math.max(0, fica) * porLinha;
+      }
+    }
+    return sobram;
+  }
+  function continuarSemFaltas() {
+    const sobram = ajustarFaltas();
+    setFaltas([]);
+    if (sobram <= 0) router.push("/loja");
+    else setAjustado(true);
+  }
+  function trocarFaltas() {
+    const categoria = getProduto(faltas[0]?.produtoId ?? "")?.categoria;
+    ajustarFaltas();
+    setFaltas([]);
+    router.push(categoria ? `/loja?categoria=${encodeURIComponent(categoria)}` : "/loja");
+  }
+
   async function finalizar() {
     if (!podeFinalizar || enviando) return;
+    if (!pagamento) {
+      irParaPagamento();
+      return;
+    }
     setEnviando(true);
     setErroEnvio(false);
+    setAjustado(false);
+    // Cada passo fica na tela tempo suficiente para ser lido (PASSO_MS).
+    const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
+    // 1) Estoque e cardápio DESTE instante: o carrinho pode ter ficado parado
+    //    enquanto a loja vendia a última peça no balcão.
+    setEtapa("conferindo");
+    const [achadas] = await Promise.all([
+      conferirAgora(
+        itens.map((it) => ({ produtoId: it.produtoId, qtd: it.pesoG ? (it.pesoG * it.qtd) / 1000 : it.qtd }))
+      ),
+      espera(PASSO_MS),
+    ]);
+    if (achadas.length > 0) {
+      registrar({
+        tipo: "erro",
+        origem: "estoque",
+        texto: `Acabou na hora do pedido: ${achadas.map((f) => f.produtoId).join(", ")}`.slice(0, 180),
+      });
+      setFaltas(achadas);
+      setEtapa(null);
+      setEnviando(false);
+      return;
+    }
+
+    // 2) Registra o pedido na loja.
+    setEtapa("registrando");
+    const passoRegistro = espera(PASSO_MS);
     const origem = lerOrigem();
     const itensMsg = itens.map((it) => ({
       nome: it.nome,
@@ -103,8 +194,8 @@ export default function Revisao() {
       combinaDe: it.combinaDe,
     }));
 
-    // Cria o pedido na "espinha temporária" (localStorage) — cai no painel de
-    // recebimento do lojista. Com o Supabase, vira realtime.
+    // Cria o pedido: aparece na hora no aparelho do cliente e sobe para o
+    // painel de recebimento da loja.
     const pedido = adicionarPedido({
       cliente: dados.nome || "Cliente",
       telefone: dados.telefone,
@@ -145,7 +236,8 @@ export default function Revisao() {
     });
     enviarJornadaAgora();
 
-    // Envia o pedido para o WhatsApp da loja (é como o pedido chega hoje).
+    // A mensagem do pedido para o WhatsApp da loja fica pronta, mas quem abre a
+    // conversa é a tela de acompanhamento (com contagem ou no toque do cliente).
     const texto = mensagemPedido({
       numero: pedido.numero,
       dados,
@@ -159,31 +251,38 @@ export default function Revisao() {
     });
     const link = linkWhatsApp(cfg.whatsapp, texto);
     if (link) {
-      // Guarda o link: se a conversa não abrir ou a mensagem não for enviada,
-      // o cliente manda de novo pela tela de acompanhamento.
       guardarLinkWhatsApp(pedido.id, link);
-      window.open(link, "_blank");
-    } else {
-      // Sem WhatsApp configurado, o pedido só chega se o servidor gravar. Se
-      // não gravou, avisa o cliente — nunca fingir que o pedido foi feito.
-      const gravou = await confirmacaoDoPedido(pedido.id);
-      if (!gravou) {
-        descartarPedidoLocal(pedido.id);
-        registrar({ tipo: "erro", origem: "pedido", texto: "O pedido não chegou à loja (sem gravação)" });
-        setErroEnvio(true);
-        setEnviando(false);
-        return;
-      }
+      marcarEnvioWhatsApp(pedido.id);
     }
 
-    // Pequena pausa para o cliente ver o "Enviando..." antes do acompanhamento.
+    // Espera a loja confirmar o registro (sem prender o cliente: depois de
+    // alguns segundos segue, e o envio continua em segundo plano).
+    const gravou = await Promise.race([confirmacaoDoPedido(pedido.id), espera(6000).then(() => false)]);
+    if (!gravou && !link) {
+      // Sem WhatsApp configurado, o pedido só chega se o servidor gravar. Se
+      // não gravou, avisa o cliente — nunca fingir que o pedido foi feito.
+      descartarPedidoLocal(pedido.id);
+      registrar({ tipo: "erro", origem: "pedido", texto: "O pedido não chegou à loja (sem gravação)" });
+      setErroEnvio(true);
+      setEtapa(null);
+      setEnviando(false);
+      return;
+    }
+    await passoRegistro;
+
+    // 3) Pronto: mostra o "recebido" e vai para o acompanhamento.
+    setEtapa("pronto");
+    await espera(1000);
+    router.push(`/pedido/${pedido.id}`);
     setTimeout(() => {
-      router.push(`/pedido/${pedido.id}`);
-      setTimeout(limpar, 600);
-    }, 700);
+      limpar();
+      // O próximo pedido escolhe a forma de pagamento de novo.
+      setDados({ pagamento: undefined, trocoPara: undefined });
+    }, 600);
   }
 
-  if (itens.length === 0) {
+  // (com a tela "conferindo" aberta o carrinho é esvaziado no fim: não é "nada para revisar")
+  if (itens.length === 0 && !etapa) {
     return (
       <main className="mx-auto max-w-[28rem] p-lg text-center">
         <p className="text-body-md text-on-surface-variant">
@@ -235,6 +334,12 @@ export default function Revisao() {
                     ? `${getZona(dados.zonaId)?.nome} · ${getZona(dados.zonaId)?.aviso}`
                     : `${getZona(dados.zonaId) ? getZona(dados.zonaId)?.nome + " · " : ""}Entregamos assim que o pedido estiver pronto`}
               </p>
+              {modo !== "retirada" && (
+                <p data-taxa-entrega className="mt-1.5 flex items-center gap-1 text-label-md font-semibold text-on-surface">
+                  <span className="material-symbols-outlined text-[18px] text-secondary">local_shipping</span>
+                  Taxa de entrega: {r.frete > 0 ? brl(r.frete) : "grátis"}
+                </p>
+              )}
             </div>
           </div>
           <Link
@@ -246,11 +351,16 @@ export default function Revisao() {
         </div>
 
         {/* Itens */}
-        <h3 className="mt-lg text-label-sm uppercase tracking-wide text-on-surface-variant">
-          Itens do pedido
-        </h3>
-        <ul className="mt-sm divide-y divide-outline-variant/20 rounded-xl bg-surface-container-lowest px-md shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
-          {itens.map((it) => (
+        <div className="mt-lg flex items-baseline justify-between">
+          <h3 className="text-label-sm uppercase tracking-wide text-on-surface-variant">
+            Itens do pedido
+          </h3>
+          <span className="num text-label-sm text-on-surface-variant">
+            {itens.length} {itens.length === 1 ? "item" : "itens"} · {brl(r.subtotal)}
+          </span>
+        </div>
+        <ul data-itens-revisao className="mt-sm divide-y divide-outline-variant/20 rounded-xl bg-surface-container-lowest px-md shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+          {(verTodos ? itens : itens.slice(0, LIMITE_ITENS)).map((it) => (
             <li key={it.key} className="flex items-center gap-md py-md">
               <ProdutoImagem
                 src={it.img || getProduto(it.produtoId)?.img || ""}
@@ -279,6 +389,20 @@ export default function Revisao() {
             </li>
           ))}
         </ul>
+        {itens.length > LIMITE_ITENS && (
+          <button
+            type="button"
+            data-ver-itens
+            aria-expanded={verTodos}
+            onClick={() => setVerTodos((v) => !v)}
+            className="mt-sm flex w-full items-center justify-center gap-1 rounded-lg bg-surface-container-low py-3 text-label-md font-semibold text-on-surface active:scale-[0.99]"
+          >
+            {verTodos ? "Mostrar menos" : `Ver os ${itens.length} itens`}
+            <span className={`material-symbols-outlined text-[20px] transition-transform ${verTodos ? "rotate-180" : ""}`}>
+              expand_more
+            </span>
+          </button>
+        )}
         <Link
           href="/loja"
           className="mt-sm flex items-center justify-center rounded-lg border border-dashed border-outline/30 py-3 text-label-md text-on-surface-variant active:scale-[0.99]"
@@ -286,14 +410,50 @@ export default function Revisao() {
           + Adicionar mais itens
         </Link>
 
-        {/* Pagamento (escolha aqui) */}
-        <h3 className="mt-lg text-label-sm uppercase tracking-wide text-on-surface-variant">
-          Forma de pagamento
-        </h3>
-        <div className="mt-sm flex flex-col gap-sm">
-          <PagBtn ativo={pagamento === "pix"} onClick={() => setDados({ pagamento: "pix" })} icone="qr_code_2" titulo="Pix" sub={cfg.descontoPix > 0 ? `${Math.round(cfg.descontoPix * 100)}% de desconto` : "Pagamento instantâneo"} />
-          <PagBtn ativo={pagamento === "cartao"} onClick={() => setDados({ pagamento: "cartao" })} icone="credit_card" titulo="Cartão (maquineta na entrega)" sub="Débito ou crédito" />
-          <PagBtn ativo={pagamento === "dinheiro"} onClick={() => setDados({ pagamento: "dinheiro" })} icone="payments" titulo="Dinheiro" sub="Pague na entrega" />
+        {/* Pagamento: o cliente escolhe (nada vem marcado) */}
+        <div id="pagamento" className="mt-lg flex scroll-mt-24 items-baseline justify-between">
+          <h3 id="pagamento-titulo" className="text-label-sm uppercase tracking-wide text-on-surface-variant">
+            Forma de pagamento
+          </h3>
+          {!pagamento && (
+            <span
+              data-pagamento-falta
+              role={faltaPagamento ? "alert" : undefined}
+              className={`text-label-sm ${faltaPagamento ? "font-semibold text-danger-red" : "text-on-surface-variant"}`}
+            >
+              Escolha uma opção
+            </span>
+          )}
+        </div>
+        <div
+          role="radiogroup"
+          aria-labelledby="pagamento-titulo"
+          data-pagamento={pagamento ?? ""}
+          className={`mt-sm flex flex-col gap-sm rounded-2xl ${
+            !pagamento && faltaPagamento ? "outline outline-2 outline-offset-4 outline-danger-red/70" : ""
+          }`}
+        >
+          <PagBtn
+            ativo={pagamento === "pix"}
+            onClick={() => escolherPagamento("pix")}
+            icone="qr_code_2"
+            titulo="Pix"
+            sub={cfg.descontoPix > 0 ? `${Math.round(cfg.descontoPix * 100)}% de desconto` : "Pagamento instantâneo"}
+          />
+          <PagBtn
+            ativo={pagamento === "cartao"}
+            onClick={() => escolherPagamento("cartao")}
+            icone="credit_card"
+            titulo="Cartão (maquineta)"
+            sub={modo === "retirada" ? "Débito ou crédito, na retirada" : "Débito ou crédito, na entrega"}
+          />
+          <PagBtn
+            ativo={pagamento === "dinheiro"}
+            onClick={() => escolherPagamento("dinheiro")}
+            icone="payments"
+            titulo="Dinheiro"
+            sub={modo === "retirada" ? "Pague na retirada" : "Pague na entrega"}
+          />
         </div>
 
         {pagamento === "pix" && cfg.pixChave && (
@@ -425,11 +585,19 @@ export default function Revisao() {
 
       {/* Finalizar */}
       <div className="glass-nav fixed bottom-0 left-1/2 z-50 w-full max-w-[28rem] -translate-x-1/2 border-t border-outline-variant/20 bg-surface/95 px-md py-sm backdrop-blur-md">
-        <div className="mb-sm flex items-center justify-between">
-          <span className="text-body-md text-on-surface-variant">
-            Total a pagar
+        <div className="mb-sm flex items-center justify-between gap-sm">
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="text-body-md text-on-surface-variant">Total a pagar</span>
+            {/* De onde vem o total: produtos, entrega e descontos. */}
+            <span data-total-detalhe className="num text-caption text-on-surface-variant">
+              Produtos {brl(r.subtotal)}
+              {modo === "retirada"
+                ? " · retirada na loja"
+                : ` + entrega ${r.frete > 0 ? brl(r.frete) : "grátis"}`}
+              {r.descontoPix + r.descontoCupom > 0 ? ` − desconto ${brl(r.descontoPix + r.descontoCupom)}` : ""}
+            </span>
           </span>
-          <span className="font-display text-headline-lg text-primary">
+          <span data-total className="font-display text-headline-lg text-primary">
             {brl(r.total)}
           </span>
         </div>
@@ -444,10 +612,16 @@ export default function Revisao() {
             <span>{avisoLojaFechada(cfg, modo)}</span>
           </p>
         )}
-        {!podeFinalizar && (
+        {!lojaOk && (
           <p className="mb-sm flex items-center justify-center gap-1 text-label-sm text-danger-red">
             <span className="material-symbols-outlined text-[16px]">schedule</span>
             Loja fechada — {status.motivo}
+          </p>
+        )}
+        {ajustado && (
+          <p data-ajustado role="status" className="mb-sm flex items-start gap-1 rounded-lg bg-tertiary/10 px-md py-2 text-label-md text-on-surface">
+            <span className="material-symbols-outlined text-[18px] text-tertiary">check_circle</span>
+            Pedido ajustado. Confira o total e toque em Fazer pedido.
           </p>
         )}
         {erroEnvio && (
@@ -485,26 +659,37 @@ export default function Revisao() {
         <button
           onClick={finalizar}
           disabled={!podeFinalizar || enviando}
+          data-fazer-pedido={!podeFinalizar ? "bloqueado" : pagamento ? "pronto" : "falta-pagamento"}
           aria-describedby={erroEnvio ? "erro-envio" : undefined}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-lg py-4 text-body-lg font-semibold text-on-primary shadow-lg transition-transform active:scale-[0.98] disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-lg py-4 text-body-lg font-semibold text-on-primary shadow-lg transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           {enviando ? (
             <>
-              <span className="material-symbols-outlined animate-spin">
-                progress_activity
-              </span>
-              Enviando seu pedido...
+              <span className="material-symbols-outlined animate-spin">progress_activity</span>
+              Conferindo seu pedido...
+            </>
+          ) : !lojaOk ? (
+            "Loja fechada no momento"
+          ) : !podeFinalizar ? (
+            "Reveja o carrinho para continuar"
+          ) : !pagamento ? (
+            <>
+              <span className="material-symbols-outlined">payments</span>
+              Escolher forma de pagamento
             </>
           ) : (
             <>
-              {podeFinalizar && (
-                <span className="material-symbols-outlined">check_circle</span>
-              )}
-              {podeFinalizar ? "Fazer pedido" : "Loja fechada no momento"}
+              <span className="material-symbols-outlined">check_circle</span>
+              Fazer pedido
             </>
           )}
         </button>
       </div>
+
+      {etapa && <ConferindoPedido etapa={etapa} itens={itens.length} />}
+      {faltas.length > 0 && (
+        <AvisoFaltas faltas={faltas} itens={itens} aoContinuar={continuarSemFaltas} aoTrocar={trocarFaltas} />
+      )}
     </main>
   );
 }
@@ -524,6 +709,9 @@ function PagBtn({
 }) {
   return (
     <button
+      type="button"
+      role="radio"
+      aria-checked={ativo}
       onClick={onClick}
       className={`flex items-center gap-sm rounded-xl border p-md text-left transition-all active:scale-[0.99] ${
         ativo
@@ -540,11 +728,9 @@ function PagBtn({
         <span className="block text-body-lg text-on-surface">{titulo}</span>
         <span className="block text-label-sm text-on-surface-variant">{sub}</span>
       </span>
-      {ativo && (
-        <span className="material-symbols-outlined ml-auto text-primary">
-          check_circle
-        </span>
-      )}
+      <span className={`material-symbols-outlined ml-auto ${ativo ? "text-primary" : "text-outline"}`}>
+        {ativo ? "check_circle" : "radio_button_unchecked"}
+      </span>
     </button>
   );
 }

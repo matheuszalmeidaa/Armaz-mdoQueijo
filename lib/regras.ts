@@ -209,8 +209,8 @@ export function calcularResumo(
   cfg: RegrasCalculo = REGRAS
 ) {
   const frete = freteDe(dados, cfg);
-  const descontoPix =
-    (dados.pagamento ?? "pix") === "pix" ? subtotal * cfg.descontoPix : 0;
+  // Só quando o cliente escolheu Pix (sem escolha ainda, não há desconto).
+  const descontoPix = dados.pagamento === "pix" ? subtotal * cfg.descontoPix : 0;
   const cupom = resolverCupom(dados, cfg.cupons);
   const atingiuMinimo = !!cupom && subtotal >= cupom.minimo;
   const descontoCupom =

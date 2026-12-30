@@ -178,6 +178,15 @@
   --spacing-container-margin: 16px;
 }
 
+/* Barra de contagem (botão do WhatsApp na tela do pedido). */
+@keyframes encher {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;

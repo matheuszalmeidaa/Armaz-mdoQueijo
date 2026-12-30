@@ -294,6 +294,7 @@ export function descartarPedidoLocal(id: string) {
     localStorage.setItem(KEY_MEUS, JSON.stringify(meus.filter((p) => p.id !== id)));
     if (localStorage.getItem(KEY_ULTIMO) === id) localStorage.removeItem(KEY_ULTIMO);
     localStorage.removeItem(chaveZap(id));
+    localStorage.removeItem(`armazem-zap-enviado-${id}`);
   } catch {}
   notificar();
 }
@@ -312,6 +313,43 @@ export function lerLinkWhatsApp(id: string): string | null {
     return localStorage.getItem(chaveZap(id));
   } catch {
     return null;
+  }
+}
+
+// Pedido recém-feito: a tela de acompanhamento abre o WhatsApp sozinha, depois
+// de uma contagem, UMA vez — só na aba em que o pedido acabou de ser feito
+// (quem abre o link do pedido depois não é levado para o WhatsApp).
+const K_ZAP_AUTO = "armazem-zap-auto";
+const chaveZapEnviado = (id: string) => `armazem-zap-enviado-${id}`;
+export function marcarEnvioWhatsApp(id: string) {
+  try {
+    sessionStorage.setItem(K_ZAP_AUTO, id);
+  } catch {}
+}
+export function envioWhatsAppPendente(id: string): boolean {
+  try {
+    return sessionStorage.getItem(K_ZAP_AUTO) === id;
+  } catch {
+    return false;
+  }
+}
+/** A conversa foi aberta (pela contagem ou pelo toque): não abre sozinha de novo. */
+export function registrarEnvioWhatsApp(id: string) {
+  try {
+    sessionStorage.removeItem(K_ZAP_AUTO);
+    localStorage.setItem(chaveZapEnviado(id), "1");
+  } catch {}
+}
+export function cancelarEnvioWhatsApp() {
+  try {
+    sessionStorage.removeItem(K_ZAP_AUTO);
+  } catch {}
+}
+export function whatsAppJaAberto(id: string): boolean {
+  try {
+    return localStorage.getItem(chaveZapEnviado(id)) === "1";
+  } catch {
+    return false;
   }
 }
 

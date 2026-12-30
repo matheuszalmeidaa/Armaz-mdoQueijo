@@ -18,6 +18,7 @@ import {
 } from "@/lib/enderecos";
 import {
   limparEndereco,
+  mesmoEndereco,
   padronizarComplemento,
   padronizarLogradouro,
   padronizarNumero,
@@ -58,6 +59,10 @@ export default function Endereco() {
   const [buscaLista, setBuscaLista] = useState<EnderecoCep[] | null>(null);
   const [buscaStatus, setBuscaStatus] = useState<"" | "buscando" | "erro">("");
   const [selId, setSelId] = useState<string | null>(null);
+  // Com endereço salvo, ele já vem escolhido e o formulário fica recolhido: o
+  // cliente só confirma. O formulário abre para um endereço novo ou para editar.
+  const [formAberto, setFormAberto] = useState(false);
+  const preEscolhido = useRef(false);
   // Cidade/região da entrega (define a taxa). Começa em Itabuna, onde fica a
   // loja; o CEP, a busca por rua ou a localização ajustam sozinhos.
   const [zonaId, setZonaId] = useState<string>(
@@ -71,6 +76,10 @@ export default function Endereco() {
   const zonaAtual = ZONAS.find((z) => z.id === zonaId);
   const taxaRegiao = zonaAtual ? (zonaAtual.taxa ?? cfg.frete) : null;
   const bairroCadastrado = acharBairro(bairro, cfg.bairros, zonaId || undefined);
+  const taxaAgora = bairroCadastrado ? bairroCadastrado.taxa : taxaRegiao;
+
+  // O formulário aparece quando não há endereço salvo escolhido (ou ao editar).
+  const mostrarForm = formAberto || selId === null || !enderecos.some((e) => e.id === selId);
 
   // Rua e bairro precisam ter letras de verdade (não só números ou pontuação).
   const letras = (t: string) => t.replace(/[^\p{L}]/gu, "").length;
@@ -223,6 +232,7 @@ export default function Endereco() {
   }, [buscaTermo, buscaAberta]);
 
   function escolher(e: EnderecoSalvo) {
+    setFormAberto(false);
     setSelId(e.id);
     setCep(mascararCep(e.cep ?? ""));
     setCepStatus("");
@@ -238,7 +248,23 @@ export default function Endereco() {
     if (e.zonaId && ZONAS.some((z) => z.id === e.zonaId)) setZonaId(e.zonaId);
     if (e.geoLink) setDados({ geoLink: e.geoLink });
   }
+  // Ao abrir a tela: o endereço do último pedido (o que já está nos campos) ou,
+  // sem ele, o mais recente dos salvos, já vem selecionado.
+  useEffect(() => {
+    if (preEscolhido.current || enderecos.length === 0) return;
+    const t = setTimeout(() => {
+      if (preEscolhido.current) return;
+      preEscolhido.current = true;
+      const nosCampos = { rua, numero, complemento, bairro, cep: soDigitosCep(cep) };
+      escolher(enderecos.find((e) => rua.trim() && mesmoEndereco(e, nosCampos)) ?? enderecos[0]);
+    }, 0);
+    return () => clearTimeout(t);
+    // só na chegada da lista de endereços salvos
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enderecos]);
+
   function novoEndereco() {
+    setFormAberto(true);
     setSelId(null);
     setRua("");
     setNumero("");
@@ -347,7 +373,7 @@ export default function Endereco() {
   }
 
   return (
-    <main className="mx-auto min-h-full max-w-[28rem] pb-28">
+    <main className="mx-auto min-h-full max-w-[28rem] pb-36">
       <header className="sticky top-0 z-50 flex items-center gap-md border-b border-outline-variant/30 bg-surface/90 px-md py-sm backdrop-blur-md">
         <Link
           href="/checkout/identificacao"
@@ -405,6 +431,7 @@ export default function Endereco() {
               return (
                 <div
                   key={e.id}
+                  data-endereco-salvo={ativo ? "escolhido" : ""}
                   className={`flex items-start gap-sm rounded-xl border px-md py-3 transition-colors ${
                     ativo
                       ? "border-primary bg-primary-container/5"
@@ -435,6 +462,16 @@ export default function Endereco() {
                       </span>
                     </span>
                   </button>
+                  {ativo && !formAberto && (
+                    <button
+                      onClick={() => setFormAberto(true)}
+                      data-editar-endereco
+                      className="flex-shrink-0 text-secondary active:scale-90"
+                      aria-label="Editar este endereço"
+                    >
+                      <span className="material-symbols-outlined text-[20px]">edit</span>
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       removerEndereco(e.id);
@@ -459,9 +496,19 @@ export default function Endereco() {
               </span>
               Usar um novo endereço
             </button>
+            {/* Endereço salvo escolhido: o aviso da região fica à vista (a taxa
+                está junto do botão, embaixo). */}
+            {!mostrarForm && zonaAtual?.aviso && (
+              <p className="flex items-start gap-1 rounded-lg bg-secondary-container/40 px-sm py-1.5 text-label-sm text-on-surface">
+                <span className="material-symbols-outlined text-[16px]">event</span>
+                {zonaAtual.aviso}
+              </p>
+            )}
           </div>
         )}
 
+        {mostrarForm && (
+          <div data-form-endereco>
         {/* CEP: o jeito mais rápido e certo de achar rua e bairro */}
         <div className="mt-sm rounded-xl border border-outline-variant bg-surface-container-lowest p-md">
           <label htmlFor="end-cep" className="block text-label-sm text-on-surface-variant">
@@ -764,10 +811,23 @@ export default function Endereco() {
             placeholder="Perto de..., portão azul..."
           />
         </div>
+          </div>
+        )}
       </div>
 
       {/* Botão */}
       <div className="glass-nav fixed bottom-0 left-1/2 z-50 w-full max-w-[28rem] -translate-x-1/2 border-t border-outline-variant/20 bg-surface/95 px-md py-sm backdrop-blur-md">
+        {valido && taxaAgora !== null && (
+          <p data-taxa-endereco className="mb-sm flex items-center justify-between gap-sm text-body-md text-on-surface-variant">
+            <span className="flex min-w-0 items-center gap-1">
+              <span className="material-symbols-outlined text-[18px] text-tertiary">local_shipping</span>
+              <span className="truncate">
+                Entrega em {bairroCadastrado ? `${bairroCadastrado.nome} (${zonaAtual?.nome})` : zonaAtual?.nome}
+              </span>
+            </span>
+            <span className="num font-semibold text-on-surface">{brl(taxaAgora)}</span>
+          </p>
+        )}
         <button
           onClick={confirmar}
           disabled={!valido}

@@ -134,12 +134,7 @@ export default function Identificacao() {
       <ResumoPedidoMini />
 
       <div className="px-md pt-sm">
-        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <span className="material-symbols-outlined text-[32px]">
-            person_add
-          </span>
-        </div>
-        <h1 className="mt-md font-headline-lg text-headline-lg text-on-surface">
+        <h1 className="mt-sm font-headline-lg text-headline-lg text-on-surface">
           Bem-vindo ao Armazém!
         </h1>
         <p className="mt-xs text-body-md text-on-surface-variant">

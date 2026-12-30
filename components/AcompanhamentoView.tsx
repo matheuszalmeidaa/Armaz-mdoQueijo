@@ -4,7 +4,11 @@ import { entregaEmIlheus } from "@/lib/regras";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  cancelarEnvioWhatsApp,
+  envioWhatsAppPendente,
   lerLinkWhatsApp,
+  registrarEnvioWhatsApp,
+  whatsAppJaAberto,
   type PedidoLive,
   type StatusLive,
 } from "@/lib/pedidos-store";
@@ -13,6 +17,9 @@ import { linkWhatsApp } from "@/lib/pedido-msg";
 import { AnimacaoPedido } from "@/components/AnimacaoPedido";
 
 type Etapa = { icone: string; titulo: string; sub: string };
+
+// Pedido recém-feito: a conversa do WhatsApp abre sozinha depois desta contagem.
+const CONTAGEM_ZAP = 5;
 
 const ETAPAS_ENTREGA: Etapa[] = [
   { icone: "receipt_long", titulo: "Pedido recebido", sub: "Aguardando o Armazém confirmar" },
@@ -68,10 +75,46 @@ export function AcompanhamentoView({
   useEffect(() => setOrigin(window.location.origin), []);
   // Link do WhatsApp com o pedido (só existe no aparelho de quem pediu).
   const [linkZap, setLinkZap] = useState<string | null>(null);
+  // contando = pedido acabou de ser feito nesta aba: a conversa abre sozinha no
+  // fim da contagem (ou no toque). aberto = a conversa já foi aberta uma vez.
+  const [zapContando, setZapContando] = useState(false);
+  const [zapAberto, setZapAberto] = useState(false);
+  const [segundos, setSegundos] = useState(CONTAGEM_ZAP);
   const pedidoId = pedido?.id;
   useEffect(() => {
-    setLinkZap(pedidoId ? lerLinkWhatsApp(pedidoId) : null);
+    const link = pedidoId ? lerLinkWhatsApp(pedidoId) : null;
+    setLinkZap(link);
+    setZapAberto(Boolean(pedidoId) && whatsAppJaAberto(pedidoId as string));
+    setZapContando(Boolean(link && pedidoId) && envioWhatsAppPendente(pedidoId as string));
+    setSegundos(CONTAGEM_ZAP);
   }, [pedidoId]);
+  const novo = (pedido?.status ?? "Novo") === "Novo";
+  useEffect(() => {
+    if (!zapContando || !linkZap || !pedidoId || !novo) return;
+    const t = setTimeout(() => {
+      if (segundos > 1) {
+        setSegundos(segundos - 1);
+        return;
+      }
+      registrarEnvioWhatsApp(pedidoId);
+      setZapContando(false);
+      setZapAberto(true);
+      // Sem toque do cliente o navegador não deixa abrir outra aba: a própria
+      // aba vai para a conversa (no celular, abre o aplicativo). "Voltar"
+      // retorna a esta tela.
+      window.location.href = linkZap;
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [zapContando, segundos, linkZap, pedidoId, novo]);
+  function aoTocarNoZap() {
+    if (pedidoId) registrarEnvioWhatsApp(pedidoId);
+    setZapContando(false);
+    setZapAberto(true);
+  }
+  function naoAbrirSozinho() {
+    cancelarEnvioWhatsApp();
+    setZapContando(false);
+  }
 
   const status: StatusLive = pedido?.status ?? "Novo";
   const retirada = pedido?.modo === "retirada";
@@ -173,6 +216,62 @@ export function AcompanhamentoView({
         </div>
       </section>
 
+      {/* Enviar o pedido no WhatsApp: abre sozinho depois da contagem ou no toque */}
+      {linkZap && status === "Novo" && (
+        <section className="px-md pt-md">
+          <div
+            data-zap={zapContando ? "contando" : zapAberto ? "aberto" : "parado"}
+            className="rounded-xl border border-tertiary/30 bg-tertiary/5 p-md"
+          >
+            <p className="text-body-lg font-semibold text-on-surface">
+              {zapAberto && !zapContando ? "Mensagem do pedido no WhatsApp" : "Envie o pedido para a loja no WhatsApp"}
+            </p>
+            <p className="mt-0.5 text-label-md text-on-surface-variant" aria-live="polite">
+              {zapContando
+                ? `Abrindo a conversa com a loja em ${segundos} ${segundos === 1 ? "segundo" : "segundos"}. A mensagem já vai pronta: é só enviar.`
+                : zapAberto
+                  ? "Se a conversa não abriu ou você não enviou a mensagem, envie de novo."
+                  : "A mensagem já vai pronta: é só tocar e enviar na conversa."}
+            </p>
+            <a
+              href={linkZap}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={aoTocarNoZap}
+              data-zap-enviar
+              className="relative mt-sm flex items-center justify-center gap-sm overflow-hidden rounded-lg bg-tertiary px-md py-3.5 text-body-lg font-semibold text-on-tertiary active:scale-[0.99]"
+            >
+              {zapContando && (
+                // Barra que enche durante a contagem.
+                <span
+                  aria-hidden
+                  className="absolute inset-0 origin-left bg-white/25 motion-reduce:hidden"
+                  style={{ animation: `encher ${CONTAGEM_ZAP}s linear forwards` }}
+                />
+              )}
+              <span className="material-symbols-outlined relative">send</span>
+              <span className="relative">
+                {zapContando
+                  ? `Enviar agora no WhatsApp (${segundos})`
+                  : zapAberto
+                    ? "Enviar de novo no WhatsApp"
+                    : "Enviar pedido no WhatsApp"}
+              </span>
+            </a>
+            {zapContando && (
+              <button
+                type="button"
+                onClick={naoAbrirSozinho}
+                data-zap-cancelar
+                className="mt-sm w-full py-1 text-center text-label-md text-on-surface-variant underline underline-offset-2"
+              >
+                Não abrir sozinho
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Timeline */}
       <section className="px-md pt-lg">
         <h2 className="mb-md font-headline-md text-headline-md text-on-surface">
@@ -220,23 +319,6 @@ export function AcompanhamentoView({
 
       {/* Ações: compartilhar link + ajuda */}
       <section className="space-y-sm px-md pt-md">
-        {linkZap && status === "Novo" && (
-          <div className="rounded-xl border border-tertiary/30 bg-tertiary/5 p-md">
-            <p className="text-label-md text-on-surface">
-              O pedido chega à loja pelo WhatsApp. Se a conversa não abriu ou
-              você não enviou a mensagem, envie agora:
-            </p>
-            <a
-              href={linkZap}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-sm flex items-center justify-center gap-sm rounded-lg bg-tertiary px-md py-3 text-body-md font-semibold text-on-tertiary active:scale-[0.99]"
-            >
-              <span className="material-symbols-outlined">send</span>
-              Enviar pedido pelo WhatsApp
-            </a>
-          </div>
-        )}
         <button
           onClick={copiarLink}
           className="flex w-full items-center justify-center gap-sm rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-md py-3 text-body-md text-on-surface active:scale-[0.99]"

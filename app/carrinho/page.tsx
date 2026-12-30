@@ -18,7 +18,6 @@ export default function Carrinho() {
   const router = useRouter();
   const { itens, alterarQtd, remover, limpar, total, dados, setDados } =
     useCart();
-  const pagamento = dados.pagamento ?? "pix";
   const modo = dados.modo ?? "entrega";
 
   const [cupomInput, setCupomInput] = useState(dados.cupom ?? "");
