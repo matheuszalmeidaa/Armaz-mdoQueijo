@@ -13,6 +13,8 @@
 //   pesos       → mesmo produto com outro peso no nome: atualiza nome e preço
 //   preços      → usa o preço (e as variações) de lá
 //   novos       → cadastra o produto
+//   ordem       → categorias e produtos na mesma ordem do cardápio de lá (e cada
+//                 produto nas mesmas categorias)
 //
 // NUNCA importar em componente de cliente.
 
@@ -252,6 +254,9 @@ export type ItemOla = {
   variantes: { nome: string; preco: number }[]; // só quando há mais de uma
   produto: Obj; // pronto para virar um produto novo no nosso catálogo
   cfg: Obj;
+  ordem: number; // posição no cardápio inteiro (0 = o primeiro produto da primeira categoria)
+  extras: string[]; // as outras categorias em que aparece lá
+  ordemCat: Record<string, number>; // posição dentro de cada categoria
 };
 
 const FOTOS_LOCAIS = (indice as { fotos: Record<string, string[]> }).fotos;
@@ -266,7 +271,18 @@ export function montar(brutos: BrutoOla[]): ItemOla[] {
     if (!grupos.has(k)) grupos.set(k, []);
     grupos.get(k)!.push(b);
   }
-  const itens: (ItemOla & { _cat: number; _pos: number })[] = [];
+  // Posição de cada produto dentro de cada categoria, como aparece na tela de
+  // lá (a lista de cada categoria já vem nessa ordem; a "position" confirma).
+  const daCategoria = new Map<string, BrutoOla[]>();
+  for (const b of brutos) daCategoria.set(b.catSlug, [...(daCategoria.get(b.catSlug) ?? []), b]);
+  const lugar = new Map<BrutoOla, number>();
+  for (const lista of daCategoria.values())
+    lista
+      .map((b, i) => ({ b, i }))
+      .sort((x, y) => x.b.posicao - y.b.posicao || x.i - y.i)
+      .forEach((x, i) => lugar.set(x.b, i));
+
+  const itens: (Omit<ItemOla, "ordem"> & { _cat: number; _pos: number })[] = [];
   const idsUsados = new Set<string>();
   for (const grupo of grupos.values()) {
     grupo.sort((a, b) => Number(SECUNDARIAS.has(a.catSlug)) - Number(SECUNDARIAS.has(b.catSlug)) || a.catPos - b.catPos);
@@ -296,6 +312,13 @@ export function montar(brutos: BrutoOla[]): ItemOla[] {
       ola: id,
     };
     if (extras.length) produto.categoriasExtras = extras;
+    const ordemCat: Record<string, number> = {};
+    for (const g of grupo) {
+      const cat = nomeDaCategoria(g.catSlug, g.catNome);
+      const pos = lugar.get(g) ?? 0;
+      if (!(cat in ordemCat) || pos < ordemCat[cat]) ordemCat[cat] = pos;
+    }
+    produto.ordemCat = ordemCat;
     const descricao = limparDescricao(p.descricao);
     if (descricao) produto.descricao = descricao;
     if (slugsCats.includes("novidades")) produto.novidade = true;
@@ -335,12 +358,29 @@ export function montar(brutos: BrutoOla[]): ItemOla[] {
       variantes: lista,
       produto,
       cfg,
+      extras,
+      ordemCat,
       _cat: p.catPos,
       _pos: p.posicao,
     });
   }
   itens.sort((a, b) => a._cat - b._cat || a._pos - b._pos || a.nome.localeCompare(b.nome, "pt-BR"));
-  return itens.map(({ _cat, _pos, ...resto }) => (void _cat, void _pos, resto));
+  return itens.map(({ _cat, _pos, ...resto }, i) => (void _cat, void _pos, { ...resto, ordem: i }));
+}
+
+/** As categorias do cardápio de lá, com os nossos nomes, na ordem em que aparecem. */
+export function categoriasDoCardapio(brutos: BrutoOla[]): string[] {
+  const pos = new Map<string, number>();
+  for (const b of brutos) {
+    const nome = nomeDaCategoria(b.catSlug, b.catNome);
+    if (!pos.has(nome) || b.catPos < pos.get(nome)!) pos.set(nome, b.catPos);
+  }
+  return [...pos.entries()].sort((a, b) => a[1] - b[1]).map(([nome]) => nome);
+}
+
+/** A ordem das nossas categorias: as de lá na ordem de lá; as que só existem aqui, depois. */
+export function ordemDasCategorias(ola: string[], nossas: string[]): string[] {
+  return [...new Set([...ola, ...nossas.filter((c) => !ola.includes(c))])].filter(Boolean);
 }
 
 // ---------------------------------------------------------------------------
@@ -350,16 +390,28 @@ export function montar(brutos: BrutoOla[]): ItemOla[] {
 export type Linha = { id: string; nome: string; categoria: string; detalhe?: string; marcar: boolean };
 export const GRUPOS = ["esgotaram", "voltaram", "sairam", "reaparecem", "pesos", "precos", "novos"] as const;
 export type Grupo = (typeof GRUPOS)[number];
+/** Ordem do cardápio: quantos produtos estão fora do lugar e se a ordem das categorias difere. */
+export type OrdemDif = { produtos: number; categorias: boolean };
 export type Diferencas = {
   conferidoEm: string;
   noOla: number;
   noNosso: number;
   criadosNoPainel: number; // produtos que não vieram do ola.click: ficam fora da conferência
   alerta?: string;
+  ordem: OrdemDif;
 } & Record<Grupo, Linha[]>;
 
 type Mudanca = { appId: string; novo?: boolean; aplicar: (dados: Obj, cfg: Obj) => void };
-export type Plano = { dif: Diferencas; mudancas: Map<string, Mudanca> };
+/** Onde um produto fica no cardápio de lá. */
+type Alvo = { ordem: number; categoria: string; extras: string[]; ordemCat: Record<string, number>; icone: string };
+type PlanoOrdem = {
+  alvos: Map<string, Alvo>; // app_id → lugar no cardápio
+  noOla: number; // quem não está lá vem depois desta posição
+  catsOla: string[]; // categorias de lá, na ordem (vazio = ordem das categorias não conferida)
+};
+export type Plano = { dif: Diferencas; mudancas: Map<string, Mudanca>; ordem: PlanoOrdem };
+/** As categorias de lá (na ordem) e as nossas de hoje, para comparar a ordem delas. */
+export type Categorias = { ola: string[]; nossas: string[] };
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " ");
 const d = (l: LinhaCatalogo) => l.dados as unknown as Obj;
@@ -406,12 +458,52 @@ function aplicarPreco(item: ItemOla, appId: string) {
   };
 }
 
-export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[]): Plano {
+const mesmaLista = (a: string[], b: string[]) => {
+  if (a.length !== b.length) return false;
+  const x = [...a].sort(), y = [...b].sort();
+  return x.every((v, i) => v === y[i]);
+};
+const mesmasPosicoes = (a: unknown, b: Record<string, number>) => {
+  if (!ehObj(a)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && kb.every((k) => a[k] === b[k]);
+};
+
+/**
+ * O que falta para o produto ficar nas categorias e nas posições de lá.
+ * Categoria que só existe aqui (criada no painel) é respeitada: se é a
+ * principal do produto, continua sendo; se é uma extra, continua na lista.
+ * Devolve null quando já está tudo igual.
+ */
+function ajusteDeLugar(dados: Obj, alvo: Alvo, deLa: Set<string>): ((x: Obj) => void) | null {
+  const atual = txt(dados.categoria);
+  const principal = atual && !deLa.has(atual) ? atual : alvo.categoria;
+  const extrasAtuais = Array.isArray(dados.categoriasExtras) ? dados.categoriasExtras.filter((c): c is string => typeof c === "string") : [];
+  const extras = [...new Set([alvo.categoria, ...alvo.extras, ...extrasAtuais.filter((c) => !deLa.has(c))])].filter((c) => c && c !== principal);
+  const mudaPrincipal = principal !== atual;
+  const mudaExtras = !mesmaLista(extras, extrasAtuais);
+  const mudaPosicoes = !mesmasPosicoes(dados.ordemCat, alvo.ordemCat);
+  if (!mudaPrincipal && !mudaExtras && !mudaPosicoes) return null;
+  return (x) => {
+    if (mudaPrincipal) {
+      x.categoria = principal;
+      x.icone = alvo.icone;
+    }
+    if (mudaExtras) {
+      if (extras.length) x.categoriasExtras = extras;
+      else delete x.categoriasExtras;
+    }
+    if (mudaPosicoes) x.ordemCat = { ...alvo.ordemCat };
+  };
+}
+
+export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[], categorias?: Categorias): Plano {
   const dif: Diferencas = {
     conferidoEm: new Date().toISOString(),
     noOla: itens.length,
     noNosso: linhas.length,
     criadosNoPainel: 0,
+    ordem: { produtos: 0, categorias: false },
     esgotaram: [], voltaram: [], sairam: [], reaparecem: [], pesos: [], precos: [], novos: [],
   };
   const mudancas = new Map<string, Mudanca>();
@@ -534,27 +626,96 @@ export function planejar(linhas: LinhaCatalogo[], itens: ItemOla[]): Plano {
 
   for (const g of GRUPOS) dif[g].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
+  // --- ordem: o lugar de cada produto no cardápio de lá ---
+  const alvoDe = (it: ItemOla): Alvo => ({
+    ordem: it.ordem,
+    categoria: it.categoria,
+    extras: it.extras,
+    ordemCat: it.ordemCat,
+    icone: txt(it.produto.icone) || "nutrition",
+  });
+  const alvos = new Map<string, Alvo>();
+  for (const [appId, it] of par) alvos.set(appId, alvoDe(it));
+  for (const [appId, it] of trocas) alvos.set(appId, alvoDe(it));
+  for (const it of novos) if (!trocados.has(it.id) && !alvos.has(it.id)) alvos.set(it.id, alvoDe(it));
+  const catsOla = categorias?.ola ?? [];
+  const ordem: PlanoOrdem = { alvos, noOla: itens.length, catsOla };
+  const deLa = categoriasDeLa(ordem, itens);
+  let depois = 0;
+  for (const l of linhas) {
+    const alvo = alvos.get(l.app_id);
+    const lugar = alvo ? alvo.ordem : itens.length + depois++;
+    if (lugar !== (Number(l.ordem) || 0) || (alvo && ajusteDeLugar(d(l), alvo, deLa))) dif.ordem.produtos += 1;
+  }
+  if (categorias && catsOla.length)
+    dif.ordem.categorias = ordemDasCategorias(catsOla, categorias.nossas).join("\n") !== categorias.nossas.join("\n");
+
   // Trava de segurança: cardápio muito menor que o nosso costuma ser página lida pela metade.
   const base = linhas.filter(veioDoOla).length;
   if (itens.length < 20 || (base >= 40 && dif.sairam.length > base * 0.5))
     dif.alerta = `O ola.click devolveu só ${itens.length} produtos, bem menos que os ${base} do nosso catálogo. Pode ser uma falha na leitura: confira de novo antes de aplicar.`;
-  return { dif, mudancas };
+  return { dif, mudancas, ordem };
+}
+
+/** Os nomes das categorias que existem lá (para saber quais só existem aqui). */
+function categoriasDeLa(ordem: PlanoOrdem, itens?: ItemOla[]): Set<string> {
+  const s = new Set(ordem.catsOla);
+  for (const a of itens ?? ordem.alvos.values()) {
+    s.add(a.categoria);
+    for (const c of a.extras) s.add(c);
+  }
+  return s;
 }
 
 // ---------------------------------------------------------------------------
 // 4) Aplicar
 // ---------------------------------------------------------------------------
 
-export type Selecao = Partial<Record<Grupo, string[]>>;
+/** O que aplicar: os produtos marcados em cada grupo e, à parte, a ordem do cardápio. */
+export type Selecao = Partial<Record<Grupo, string[]>> & { ordem?: boolean };
 type Feitos = Record<Grupo, number>;
+/** produtos = linhas gravadas; reposicionados = quantas delas mudaram de lugar; categorias = a ordem das categorias mudou. */
+type Gravado = { feitos: Feitos; produtos: number; reposicionados: number; categorias: boolean };
+
+const CONFIG_LOJA = "principal"; // a linha da configuração da loja em config_app
+
+/** A ordem das categorias que a loja usa hoje (configuração da loja). */
+async function lerCategorias(db: Db): Promise<string[]> {
+  const { data, error } = await db.from("config_app").select("dados").eq("id", CONFIG_LOJA).maybeSingle();
+  if (error) throw new Error(error.message);
+  const cats = ((data?.dados ?? {}) as Obj).categorias;
+  return Array.isArray(cats) ? cats.filter((c): c is string => typeof c === "string" && c.length > 0) : [];
+}
+
+/**
+ * Põe as categorias da loja na ordem de lá. Lê a configuração na hora e troca
+ * só a lista de categorias: o resto (horários, taxas, cupons…) fica como está.
+ */
+async function gravarCategorias(db: Db, ola: string[]): Promise<boolean> {
+  if (!ola.length) return false;
+  const { data, error } = await db.from("config_app").select("dados").eq("id", CONFIG_LOJA).maybeSingle();
+  if (error) throw new Error(error.message);
+  const dados = ((data?.dados ?? {}) as Obj) || {};
+  const nossas = Array.isArray(dados.categorias) ? dados.categorias.filter((c): c is string => typeof c === "string" && c.length > 0) : [];
+  const nova = ordemDasCategorias(ola, nossas);
+  if (nova.join("\n") === nossas.join("\n")) return false;
+  const { error: e2 } = await db.from("config_app").upsert({ id: CONFIG_LOJA, dados: { ...dados, categorias: nova }, atualizado_em: new Date().toISOString() });
+  if (e2) throw new Error(e2.message);
+  return true;
+}
+
+/** Lê o cardápio de lá, o nosso catálogo e as nossas categorias, e compara. */
+async function lerEComparar(db: Db): Promise<{ linhas: LinhaCatalogo[]; plano: Plano }> {
+  const [brutos, linhas, nossas] = await Promise.all([baixarCardapio(), lerLinhas(db), lerCategorias(db)]);
+  return { linhas, plano: planejar(linhas, montar(brutos), { ola: categoriasDoCardapio(brutos), nossas }) };
+}
 
 export async function conferirComOla(db: Db): Promise<Plano> {
-  const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
-  return planejar(linhas, montar(brutos));
+  return (await lerEComparar(db)).plano;
 }
 
 /** Grava o que está na seleção E ainda consta no plano (calculado agora). */
-async function gravarPlano(db: Db, linhas: LinhaCatalogo[], plano: Plano, selecao: Selecao): Promise<{ feitos: Feitos; produtos: number }> {
+async function gravarPlano(db: Db, linhas: LinhaCatalogo[], plano: Plano, selecao: Selecao): Promise<Gravado> {
   const feitos = Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos;
   const porApp = new Map(linhas.map((l) => [l.app_id, l]));
   let maior = linhas.reduce((m, l) => Math.max(m, Number(l.ordem) || 0), -1);
@@ -576,13 +737,42 @@ async function gravarPlano(db: Db, linhas: LinhaCatalogo[], plano: Plano, seleca
       feitos[g] += 1;
     }
   }
+
+  // Ordem do cardápio: cada produto no lugar (e nas categorias) em que está lá;
+  // quem não está lá vem depois, na ordem em que já estava.
+  let reposicionados = 0;
+  let categorias = false;
+  if (selecao.ordem) {
+    const { alvos, noOla } = plano.ordem;
+    const deLa = categoriasDeLa(plano.ordem);
+    let depois = 0;
+    for (const l of linhas) {
+      const alvo = alvos.get(l.app_id);
+      const ja = editados.get(l.app_id);
+      const lugar = alvo ? alvo.ordem : noOla + depois++;
+      const ajuste = alvo ? ajusteDeLugar(ja ? ja.dados : d(l), alvo, deLa) : null;
+      if (!ajuste && lugar === (Number(l.ordem) || 0)) continue;
+      const e = ja ?? { dados: structuredClone(l.dados) as unknown as Obj, cfg: structuredClone(l.cfg ?? {}) as Obj, ordem: Number(l.ordem) || 0 };
+      ajuste?.(e.dados);
+      e.ordem = lugar;
+      editados.set(l.app_id, e);
+      reposicionados += 1;
+    }
+    // Os cadastrados agora já nascem no lugar certo.
+    for (const [appId, e] of editados) {
+      const alvo = porApp.has(appId) ? undefined : alvos.get(appId);
+      if (alvo) e.ordem = alvo.ordem;
+    }
+  }
+
   const gravar = [...editados.values()].map((e) => ({ ...linhaDe(e.dados as unknown as ProdutoBanco, e.ordem), cfg: e.cfg }));
   for (let i = 0; i < gravar.length; i += 200) {
     const { error } = await db.from("produtos").upsert(gravar.slice(i, i + 200), { onConflict: "app_id" });
     if (error) throw new Error(error.message);
   }
+  if (selecao.ordem) categorias = await gravarCategorias(db, plano.ordem.catsOla);
   if (gravar.length) await espelhar(db);
-  return { feitos, produtos: gravar.length };
+  return { feitos, produtos: gravar.length, reposicionados, categorias };
 }
 
 /**
@@ -590,10 +780,10 @@ async function gravarPlano(db: Db, linhas: LinhaCatalogo[], plano: Plano, seleca
  * que foi marcado E continua valendo: uma tela aberta há horas não consegue
  * aplicar uma diferença velha.
  */
-export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<{ feitos: Feitos; produtos: number; alerta?: string }> {
-  const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
-  const plano = planejar(linhas, montar(brutos));
-  if (plano.dif.alerta) return { feitos: Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos, produtos: 0, alerta: plano.dif.alerta };
+export async function aplicarConferencia(db: Db, selecao: Selecao): Promise<Gravado & { alerta?: string }> {
+  const { linhas, plano } = await lerEComparar(db);
+  if (plano.dif.alerta)
+    return { feitos: Object.fromEntries(GRUPOS.map((g) => [g, 0])) as Feitos, produtos: 0, reposicionados: 0, categorias: false, alerta: plano.dif.alerta };
   return gravarPlano(db, linhas, plano, selecao);
 }
 
@@ -613,7 +803,7 @@ const OLHAR_A_CADA_MS = 5 * 60 * 1000; // por instância do servidor: não consu
 export type EstadoOla = {
   auto?: boolean; // ausente = ligada
   ultima?: string; // quando a conferência automática rodou pela última vez
-  resultado?: { quando: string; produtos: number; feitos: Feitos };
+  resultado?: { quando: string; produtos: number; feitos: Feitos; reposicionados?: number; categorias?: boolean };
   erro?: string;
 };
 
@@ -641,14 +831,14 @@ export async function atualizarAgora(db: Db): Promise<EstadoOla> {
   await gravarEstadoOla(db, { ...estado, ultima: quando }); // reserva a vez (outra instância não repete)
   let novo: EstadoOla;
   try {
-    const [brutos, linhas] = await Promise.all([baixarCardapio(), lerLinhas(db)]);
-    const plano = planejar(linhas, montar(brutos));
+    const { linhas, plano } = await lerEComparar(db);
     if (plano.dif.alerta) novo = { ...estado, ultima: quando, erro: plano.dif.alerta };
     else {
-      const selecao = Object.fromEntries(GRUPOS.map((g) => [g, plano.dif[g].filter((l) => l.marcar).map((l) => l.id)])) as Selecao;
+      const selecao: Selecao = Object.fromEntries(GRUPOS.map((g) => [g, plano.dif[g].filter((l) => l.marcar).map((l) => l.id)]));
+      selecao.ordem = true; // a ordem do cardápio acompanha sempre
       const r = await gravarPlano(db, linhas, plano, selecao);
       // Só troca o "último resultado" quando algo mudou: assim a tela mostra a última mudança de verdade.
-      novo = { auto: estado.auto, ultima: quando, resultado: r.produtos ? { quando, ...r } : estado.resultado };
+      novo = { auto: estado.auto, ultima: quando, resultado: r.produtos || r.categorias ? { quando, ...r } : estado.resultado };
     }
   } catch (e) {
     novo = { ...estado, ultima: quando, erro: e instanceof Error ? e.message : "falha na conferência automática" };

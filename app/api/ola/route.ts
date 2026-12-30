@@ -31,7 +31,8 @@ export async function GET(request: Request) {
   }
 }
 
-// POST /api/ola — aplica o que foi marcado: { selecao: { esgotaram: [ids], ... } }.
+// POST /api/ola — aplica o que foi marcado: { selecao: { esgotaram: [ids], ..., ordem: true } }.
+// "ordem" põe categorias e produtos na mesma ordem do cardápio de lá.
 // O servidor confere tudo de novo antes de gravar; o que já não vale é ignorado.
 export async function POST(request: Request) {
   const g = await exigirAdmin(request);
@@ -60,6 +61,10 @@ export async function POST(request: Request) {
     if (!Array.isArray(ids)) continue;
     selecao[grupo] = ids.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 160).slice(0, 2000);
     total += selecao[grupo]!.length;
+  }
+  if (b?.selecao?.ordem === true) {
+    selecao.ordem = true;
+    total += 1;
   }
   if (!total) return NextResponse.json({ error: "Nada marcado para aplicar." }, { status: 400 });
   try {

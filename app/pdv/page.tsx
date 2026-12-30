@@ -9,7 +9,7 @@ import {
   precoBase,
   brl,
   gramas,
-  naCategoria,
+  naCategoria, ordenarNaCategoria,
   bateNome,
   type Produto,
   type Variante,
@@ -149,7 +149,7 @@ export default function PDV() {
   const lista = useMemo(() => {
     const q = busca.trim();
     const codigo = limparCodigo(q);
-    return CATALOGO.filter((p) => {
+    const achados = CATALOGO.filter((p) => {
       const okCat = cat === "Todos" || naCategoria(p, cat);
       const okBusca =
         !q ||
@@ -157,6 +157,8 @@ export default function PDV() {
         (codigo.length >= 4 && (p.codigoBarras ?? "").includes(codigo));
       return okCat && okBusca;
     });
+    // Numa categoria, a mesma ordem do cardápio (a da loja).
+    return cat === "Todos" ? achados : ordenarNaCategoria(achados, cat);
   }, [busca, cat, CATALOGO]);
 
   const subtotal = itens.reduce((s, x) => s + x.precoLinha, 0);

@@ -14,7 +14,7 @@ type Linha = { id: string; nome: string; categoria: string; detalhe?: string; ma
 type Auto = {
   ligada: boolean;
   ultima: string | null;
-  resultado: { quando: string; produtos: number; feitos: Record<Grupo, number> } | null;
+  resultado: { quando: string; produtos: number; feitos: Record<Grupo, number>; reposicionados?: number; categorias?: boolean } | null;
   erro: string | null;
 };
 type Diferencas = {
@@ -24,6 +24,8 @@ type Diferencas = {
   criadosNoPainel: number;
   alerta?: string;
   auto?: Auto;
+  // Ordem do cardápio: produtos fora do lugar e se a ordem das categorias difere.
+  ordem?: { produtos: number; categorias: boolean };
 } & Record<Grupo, Linha[]>;
 
 const quando = (iso: string) => {
@@ -52,6 +54,7 @@ const padrao = (d: Diferencas): Marcados =>
 export default function ConferirOla() {
   const [dif, setDif] = useState<Diferencas | null>(null);
   const [marcados, setMarcados] = useState<Marcados>(vazio);
+  const [ordemMarcada, setOrdemMarcada] = useState(true);
   const [carregando, setCarregando] = useState(true);
   const [aplicando, setAplicando] = useState(false);
   const [erro, setErro] = useState("");
@@ -67,6 +70,7 @@ export default function ConferirOla() {
       if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
       setDif(j as Diferencas);
       setMarcados(padrao(j as Diferencas));
+      setOrdemMarcada(true);
     } catch (e) {
       setErro((e as Error).message || "Não foi possível conferir agora.");
     } finally {
@@ -80,8 +84,11 @@ export default function ConferirOla() {
     return () => clearTimeout(t);
   }, [conferir]);
 
-  const total = GRUPOS.reduce((n, g) => n + marcados[g].size, 0);
-  const diferencas = dif ? GRUPOS.reduce((n, g) => n + dif[g].length, 0) : 0;
+  // A ordem do cardápio conta como UMA mudança (não uma por produto).
+  const ordemDif = Boolean(dif?.ordem && (dif.ordem.produtos > 0 || dif.ordem.categorias));
+  const ordemVai = ordemDif && ordemMarcada;
+  const total = GRUPOS.reduce((n, g) => n + marcados[g].size, 0) + (ordemVai ? 1 : 0);
+  const diferencas = (dif ? GRUPOS.reduce((n, g) => n + dif[g].length, 0) : 0) + (ordemDif ? 1 : 0);
 
   function alternar(g: Grupo, id: string) {
     setMarcados((m) => {
@@ -124,6 +131,7 @@ export default function ConferirOla() {
   async function aplicar() {
     if (!dif || !total) return;
     const partes = GRUPOS.filter((g) => marcados[g].size).map((g) => `${TEXTO[g].titulo.toLowerCase()}: ${marcados[g].size}`);
+    if (ordemVai) partes.push("ordem do cardápio igual à do ola.click");
     const sim = await confirmar({
       titulo: `Aplicar ${total} ${total === 1 ? "mudança" : "mudanças"} no catálogo?`,
       mensagem: `${partes.join(" · ")}. Dá para desfazer depois em Produtos, um por um.`,
@@ -137,11 +145,14 @@ export default function ConferirOla() {
       const r = await fetch("/api/ola", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ selecao: Object.fromEntries(GRUPOS.map((g) => [g, [...marcados[g]]])) }),
+        body: JSON.stringify({ selecao: { ...Object.fromEntries(GRUPOS.map((g) => [g, [...marcados[g]]])), ordem: ordemVai } }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
-      setFeito(`Pronto: ${j.produtos} ${j.produtos === 1 ? "produto atualizado" : "produtos atualizados"} no catálogo.`);
+      setFeito(
+        `Pronto: ${j.produtos} ${j.produtos === 1 ? "produto atualizado" : "produtos atualizados"} no catálogo.` +
+          (j.reposicionados || j.categorias ? " A ordem do cardápio ficou igual à do ola.click." : "")
+      );
       await recarregarCatalogo();
       await conferir();
     } catch (e) {
@@ -205,7 +216,7 @@ export default function ConferirOla() {
                 </p>
                 <p className="text-body-md text-on-surface-variant">
                   {dif.auto.ligada
-                    ? "O catálogo daqui acompanha o ola.click sozinho, a cada meia hora: esgotados, o que saiu ou voltou, preços e produtos novos. O que vale é o que está lá. Desligue quando o catálogo novo passar a ser o oficial."
+                    ? "O catálogo daqui acompanha o ola.click sozinho, a cada meia hora: esgotados, o que saiu ou voltou, preços, produtos novos e a ordem das categorias e dos produtos. O que vale é o que está lá. Desligue quando o catálogo novo passar a ser o oficial."
                     : "Nada muda sozinho. Use os grupos abaixo para conferir e aplicar quando quiser."}
                 </p>
                 {dif.auto.ligada && (dif.auto.resultado || dif.auto.ultima) && (
@@ -251,6 +262,32 @@ export default function ConferirOla() {
             </p>
           ) : (
             <div className="space-y-3">
+              {ordemDif && dif.ordem && (
+                <label data-ola-ordem className="flex cursor-pointer items-center gap-3 rounded-2xl border border-outline-variant/60 bg-surface p-4">
+                  <input
+                    type="checkbox"
+                    checked={ordemMarcada}
+                    onChange={(e) => setOrdemMarcada(e.target.checked)}
+                    aria-label="Deixar a ordem do cardápio igual à do ola.click"
+                    className="h-5 w-5 flex-shrink-0 accent-primary"
+                  />
+                  <span className="material-symbols-outlined text-on-surface">swap_vert</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-title-md font-semibold text-on-surface">Ordem do cardápio</span>
+                    <span className="block text-body-md text-on-surface-variant">
+                      {[
+                        dif.ordem.categorias ? "A ordem das categorias está diferente da do ola.click" : "",
+                        dif.ordem.produtos > 0
+                          ? `${dif.ordem.produtos} ${dif.ordem.produtos === 1 ? "produto está" : "produtos estão"} em outra posição ou categoria`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      . Categorias e produtos passam a aparecer na mesma ordem de lá.
+                    </span>
+                  </span>
+                </label>
+              )}
               {GRUPOS.filter((g) => dif[g].length).map((g) => {
                 const t = TEXTO[g];
                 const todos = marcados[g].size === dif[g].length;

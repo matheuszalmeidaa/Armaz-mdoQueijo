@@ -331,6 +331,7 @@ export function FormProduto({
       categoria,
       categoriasExtras: inicial?.categoriasExtras?.filter((c) => c !== categoria),
       ola: inicial?.ola,
+      ordemCat: inicial?.ordemCat,
       icone: iconeSel || ICONE_CATEGORIA[categoria] || "nutrition",
       img: fotos[0]?.url ?? "",
       descricao: descricao.trim() || undefined,

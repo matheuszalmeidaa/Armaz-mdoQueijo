@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CATEGORIAS, brl, precoBase, naCategoria, type Produto } from "@/lib/catalogo";
+import { CATEGORIAS, brl, precoBase, naCategoria, ordenarNaCategoria, type Produto } from "@/lib/catalogo";
 import { useCatalogo, useCfgMapa, useCategoriasReserva, useCatalogoCarregando } from "@/lib/catalogo-store";
 import { useCart } from "@/lib/cart";
 import { useCompradosAntes } from "@/lib/pedidos-store";
@@ -119,7 +119,8 @@ export default function LojaHome() {
     ? [{ titulo: epoca.titulo, itens: natalinos }]
     : (catAtual === "Todos" ? CATS : [catAtual])
         .filter((c) => lista.some((p) => naCategoria(p, c)))
-        .map((c) => ({ titulo: c, itens: lista.filter((p) => naCategoria(p, c)) }));
+        // Dentro de cada categoria, a mesma ordem do cardápio do ola.click.
+        .map((c) => ({ titulo: c, itens: ordenarNaCategoria(lista.filter((p) => naCategoria(p, c)), c) }));
 
   // Busca por nome, categoria ou descrição — sem depender de acento/maiúscula;
   // todas as palavras digitadas precisam aparecer. Nome que bate vem primeiro.

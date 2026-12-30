@@ -16,6 +16,10 @@ type Base = {
   // Endereço do produto no ola.click (quando difere do id): a conferência do
   // painel usa para reconhecer o mesmo produto depois de uma troca de nome.
   ola?: string;
+  // Posição do produto dentro de cada categoria em que aparece (0 = primeiro),
+  // copiada do cardápio do ola.click pela conferência. Um produto que está em
+  // "Tábua de frios" e em "Novidades" tem uma posição em cada uma.
+  ordemCat?: Record<string, number>;
   icone: string; // fallback quando a imagem falha
   img: string;
   descricao?: string;
@@ -139,6 +143,28 @@ export function bateNome(nome: string, termo: string): boolean {
 // O produto aparece nesta categoria? (principal ou extra)
 export const naCategoria = (p: Produto, categoria: string) =>
   p.categoria === categoria || (p.categoriasExtras?.includes(categoria) ?? false);
+
+/**
+ * Os produtos de UMA categoria na ordem do cardápio. Quem não tem posição
+ * nessa categoria (produto criado no painel, por exemplo) fica no fim, na
+ * ordem em que já estava.
+ */
+type ComPosicao = { ordemCat?: Record<string, number> };
+export function ordenarNaCategoria<T>(
+  itens: T[],
+  categoria: string,
+  // Quando a lista não é de produtos (ex.: produto + preço de atacado).
+  produtoDe: (item: T) => ComPosicao = (item) => item as ComPosicao
+): T[] {
+  const pos = (item: T) => {
+    const v = produtoDe(item).ordemCat?.[categoria];
+    return typeof v === "number" && Number.isFinite(v) ? v : Number.MAX_SAFE_INTEGER;
+  };
+  return itens
+    .map((p, i) => ({ p, i }))
+    .sort((x, y) => pos(x.p) - pos(y.p) || x.i - y.i)
+    .map((x) => x.p);
+}
 
 // Ids dos acompanhamentos escolhidos pelo lojista para o produto (até 3).
 // Aceita o formato antigo, que guardava uma única sugestão.

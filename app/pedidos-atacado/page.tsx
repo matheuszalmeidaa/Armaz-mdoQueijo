@@ -11,7 +11,7 @@ import {
   temPrecoAtacado,
   minimoAtacado,
   CATEGORIAS,
-  naCategoria,
+  naCategoria, ordenarNaCategoria,
   type Produto,
   type Atacado,
 } from "@/lib/catalogo";
@@ -65,7 +65,7 @@ export default function Atacado() {
   const lista =
     cat === "Todos"
       ? produtos
-      : produtos.filter((x) => naCategoria(x.produto, cat));
+      : ordenarNaCategoria(produtos.filter((x) => naCategoria(x.produto, cat)), cat, (x) => x.produto);
 
   const itens = useMemo(() => {
     const out: {

@@ -78,7 +78,8 @@ const buscar = cache(async (id: string): Promise<ProdutoInicial> => {
     }
   }
   // 2) Cópia do catálogo publicada com o site.
-  const item = (reserva.itens as { produto: Produto; cfg?: ProdutoCfg }[]).find(
+  // (o arquivo é um JSON: o tipo que o TypeScript deduz dele não é o do catálogo)
+  const item = (reserva.itens as unknown as { produto: Produto; cfg?: ProdutoCfg }[]).find(
     (i) => i.produto.id === id
   );
   return item ? { produto: item.produto, cfg: item.cfg } : null;
