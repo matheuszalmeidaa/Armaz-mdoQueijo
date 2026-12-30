@@ -202,11 +202,9 @@ export default function LojaHome() {
           <span className="material-symbols-outlined text-[18px]">schedule</span>
           <span>
             {semPedidos ? (
-              // Dia sem pedidos pelo site: vale o recado da loja (ex.: só na loja física).
-              <>
-                {status?.motivo ?? "Hoje não estamos recebendo pedidos pelo site."}
-                {abre ? ` Pedidos pelo site voltam ${abre}.` : ""}
-              </>
+              // Dia sem pedidos pelo site: só o recado da loja (ex.: só na loja
+              // física), sem dizer quando volta.
+              <>{status?.motivo ?? "Hoje não estamos recebendo pedidos pelo site."}</>
             ) : (
               <>
                 Loja fechada agora{abre ? ` — abre ${abre}` : ""}.{" "}
@@ -554,7 +552,7 @@ export default function LojaHome() {
             <p className="mt-1.5 text-body-md text-on-surface-variant">
               {pedeFechada
                 ? avisoLojaFechada(cfg)
-                : `${status?.motivo ?? ""}${semPedidos && abre ? ` Pedidos pelo site voltam ${abre}.` : ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
+                : `${status?.motivo ?? ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
             </p>
 
             {linksRedes(cfg.redes, cfg.whatsapp).length > 0 && (
