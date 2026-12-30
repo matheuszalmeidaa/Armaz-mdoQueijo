@@ -18,16 +18,10 @@ import {
 import { registrarPedidoAtacado } from "@/lib/pedidos-store";
 import { linkWhatsApp } from "@/lib/pedido-msg";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
+import { mascararTelefone } from "@/lib/telefone";
 
 const un = (a: Atacado) => (a.unidade === "kg" ? "kg" : "pç");
 const precoEntrada = (a: Atacado) => precoAtacadoBase(a);
-
-function mascaraTel(v: string) {
-  const d = v.replace(/\D/g, "").slice(0, 11);
-  if (d.length <= 2) return d;
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-}
 
 export default function Atacado() {
   const cfg = useConfig();
@@ -365,6 +359,10 @@ export default function Atacado() {
                   Nome
                 </label>
                 <input
+                  name="nome"
+                  autoComplete="name"
+                  autoCapitalize="words"
+                  maxLength={80}
                   value={nome}
                   onChange={(e) => setNome(e.target.value)}
                   placeholder="Seu nome ou da empresa"
@@ -376,8 +374,11 @@ export default function Atacado() {
                   Telefone (WhatsApp)
                 </label>
                 <input
+                  name="telefone"
+                  type="tel"
+                  autoComplete="tel-national"
                   value={telefone}
-                  onChange={(e) => setTelefone(mascaraTel(e.target.value))}
+                  onChange={(e) => setTelefone(mascararTelefone(e.target.value, telefone))}
                   inputMode="numeric"
                   placeholder="(00) 00000-0000"
                   className="mt-1 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2.5 text-body-lg outline-none focus:border-primary"
