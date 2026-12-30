@@ -8,6 +8,7 @@ import { useConfig } from "@/lib/config-store";
 import { COLUNAS, colunaDe } from "@/lib/pedido-ui";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
+import { useAbertoNaUrl } from "@/lib/url-aberto";
 import { ComandaTermica } from "@/components/ComandaTermica";
 import { useEstoque } from "@/lib/estoque-store";
 import { avisosEstoquePedido } from "@/lib/estoque-pedido";
@@ -84,7 +85,9 @@ export default function Recebimento() {
   const idsNatal = useMemo(() => (natalLigado ? idsDoNatal(catalogoNatal) : new Set<string>()), [catalogoNatal, natalLigado]);
   const [somOn, setSomOn] = useState(true);
   const [autoPrint, setAutoPrint] = useState(false);
-  const [selId, setSelId] = useState<string | null>(null);
+  // O pedido aberto fica na URL (?pedido=): o voltar do celular fecha o painel
+  // e o endereço da tela leva de novo ao mesmo pedido.
+  const [selId, setSelId] = useAbertoNaUrl("pedido", "produto");
   const [msg, setMsg] = useState("");
   const [printAlvo, setPrintAlvo] = useState<PedidoLive | null>(null);
   const prevLen = useRef<number | null>(null);

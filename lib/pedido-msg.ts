@@ -38,9 +38,11 @@ type ItemMsg = {
   adicionais?: { nome: string; preco: number }[];
 };
 
-// Linha do item + sub-linhas dos adicionais (complementos) escolhidos.
+// Linha do item + sub-linhas dos adicionais (complementos) escolhidos. A
+// quantidade vai entre asteriscos: no WhatsApp aparece em negrito, que é o que
+// quem separa o pedido procura primeiro.
 function linhasItem(it: ItemMsg): string[] {
-  const out = [`• ${it.qtd} · ${it.nome} — ${brl(it.preco)}`];
+  const out = [`• *${String(it.qtd).trim()}* · ${it.nome} — ${brl(it.preco)}`];
   (it.adicionais ?? []).forEach((a) =>
     out.push(`   ↳ + ${a.nome} (${brl(a.preco)})`)
   );

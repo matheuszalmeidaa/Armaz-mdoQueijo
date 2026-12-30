@@ -16,6 +16,7 @@ import {
 import { epocaDe, idsDoNatal, natalDoPedido } from "@/lib/natal";
 import { CardPedido } from "@/components/CardPedido";
 import { PainelPedido } from "@/components/PainelPedido";
+import { useAbertoNaUrl } from "@/lib/url-aberto";
 import { KpiNatal } from "@/components/Natal";
 
 const TIPOS = ["Todos", "Delivery", "Retirada", "Balcão", "Atacado"] as const;
@@ -33,7 +34,9 @@ export default function AdminPedidos() {
   const [pagto, setPagto] = useState<(typeof PAGTOS)[number]>("Todos");
   const [periodo, setPeriodo] = useState<(typeof PERIODOS)[number]>("Tudo");
   const [segmento, setSegmento] = useState<(typeof SEGMENTOS)[number]>("Todos");
-  const [selId, setSelId] = useState<string | null>(null);
+  // O pedido aberto fica na URL (?pedido=): o voltar do celular fecha o painel
+  // e o endereço da tela leva de novo ao mesmo pedido.
+  const [selId, setSelId] = useAbertoNaUrl("pedido", "produto");
   const [msg, setMsg] = useState("");
 
   // Catálogo de Natal: quais pedidos têm item marcado para o Natal.

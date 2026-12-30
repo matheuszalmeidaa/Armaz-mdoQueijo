@@ -81,7 +81,7 @@ export function ComandaTermica({ pedido }: { pedido: PedidoLive | null }) {
             <div key={i} style={{ marginBottom: "2px" }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span>
-                  {it.qtd} {it.nome}
+                  <b>{it.qtd}</b> {it.nome}
                 </span>
                 <span>{brl(it.preco)}</span>
               </div>

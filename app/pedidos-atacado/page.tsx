@@ -117,7 +117,7 @@ export default function Atacado() {
     // Monta e abre o WhatsApp da loja.
     const linhas = itens.map(
       (i) =>
-        `• ${i.produto.nome} — ${i.qtd} ${un(i.atacado)} × ${brl(i.unit)}/${un(
+        `• ${i.produto.nome} — *${i.qtd} ${un(i.atacado)}* × ${brl(i.unit)}/${un(
           i.atacado
         )} = ${brl(i.subtotal)}`
     );
