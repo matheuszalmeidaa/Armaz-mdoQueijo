@@ -23,6 +23,7 @@ import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { rastrear, reais } from "@/lib/pixel";
 import { enviarJornadaAgora, registrar } from "@/lib/jornada";
 import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
+import { useModoReceber } from "@/lib/modo-receber";
 import { conferirAgora, type Falta } from "@/lib/disponibilidade";
 import { AvisoFaltas, ConferindoPedido, type EtapaFechamento } from "@/components/FechamentoPedido";
 
@@ -42,7 +43,8 @@ export default function Revisao() {
   const { itens, total, dados, setDados, concluirPedido, remover, alterarQtd } = useCart();
   // A forma de pagamento não vem marcada: o cliente escolhe a cada pedido.
   const pagamento = dados.pagamento;
-  const modo = dados.modo ?? "entrega";
+  // Entrega ou retirada — só o que a loja oferece hoje (Configurações).
+  const modo = useModoReceber();
   const cfg = useConfig();
   const [cupomInput, setCupomInput] = useState(dados.cupom ?? "");
   const [cupomErro, setCupomErro] = useState(false);

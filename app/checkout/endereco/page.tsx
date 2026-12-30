@@ -562,7 +562,10 @@ export default function Endereco() {
           {cepStatus === "fora" && cepAchado && (
             <p role="alert" className="mt-sm text-label-sm text-danger-red">
               Esse CEP é de {cepAchado.cidade}/{cepAchado.uf}. Entregamos em Itabuna e em Ilhéus
-              e região. Você pode retirar na loja ou falar com a gente no WhatsApp.
+              e região.{" "}
+              {cfg.retiradaAtiva
+                ? "Você pode retirar na loja ou falar com a gente no WhatsApp."
+                : "Para outra cidade, fale com a gente no WhatsApp."}
             </p>
           )}
           {cepStatus === "nao_encontrado" && (

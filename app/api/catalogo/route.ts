@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import { exigirAdmin, texto } from "@/lib/guarda";
 import { aplicarCuradoria } from "@/lib/curadoria";
 import type { Produto as ProdutoCatalogo } from "@/lib/catalogo";
+import { aplicarAjustesPendentes } from "@/lib/ajustes-servidor";
 import { espelhar, lerLinhas, linhaDe, type LinhaCatalogo, type ProdutoBanco } from "@/lib/catalogo-servidor";
 import { manterEmDia } from "@/lib/ola-servidor";
 
@@ -53,7 +54,11 @@ export async function GET() {
   // Enquanto o ola.click é quem vende, o catálogo daqui acompanha o de lá
   // sozinho (esgotados, novos, preços). Roda depois da resposta, no máximo a
   // cada meia hora, e só se estiver ligado em Catálogo → Conferir com o ola.click.
-  after(() => manterEmDia(db).catch(() => {}));
+  after(async () => {
+    // Ajustes de configuração pedidos pelo dono (rodam uma vez só).
+    await aplicarAjustesPendentes(db).catch(() => {});
+    await manterEmDia(db).catch(() => {});
+  });
   // O que o lojista ainda não preencheu vem da curadoria da casa (combina com,
   // fabricante, origem…). O que está no cadastro sempre ganha.
   return NextResponse.json(aplicarCuradoria(produtos as unknown as ProdutoCatalogo[], cfg));

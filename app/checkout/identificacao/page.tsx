@@ -9,6 +9,7 @@ import { useConfig } from "@/lib/config-store";
 import { cupomAutomatico, CODIGOS_AUTO } from "@/lib/promocoes";
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { ResumoPedidoMini } from "@/components/ResumoPedidoMini";
+import { useModoReceber } from "@/lib/modo-receber";
 import { rastrear, reais } from "@/lib/pixel";
 import { mascararTelefone } from "@/lib/telefone";
 import { formatarTelefone, limparNome, padronizarNome, problemaNome, problemaTelefone } from "@/lib/padronizar";
@@ -34,6 +35,8 @@ function salvarAniversario(telDigitos: string, data: string) {
 export default function Identificacao() {
   const router = useRouter();
   const { dados, setDados, itens, total, qtdItens } = useCart();
+  // Entrega ou retirada — só o que a loja oferece hoje (Configurações).
+  const modo = useModoReceber();
   const clientes = useClientes();
   // Pixel: começou a finalizar (uma vez ao abrir o checkout com itens).
   const marcouCheckout = useRef(false);
@@ -110,9 +113,7 @@ export default function Identificacao() {
 
     setDados({ nome: nomeCanonico, telefone: formatarTelefone(telefone), aniversario, ...extra });
     // Retirada na loja não precisa de endereço.
-    router.push(
-      dados.modo === "retirada" ? "/checkout/revisao" : "/checkout/endereco"
-    );
+    router.push(modo === "retirada" ? "/checkout/revisao" : "/checkout/endereco");
   }
 
   return (
@@ -129,7 +130,7 @@ export default function Identificacao() {
         </span>
       </header>
 
-      <CheckoutStepper atual="identificacao" modo={dados.modo} />
+      <CheckoutStepper atual="identificacao" modo={modo} />
 
       <ResumoPedidoMini />
 

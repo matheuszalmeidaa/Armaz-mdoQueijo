@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCart } from "@/lib/cart";
 import { brl, gramas, getProduto, type Produto } from "@/lib/catalogo";
 import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
@@ -13,12 +13,14 @@ import { calcularResumo, entregaDe, getZona, LOJAS_RETIRADA, ZONAS } from "@/lib
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
 import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
+import { useModoReceber } from "@/lib/modo-receber";
 
 export default function Carrinho() {
   const router = useRouter();
   const { itens, alterarQtd, remover, limpar, total, dados, setDados } =
     useCart();
-  const modo = dados.modo ?? "entrega";
+  // Entrega ou retirada — só o que a loja oferece hoje (Configurações).
+  const modo = useModoReceber();
 
   const [cupomInput, setCupomInput] = useState(dados.cupom ?? "");
   const [cupomErro, setCupomErro] = useState(false);
@@ -43,15 +45,6 @@ export default function Carrinho() {
   const status = lojaAbertaAgora(cfg);
   const podeAgendar = !status.aberta && cfg.agendamentoAtivo;
   const soVisualiza = !status.aberta && !cfg.agendamentoAtivo;
-
-  // Garante que o modo escolhido está entre os ativos na config.
-  useEffect(() => {
-    if (modo === "entrega" && !cfg.entregaAtiva && cfg.retiradaAtiva) {
-      setDados({ modo: "retirada" });
-    } else if (modo === "retirada" && !cfg.retiradaAtiva && cfg.entregaAtiva) {
-      setDados({ modo: "entrega" });
-    }
-  }, [modo, cfg.entregaAtiva, cfg.retiradaAtiva, setDados]);
 
   const noCarrinho = (id: string) => itens.some((i) => i.produtoId === id);
 
@@ -326,9 +319,17 @@ export default function Carrinho() {
           {/* Como quer receber */}
           <section className="mt-lg px-md">
             <h3 className="mb-sm font-headline-md text-headline-md text-on-surface">
-              Como quer receber?
+              {cfg.entregaAtiva && cfg.retiradaAtiva
+                ? "Como quer receber?"
+                : modo === "retirada"
+                  ? "Retirada na loja"
+                  : "Entrega"}
             </h3>
-            <div className="flex rounded-lg border border-outline-variant p-1">
+            {/* Só há o que escolher quando a loja oferece as duas formas. */}
+            <div
+              data-modos-receber
+              className={cfg.entregaAtiva && cfg.retiradaAtiva ? "flex rounded-lg border border-outline-variant p-1" : "hidden"}
+            >
               {cfg.entregaAtiva && (
                 <SegBtn
                   ativo={modo === "entrega"}
