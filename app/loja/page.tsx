@@ -57,6 +57,9 @@ export default function LojaHome() {
   const status = useStatusLoja();
   const fechada = status !== null && !status.aberta;
   const abre = fechada ? proximaAbertura(cfg) : null;
+  // Fechada, o cliente ainda pode deixar o pedido? (não em dia "sem pedidos pelo site")
+  const semPedidos = fechada && status?.semPedidos === true;
+  const pedeFechada = fechada && cfg.agendamentoAtivo && !semPedidos;
   const [avisoVisto, setAvisoVisto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
 
@@ -198,10 +201,20 @@ export default function LojaHome() {
         <div className="flex items-center justify-center gap-2 border-b border-secondary-container bg-secondary-container/50 px-md py-2 text-center text-label-md font-medium text-on-secondary-container">
           <span className="material-symbols-outlined text-[18px]">schedule</span>
           <span>
-            Loja fechada agora{abre ? ` — abre ${abre}` : ""}.{" "}
-            {cfg.agendamentoAtivo
-              ? "Você pode pedir: combinamos a entrega quando abrirmos."
-              : "Fique à vontade para ver o catálogo."}
+            {semPedidos ? (
+              // Dia sem pedidos pelo site: vale o recado da loja (ex.: só na loja física).
+              <>
+                {status?.motivo ?? "Hoje não estamos recebendo pedidos pelo site."}
+                {abre ? ` Pedidos pelo site voltam ${abre}.` : ""}
+              </>
+            ) : (
+              <>
+                Loja fechada agora{abre ? ` — abre ${abre}` : ""}.{" "}
+                {pedeFechada
+                  ? "Você pode pedir: combinamos a entrega quando abrirmos."
+                  : "Fique à vontade para ver o catálogo."}
+              </>
+            )}
           </span>
         </div>
       )}
@@ -539,9 +552,9 @@ export default function LojaHome() {
               Estamos fechados no momento
             </h2>
             <p className="mt-1.5 text-body-md text-on-surface-variant">
-              {cfg.agendamentoAtivo
+              {pedeFechada
                 ? avisoLojaFechada(cfg)
-                : `${status?.motivo ?? ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
+                : `${status?.motivo ?? ""}${semPedidos && abre ? ` Pedidos pelo site voltam ${abre}.` : ""} Fique à vontade para ver o catálogo — é só fechar este aviso.`}
             </p>
 
             {linksRedes(cfg.redes, cfg.whatsapp).length > 0 && (
@@ -572,7 +585,7 @@ export default function LojaHome() {
               onClick={() => setAvisoVisto(true)}
               className="mt-lg w-full rounded-full bg-primary py-3 text-body-lg font-semibold text-on-primary active:scale-[0.98]"
             >
-              {cfg.agendamentoAtivo ? "Ver catálogo e pedir" : "Ver catálogo"}
+              {pedeFechada ? "Ver catálogo e pedir" : "Ver catálogo"}
             </button>
           </div>
         </div>

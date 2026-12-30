@@ -96,6 +96,29 @@ const AJUSTES: Ajuste[] = [
       return true;
     },
   },
+  // 30/12/2026 — o dono pediu para fechar o catálogo HOJE: quem quiser comprar
+  // hoje compra na loja física. Entra como dia personalizado fechado e sem
+  // pedidos pelo site; amanhã a loja volta sozinha ao horário normal. Para
+  // reabrir antes: Configurações → Dias personalizados → apagar o dia 30/12.
+  {
+    id: "2026-12-30-so-loja-fisica-hoje",
+    config: (dados) => {
+      const DIA = "2026-12-30";
+      const outras = (Array.isArray(dados.excecoes) ? dados.excecoes : []).filter(
+        (e) => !(typeof e === "object" && e !== null && (e as { data?: unknown }).data === DIA),
+      );
+      dados.excecoes = [
+        ...outras,
+        { data: DIA, aberto: false, abre: "09:00", fecha: "18:30", motivo: "Hoje as compras são só na loja física.", semPedidos: true },
+      ];
+      // "Aberta agora" marcada na mão passaria por cima do dia fechado.
+      if (dados.modoLoja === "aberta") {
+        dados.modoLoja = "auto";
+        delete dados.abertaAte;
+      }
+      return true;
+    },
+  },
 ];
 
 const LINHA_AJUSTES = "ajustes";

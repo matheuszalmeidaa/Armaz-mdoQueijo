@@ -10,7 +10,7 @@ import { calcularResumo, entregaDe, getZona, LOJAS_RETIRADA } from "@/lib/regras
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { CODIGOS_AUTO } from "@/lib/promocoes";
 import { lerOrigem } from "@/lib/origem";
-import { useConfig, lojaAbertaAgora, avisoLojaFechada } from "@/lib/config-store";
+import { useConfig, lojaAbertaAgora, avisoLojaFechada, pedeComLojaFechada } from "@/lib/config-store";
 import {
   adicionarPedido,
   confirmacaoDoPedido,
@@ -94,7 +94,7 @@ export default function Revisao() {
   }, [dados.cupom]);
   const status = lojaAbertaAgora(cfg);
   const agendado = !status.aberta; // fechada → pedido agendado
-  const podeAgendar = agendado && cfg.agendamentoAtivo;
+  const podeAgendar = agendado && pedeComLojaFechada(cfg);
   // Última conferência antes de enviar: produto que esgotou ou saiu do cardápio
   // segura o pedido; preço que mudou é acertado (e avisado) antes do envio.
   const carrinhoOk = useCarrinhoConferido();

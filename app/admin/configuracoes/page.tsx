@@ -602,6 +602,22 @@ export default function Configuracoes() {
                 placeholder="Motivo (ex.: Feriado, Confraternização) — opcional"
                 className="mt-sm w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-md py-2 text-body-md outline-none focus:border-primary"
               />
+              {!e.aberto && (
+                <label data-sem-pedidos className="mt-sm flex cursor-pointer items-start gap-2 text-body-md text-on-surface">
+                  <input
+                    type="checkbox"
+                    checked={e.semPedidos === true}
+                    onChange={(ev) => updExcecao(i, { semPedidos: ev.target.checked || undefined })}
+                    className="mt-0.5 h-5 w-5 flex-shrink-0 accent-primary"
+                  />
+                  <span>
+                    Sem pedidos pelo site neste dia
+                    <span className="block text-caption text-on-surface-variant">
+                      O cliente só vê o catálogo e lê o motivo acima. Desmarcado, ele ainda pode deixar o pedido para combinar depois (se “pedido com a loja fechada” estiver ligado).
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           ))}
           <button

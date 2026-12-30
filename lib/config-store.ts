@@ -44,6 +44,10 @@ export type Excecao = {
   abre: string;
   fecha: string;
   motivo: string;
+  // Dia fechado em que o site NÃO recebe pedido nem para depois (a venda é só
+  // na loja física). Sem isto, loja fechada + "pedido com a loja fechada"
+  // ligado deixa o cliente pedir e combinar depois.
+  semPedidos?: boolean;
 };
 export type Redes = { instagram: string; facebook: string; whatsapp: string };
 
@@ -209,7 +213,7 @@ function horarioDoDia(cfg: ConfigLoja, dia: Date): DiaHorario | undefined {
 export function lojaAbertaAgora(
   cfg: ConfigLoja,
   agora: Date = new Date()
-): { aberta: boolean; motivo?: string; manual?: boolean } {
+): { aberta: boolean; motivo?: string; manual?: boolean; semPedidos?: boolean } {
   const modo = modoDaLoja(cfg, agora);
   if (modo === "fechada")
     return { aberta: false, motivo: "Estamos fechados no momento.", manual: true };
@@ -222,6 +226,7 @@ export function lojaAbertaAgora(
     return {
       aberta: false,
       motivo: (exc && exc.motivo) || "Estamos fechados hoje.",
+      ...(exc && exc.semPedidos ? { semPedidos: true } : {}),
     };
 
   const dentro = agoraMin >= hmParaMin(dia.abre) && agoraMin <= hmParaMin(dia.fecha);
@@ -247,6 +252,13 @@ export function proximaAbertura(cfg: ConfigLoja, agora: Date = new Date()): stri
     return `${quando} às ${h.abre}`;
   }
   return null;
+}
+
+// Com a loja fechada, o cliente ainda pode deixar o pedido registrado? Só com
+// "pedido com a loja fechada" ligado e fora de um dia marcado como sem pedidos.
+export function pedeComLojaFechada(cfg: ConfigLoja, agora: Date = new Date()): boolean {
+  const st = lojaAbertaAgora(cfg, agora);
+  return !st.aberta && cfg.agendamentoAtivo && !st.semPedidos;
 }
 
 // O que o cliente lê quando a loja está fechada mas aceita pedidos: ele pode

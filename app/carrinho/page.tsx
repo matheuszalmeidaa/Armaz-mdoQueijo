@@ -8,7 +8,7 @@ import { useCatalogo, useCfgMapa } from "@/lib/catalogo-store";
 import { estaEsgotado } from "@/lib/badges";
 import { ProdutoImagem } from "@/components/ProdutoImagem";
 import { useAcompanhamentos, ItemAcompanhamento } from "@/components/Acompanhamentos";
-import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
+import { useConfig, lojaAbertaAgora, pedeComLojaFechada } from "@/lib/config-store";
 import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
 import { useModoReceber } from "@/lib/modo-receber";
 
@@ -31,8 +31,8 @@ export default function Carrinho() {
   // ficam para os passos seguintes (a taxa aqui fazia o cliente parar).
 
   const status = lojaAbertaAgora(cfg);
-  const podeAgendar = !status.aberta && cfg.agendamentoAtivo;
-  const soVisualiza = !status.aberta && !cfg.agendamentoAtivo;
+  const podeAgendar = pedeComLojaFechada(cfg);
+  const soVisualiza = !status.aberta && !podeAgendar;
 
   const noCarrinho = (id: string) => itens.some((i) => i.produtoId === id);
 
