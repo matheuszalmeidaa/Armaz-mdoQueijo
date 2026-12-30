@@ -21,6 +21,7 @@ import { mensagemPedido, linkWhatsApp, formatarEndereco } from "@/lib/pedido-msg
 import { CheckoutStepper } from "@/components/CheckoutStepper";
 import { rastrear, reais } from "@/lib/pixel";
 import { enviarJornadaAgora, registrar } from "@/lib/jornada";
+import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
 
 const PAG_LABEL: Record<string, string> = {
   pix: "Pix",
@@ -74,7 +75,10 @@ export default function Revisao() {
   const status = lojaAbertaAgora(cfg);
   const agendado = !status.aberta; // fechada → pedido agendado
   const podeAgendar = agendado && cfg.agendamentoAtivo;
-  const podeFinalizar = status.aberta || podeAgendar;
+  // Última conferência antes de enviar: produto que esgotou ou saiu do cardápio
+  // segura o pedido; preço que mudou é acertado (e avisado) antes do envio.
+  const carrinhoOk = useCarrinhoConferido();
+  const podeFinalizar = (status.aberta || podeAgendar) && carrinhoOk.fora.length === 0;
   const r = calcularResumo(total, dados, cfg);
   // Bairro fora da tabela de entrega: vale a taxa da região, a loja confere.
   const bairroFora = modo === "entrega" && !entregaDe(dados, cfg).cadastrado;
@@ -455,6 +459,27 @@ export default function Revisao() {
             <span className="material-symbols-outlined text-[18px]">error</span>
             Não conseguimos registrar seu pedido agora. Seu carrinho continua
             aqui — tente de novo em instantes.
+          </p>
+        )}
+        {carrinhoOk.fora.length > 0 && (
+          <p data-revisao-fora role="alert" className="mb-sm flex items-start gap-1 rounded-lg bg-error-container px-md py-2 text-label-md text-on-error-container">
+            <span className="material-symbols-outlined text-[18px]">error</span>
+            <span>
+              {carrinhoOk.fora.map((f) => f.nome).join(", ")}{" "}
+              {carrinhoOk.fora.length === 1 ? "não está mais disponível" : "não estão mais disponíveis"}.{" "}
+              <Link href="/carrinho" className="font-semibold underline">
+                Rever o carrinho
+              </Link>
+            </span>
+          </p>
+        )}
+        {carrinhoOk.precosMudaram.length > 0 && (
+          <p data-revisao-preco role="status" className="mb-sm flex items-start gap-1 rounded-lg bg-warning-amber/15 px-md py-2 text-label-md text-on-surface">
+            <span className="material-symbols-outlined text-[18px] text-secondary">sell</span>
+            <span>
+              Preço atualizado:{" "}
+              {carrinhoOk.precosMudaram.map((m) => `${m.nome} agora ${brl(m.agora)}`).join("; ")}. O total acima já está certo.
+            </span>
           </p>
         )}
         <button

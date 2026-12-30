@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -61,6 +62,8 @@ type CartCtx = {
   add: (item: ItemCarrinho) => void;
   alterarQtd: (key: string, delta: number) => void;
   remover: (key: string) => void;
+  /** Acerta o preço das linhas cujo produto mudou de preço no catálogo. */
+  acertarPrecos: (precos: Record<string, number>) => void;
   limpar: () => void;
   total: number;
   qtdItens: number;
@@ -184,6 +187,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (item) registrar({ tipo: "tira", produto: item.produtoId, valor: reais(item.precoLinha) });
     setItens((prev) => prev.filter((x) => x.key !== key));
   };
+  // Preço novo por linha (chave do item → preço da linha). Só mexe no que mudou.
+  const acertarPrecos = useCallback((precos: Record<string, number>) => {
+    setItens((prev) => {
+      let mudou = false;
+      const nova = prev.map((x) => {
+        const novo = precos[x.key];
+        if (novo === undefined || Math.abs(novo - x.precoLinha) <= 0.009) return x;
+        mudou = true;
+        return { ...x, precoLinha: novo };
+      });
+      return mudou ? nova : prev;
+    });
+  }, []);
   const limpar = () => setItens([]);
 
   const total = itens.reduce((s, x) => s + x.precoLinha, 0);
@@ -197,6 +213,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         add,
         alterarQtd,
         remover,
+        acertarPrecos,
         limpar,
         total,
         qtdItens,

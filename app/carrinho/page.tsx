@@ -12,6 +12,7 @@ import { useAcompanhamentos, ItemAcompanhamento } from "@/components/Acompanhame
 import { calcularResumo, LOJAS_RETIRADA } from "@/lib/regras";
 import { conferirCupom } from "@/lib/cupom-cliente";
 import { useConfig, lojaAbertaAgora } from "@/lib/config-store";
+import { useCarrinhoConferido } from "@/lib/carrinho-conferir";
 
 export default function Carrinho() {
   const router = useRouter();
@@ -26,6 +27,9 @@ export default function Carrinho() {
   const cfg = useConfig();
   const CATALOGO = useCatalogo();
   const cfgMapa = useCfgMapa();
+  // Carrinho guardado de outro dia: confere com o catálogo de agora.
+  const conferido = useCarrinhoConferido();
+  const temIndisponivel = conferido.fora.length > 0;
   const faltaMinimo =
     modo === "entrega" && cfg.pedidoMinimo > 0 && total < cfg.pedidoMinimo;
 
@@ -102,9 +106,15 @@ export default function Carrinho() {
             {brl(cfg.pedidoMinimo - total)}.
           </p>
         )}
+        {temIndisponivel && (
+          <p className="mb-sm flex items-center justify-center gap-1 text-center text-label-sm text-danger-red">
+            <span className="material-symbols-outlined text-[16px]">error</span>
+            Tire do carrinho o que não está mais disponível para continuar.
+          </p>
+        )}
         <button
           onClick={() => router.push("/checkout/identificacao")}
-          disabled={faltaMinimo || soVisualiza}
+          disabled={faltaMinimo || soVisualiza || temIndisponivel}
           className="flex w-full items-center justify-between rounded-lg bg-primary px-lg py-4 text-on-primary shadow-lg transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           <span className="flex items-center gap-2 text-body-lg font-semibold">
@@ -167,9 +177,48 @@ export default function Carrinho() {
               {itens.length} {itens.length === 1 ? "item" : "itens"}
             </span>
           </h2>
+          {temIndisponivel && (
+            <div data-carrinho-fora role="alert" className="mx-md mt-sm rounded-xl border border-danger-red/40 bg-danger-red/5 p-md lg:mx-0">
+              <p className="flex items-start gap-2 text-body-md font-semibold text-on-surface">
+                <span className="material-symbols-outlined text-[20px] text-danger-red">error</span>
+                {conferido.fora.length === 1
+                  ? "1 item do seu carrinho não está mais disponível"
+                  : `${conferido.fora.length} itens do seu carrinho não estão mais disponíveis`}
+              </p>
+              <ul className="mt-1 pl-7 text-body-md text-on-surface-variant">
+                {conferido.fora.map((f) => (
+                  <li key={f.key}>
+                    {f.nome} — {f.motivo === "esgotado" ? "esgotou" : "saiu do cardápio"}
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                onClick={conferido.tirarIndisponiveis}
+                className="ml-7 mt-sm rounded-lg bg-primary px-md py-2 text-label-md font-semibold text-on-primary active:scale-[0.98]"
+              >
+                Tirar do carrinho
+              </button>
+            </div>
+          )}
+          {conferido.precosMudaram.length > 0 && (
+            <div data-carrinho-preco role="status" className="mx-md mt-sm rounded-xl border border-warning-amber/50 bg-warning-amber/10 p-md lg:mx-0">
+              <p className="flex items-start gap-2 text-body-md font-semibold text-on-surface">
+                <span className="material-symbols-outlined text-[20px] text-secondary">sell</span>
+                {conferido.precosMudaram.length === 1 ? "O preço de 1 item mudou" : "O preço de alguns itens mudou"}
+              </p>
+              <ul className="mt-1 pl-7 text-body-md text-on-surface-variant">
+                {conferido.precosMudaram.map((m) => (
+                  <li key={m.key}>
+                    {m.nome}: de {brl(m.antes)} para <strong className="text-on-surface">{brl(m.agora)}</strong>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <ul className="divide-y divide-outline-variant/20 px-md">
             {itens.map((it) => (
-              <li key={it.key} className="flex items-center gap-md py-md">
+              <li key={it.key} data-item-fora={conferido.fora.some((f) => f.key === it.key) || undefined} className={`flex items-center gap-md py-md ${conferido.fora.some((f) => f.key === it.key) ? "opacity-50" : ""}`}>
                 <ProdutoImagem
                   src={it.img || getProduto(it.produtoId)?.img || ""}
                   alt={it.nome}
