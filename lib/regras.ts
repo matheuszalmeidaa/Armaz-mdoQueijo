@@ -134,10 +134,10 @@ export type RegrasCalculo = {
 };
 
 // --- Entrega por bairro ---
-// O lojista cadastra os bairros com taxa própria (ex.: Centro R$ 5). O bairro
-// que o cliente informa no endereço decide a taxa. Bairro fora da tabela paga
-// a taxa da região (Itabuna / Ilhéus e região) e o pedido sai marcado para a
-// loja conferir.
+// Cada bairro da tabela tem a sua taxa (Configurações → Taxa por bairro). O
+// bairro que o cliente informa no endereço — pelo CEP — decide a taxa. Bairro
+// fora da tabela paga a taxa da região (Itabuna / Ilhéus e região) e o pedido
+// sai marcado para a loja conferir.
 export type BairroEntrega = {
   nome: string;
   taxa: number;
@@ -145,6 +145,8 @@ export type BairroEntrega = {
 };
 
 // Compara nomes de bairro sem depender de acento, maiúscula ou "Bairro ...".
+// "Fátima" e "N. S. de Fátima" valem o mesmo que "Nossa Senhora de Fátima"
+// (o nome dos Correios), que é como o povo fala e escreve.
 export const normalizarBairro = (s: string) =>
   s
     .normalize("NFD")
@@ -152,7 +154,8 @@ export const normalizarBairro = (s: string) =>
     .toLowerCase()
     .replace(/^(bairro|b\.)\s+/, "")
     .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+    .trim()
+    .replace(/^(nossa senhora|n sra|n s|ns)\s+(d[aeo]s?\s+)?(?=\S)/, "");
 
 export function acharBairro(
   nome: string | undefined,

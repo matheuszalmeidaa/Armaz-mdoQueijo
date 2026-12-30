@@ -5,6 +5,7 @@
 // NUNCA importar em componente de cliente.
 
 import { espelhar, lerLinhas, linhaDe, type Db, type ProdutoBanco } from "./catalogo-servidor";
+import { BAIRROS_ITABUNA_NAS_AREAS, TAXA_AREAS_ITABUNA } from "./bairros-itabuna";
 
 type Obj = Record<string, unknown>;
 type Ajuste = {
@@ -83,6 +84,18 @@ const AJUSTES: Ajuste[] = [
   // 30/12/2026 — o dono pediu no catálogo daqui as tranças que estão ocultas
   // no ola.click. Para tirar ou esgotar: Produtos.
   { id: "2026-12-30-trancas-ao-vinho", catalogo: (db) => trazerProdutos(db, TRANCAS_AO_VINHO) },
+  // 30/12/2026 — o dono pediu a taxa de entrega por BAIRRO (no ola.click era
+  // por área desenhada no mapa). A tabela começa com os bairros de Itabuna que
+  // ficam dentro das áreas de R$ 7,00 de lá. Só preenche se estiver vazia;
+  // depois vale o que o dono fizer em Configurações → Taxa por bairro.
+  {
+    id: "2026-12-30-bairros-de-itabuna",
+    config: (dados) => {
+      if (Array.isArray(dados.bairros) && dados.bairros.length > 0) return false;
+      dados.bairros = BAIRROS_ITABUNA_NAS_AREAS.map((nome) => ({ nome, taxa: TAXA_AREAS_ITABUNA, zonaId: "itabuna" }));
+      return true;
+    },
+  },
 ];
 
 const LINHA_AJUSTES = "ajustes";

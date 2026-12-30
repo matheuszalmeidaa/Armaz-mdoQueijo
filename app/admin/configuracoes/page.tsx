@@ -666,12 +666,14 @@ export default function Configuracoes() {
         </p>
 
         <div>
-          <p className="text-label-md text-on-surface">Taxa por bairro</p>
+          <p className="text-label-md text-on-surface">
+            Taxa por bairro{bairros.length > 0 ? ` (${bairros.length})` : ""}
+          </p>
           <p className="mb-sm text-label-sm text-on-surface-variant">
-            Cadastre os bairros que têm taxa própria (ex.: Centro R$ 5). O
-            cliente informa o bairro no endereço e a taxa certa entra sozinha.
-            Bairro que não estiver aqui paga a taxa da região, e o pedido chega
-            marcado “conferir taxa”.
+            Cada bairro tem a sua taxa: o cliente informa o endereço e a taxa do
+            bairro dele entra sozinha. Para cobrar diferente num bairro, mude o
+            valor na linha dele. Bairro que não estiver aqui paga a taxa da
+            região, e o pedido chega marcado “conferir taxa”.
           </p>
           {bairros.length > 0 && (
             <div className="mb-sm space-y-sm">
