@@ -133,6 +133,31 @@ const AJUSTES: Ajuste[] = [
       return true;
     },
   },
+  // 31/12/2026 — o dono pediu o catálogo fechado hoje e até domingo (03/01):
+  // quatro dias sem pedidos pelo site. Na segunda (04/01) a loja volta sozinha
+  // ao horário normal. O recado não fala das lojas físicas nem de quando volta
+  // (o dono não informou o horário delas nestes dias e pediu para não anunciar
+  // a volta). Para mudar o texto ou reabrir antes: Configurações → Dias
+  // personalizados.
+  {
+    id: "2026-12-31-delivery-fechado-ate-domingo",
+    config: (dados) => {
+      const DIAS = ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"];
+      const outras = (Array.isArray(dados.excecoes) ? dados.excecoes : []).filter(
+        (e) => !(typeof e === "object" && e !== null && DIAS.includes(String((e as { data?: unknown }).data))),
+      );
+      dados.excecoes = [
+        ...outras,
+        ...DIAS.map((data) => ({ data, aberto: false, abre: "09:00", fecha: "18:30", motivo: "Estamos fechados para delivery.", semPedidos: true })),
+      ];
+      // "Aberta agora" marcada na mão passaria por cima dos dias fechados.
+      if (dados.modoLoja === "aberta") {
+        dados.modoLoja = "auto";
+        delete dados.abertaAte;
+      }
+      return true;
+    },
+  },
 ];
 
 const LINHA_AJUSTES = "ajustes";
